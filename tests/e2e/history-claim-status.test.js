@@ -119,6 +119,17 @@ test('ดูตัวอย่างรายงาน: แสดงเลขท
     assert.deepEqual(s.problems, []);
 });
 
+test('หัวปุ่มถูกแก้จากภายนอกระหว่างเตรียมตัวอย่าง (ไม่มี <b>): ไม่พัง และยังเปิดหน้าตัวอย่างได้', { skip: !edgePath() }, async t => {
+    const s = await open(t, 1900, [item(3, '1', WAIT)]);
+    await s.page.evaluate(() => {
+        const base = window.authFetch;
+        window.authFetch = async (url, options) => { if (options?.body) document.querySelector('.hcr-actions button[value=xlsx] b')?.remove(); return base(url, options); };
+    });
+    await s.page.locator('.hcr-actions button[value=xlsx]').click();
+    await s.page.waitForSelector('.hcp[open]', { timeout: 8000 });
+    assert.deepEqual(s.problems, [], 'ต้องไม่มี error ใน console');
+});
+
 test('หลังบ้านรุ่นเก่า (ไม่มีเส้นทาง claim-reports → 404): หยุดก่อนส่งคำขอสร้างรายงาน ไม่เปลี่ยนสถานะเคสใดๆ', { skip: !edgePath() }, async t => {
     const s = await open(t, 1900, [item(3, '1', WAIT)]);
     await s.page.evaluate(() => { authFetch = async (url, options) => { requests.push(url); return new Response('{}', { status: 404 }); }; });

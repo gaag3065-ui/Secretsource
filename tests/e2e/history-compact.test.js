@@ -203,7 +203,8 @@ test('หน้าต่างรายละเอียดเคส: Timeline 
             ev(5001, { autoDateTime: '22 พ.ย. 2569 14:45 น.', adminName: 'ผู้จัดทำรายงาน', statusText: 'ส่งเอกสารเคลมแล้ว รอรับเงินคืน' })
         ];
         await page.evaluate(rows => { window.currentFilteredHistory = rows; window.currentCaseDocuments = {}; window.currentCaseTreatmentEvents = {}; window.currentCaseLatest = {}; window.currentCaseReports = {}; window.renderFlatHistoryTable(rows); }, rows);
-        await page.waitForSelector('#hcBody tr.hc-row');
+        // ชั้นกระชับซิงก์จากตารางเดิมด้วยตัวจับเวลา — รอให้เป็นเคส 5001 จริงก่อนกด (ไม่งั้นจะกดโดนเคสเก่าจาก open())
+        await page.waitForFunction(() => document.querySelector('#hcBody .hc-case-id')?.textContent === '#5001', null, { timeout: 8000 });
         await page.locator('#hcBody tr.hc-row').first().click();
         await page.waitForSelector('#hcModal .hc-tl li');
         const items = await page.evaluate(() => [...document.querySelectorAll('#hcModal .hc-tl li')].map(li => ({ by: li.querySelector('.hc-tl-by')?.textContent.trim(), dur: li.querySelector('.hc-tl-dur')?.textContent.trim() || '' })));

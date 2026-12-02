@@ -6,6 +6,8 @@
     const clean = v => String(v ?? '').trim().replace(/^-$/, '');
     let dialog;
     let busy = false;
+    // อ่าน/ตั้งข้อความหัวปุ่ม (<b>) แบบไม่พัง ถ้าองค์ประกอบถูกแก้จากภายนอก (ส่วนขยายเบราว์เซอร์/แปลหน้า) — ห้ามให้การคืนข้อความปุ่มทำให้ขั้นตอนหยุดก่อนเปิดหน้าตัวอย่าง
+    const title = (button, text) => { const node = button.querySelector('b'); if (!node) return ''; if (text === undefined) return node.textContent; node.textContent = text; return text; };
 
     const style = document.createElement('style');
     style.textContent = `
@@ -231,12 +233,12 @@
         if (!items.length) { alert('ไม่พบประวัติตามพื้นที่/บริษัทที่เลือก'); return; }
         const company = dialog.querySelector('[name=company]').value;
         const each = !company && dialog.querySelector('[name=split]:checked')?.value === 'each';
-        const label = button.querySelector('b').textContent;
-        busy = true; button.querySelector('b').textContent = 'กำลังเตรียมตัวอย่างรายงาน…';
+        const label = title(button);
+        busy = true; title(button, 'กำลังเตรียมตัวอย่างรายงาน…');
         let data;
         try { data = await requestPreview(button.value, items, each ? '' : company); }
         catch (error) { alert(error.message); return; }
-        finally { busy = false; button.querySelector('b').textContent = label; }
+        finally { busy = false; title(button, label); }
         if (!window.ClaimReportPreview) return run(button, 'legacy', '');
         window.ClaimReportPreview.show({ data, format: button.value, each, onRun: (mode, creator) => run(button, mode, creator) });
     }
@@ -248,7 +250,7 @@
         const company = dialog.querySelector('[name=company]').value;
         const each = !company && dialog.querySelector('[name=split]:checked')?.value === 'each';
         const companies = each ? [...new Set(items.map(item => clean(item.company)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th')) : [company];
-        const label = button.querySelector('b').textContent;
+        const label = title(button);
         busy = true;
         const mainButton = document.getElementById('createHistoryReportButton');
         const mainLabel = mainButton?.textContent;
@@ -260,7 +262,7 @@
         const done = [], skipped = [], reportNos = [];
         try {
             for (const [index, name] of companies.entries()) {
-                button.querySelector('b').textContent = each ? `กำลังสร้างไฟล์ ${index + 1}/${companies.length} (${name})…` : 'กำลังสร้างไฟล์…';
+                title(button, each ? `กำลังสร้างไฟล์ ${index + 1}/${companies.length} (${name})…` : 'กำลังสร้างไฟล์…');
                 const rows = each ? items.filter(item => clean(item.company) === name) : items;
                 try {
                     const result = await requestFile(format, rows, name, mode, creator);
@@ -275,14 +277,14 @@
         } catch (error) {
             failure = error.message;
         } finally {
-            button.querySelector('b').textContent = 'กำลังรีเฟรชประวัติ…';
+            title(button, 'กำลังรีเฟรชประวัติ…');
             // Refresh even after a failed/partial batch: the server may already have committed a successful file.
             try {
                 if (typeof loadFilteredAllHistory === 'function') await loadFilteredAllHistory();
             } catch { failure = [failure, 'รีเฟรชประวัติไม่สำเร็จ กรุณากดกรองประวัติอีกครั้ง'].filter(Boolean).join('\n'); }
             controls.forEach((control, index) => { control.disabled = disabled[index]; });
             if (mainButton) { mainButton.textContent = mainLabel; mainButton.removeAttribute('aria-busy'); }
-            button.querySelector('b').textContent = label;
+            title(button, label);
             busy = false;
             updateCount();
             window.refreshClaimReports?.();
