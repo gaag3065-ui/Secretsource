@@ -135,18 +135,20 @@
     }
 
     function selected() {
-        const area = dialog.querySelector('[name=area]').value, company = dialog.querySelector('[name=company]').value;
+        const area = get('area'), company = get('company');
         return history().filter(item => (!area || clean(item.workLocation) === area) && (!company || clean(item.company) === company));
     }
 
     function updateCount() {
-        const allCompanies = !dialog.querySelector('[name=company]').value;
+        const allCompanies = !get('company');
         const split = dialog.querySelector('.hcr-split');
-        split.classList.toggle('is-off', !allCompanies);
-        split.querySelectorAll('input').forEach(input => { input.disabled = !allCompanies; });
+        if (split) {
+            split.classList.toggle('is-off', !allCompanies);
+            split.querySelectorAll('input').forEach(input => { input.disabled = !allCompanies; });
+        }
         const items = selected();
         // ใบสรุปแสดงเฉพาะเคสที่มียอดเบิกตามประเภทที่เลือก — บอกให้ชัดว่ากี่เคสจะอยู่ในไฟล์และเคสไหนยังไม่มียอด
-        const type = dialog.querySelector('[name=type]').value;
+        const type = get('type');
         const num = value => Number(String(value ?? '').replace(/[^\d.-]/g, '')) || 0;
         const amountOf = item => ({
             dental: num(item.DentalOPD),
@@ -163,7 +165,8 @@
         const withAmount = [...byCase.values()].filter(Boolean).length;
         const without = [...byCase.entries()].filter(([, sum]) => !sum).map(([key]) => key);
         const preview = without.slice(0, 8).map(key => `#${key}`).join(', ');
-        dialog.querySelector('.hcr-count').innerHTML = `ตรงเงื่อนไข <b>${byCase.size.toLocaleString('th-TH')}</b> เคส · มียอดเบิก (อยู่ในใบสรุป) <b>${withAmount.toLocaleString('th-TH')}</b> เคส`
+        const countBox = dialog.querySelector('.hcr-count');
+        if (countBox) countBox.innerHTML = `ตรงเงื่อนไข <b>${byCase.size.toLocaleString('th-TH')}</b> เคส · มียอดเบิก (อยู่ในใบสรุป) <b>${withAmount.toLocaleString('th-TH')}</b> เคส`
             + (without.length ? `<br><small>ยังไม่มียอดเบิก ${without.length.toLocaleString('th-TH')} เคส จึงไม่อยู่ในใบสรุป: ${esc(preview)}${without.length > 8 ? ' …' : ''}</small>` : '');
     }
 
@@ -182,12 +185,13 @@
         dialog.showModal();
     }
 
-    const get = name => dialog.querySelector(`[name=${name}]`).value;
+    // อ่านค่าจากช่องในหน้าต่างแบบไม่พัง: ช่องอาจหายไประหว่างรอหลังบ้าน (ส่วนขยายเบราว์เซอร์/หน้าถูกแปล)
+    const get = name => dialog.querySelector(`[name=${name}]`)?.value ?? '';
     const payload = (format, items, company) => ({
                 rowNumbers: items.map(item => Number(item.targetRowNumber)),
                 selectedRows: items.map(item => ({ rowNumber: Number(item.targetRowNumber), caseId: clean(item.CaseIdNew), insuranceId: clean(item.insuranceId) })),
                 area: get('area'), company, type: get('type'), format,
-                withEvidence: dialog.querySelector('[name=withEvidence]').checked,
+                withEvidence: Boolean(dialog.querySelector('[name=withEvidence]')?.checked),
                 preparer: { signature: dialog.signatures.preparer || '', date: thaiShort(get('preparerDate')) },
                 approver: { signature: dialog.signatures.approver || '', date: thaiShort(get('approverDate')) }
     });
@@ -206,7 +210,8 @@
     }
 
     async function requestFile(format, items, company, mode, creator) {
-        const response = await post({ ...payload(format, items, company), mode, creator });
+        const body = payload(format, items, company);   // อ่านค่าจากหน้าต่างก่อนรอหลังบ้าน (หลังจากนั้นหลังบ้านเปลี่ยนสถานะไปแล้ว ห้ามพังตอนตั้งชื่อไฟล์)
+        const response = await post({ ...body, mode, creator });
         if (!response.ok) {
             const data = await response.json().catch(() => ({}));
             const error = new Error(response.status === 404 && !data.message ? 'เครื่องหลังบ้านยังไม่ได้อัปเดต (git pull แล้วรีสตาร์ท)' : data.message || 'สร้างรายงานไม่สำเร็จ');
@@ -218,7 +223,7 @@
         const reportNo = response.headers.get('X-Claim-Report-No') || '';
         if (count === null || !/^\d+$/.test(count)) throw new Error('หลังบ้านยังไม่รองรับการอัปเดตสถานะรายงาน กรุณาอัปเดตระบบก่อนทำรายงาน');
         const link = document.createElement('a');
-        const name = [mode === 'draft' ? 'ฉบับร่าง' : reportNo, 'ใบสรุปการเบิกค่ารักษาพยาบาล', get('area'), company, today()].filter(Boolean).join('_');
+        const name = [mode === 'draft' ? 'ฉบับร่าง' : reportNo, 'ใบสรุปการเบิกค่ารักษาพยาบาล', body.area, company, today()].filter(Boolean).join('_');
         link.href = URL.createObjectURL(blob);
         link.download = `${name}.${format}`;
         document.body.appendChild(link); link.click(); link.remove();
@@ -286,8 +291,8 @@
             if (mainButton) { mainButton.textContent = mainLabel; mainButton.removeAttribute('aria-busy'); }
             title(button, label);
             busy = false;
-            updateCount();
-            window.refreshClaimReports?.();
+            // งานเสริมของหน้าจอ: พังได้ แต่ห้ามบังข้อความผลลัพธ์ (หลังบ้านอาจเปลี่ยนสถานะเคสไปแล้ว)
+            try { updateCount(); window.refreshClaimReports?.(); } catch (error) { console.warn('claim-report: อัปเดตหน้าจอท้ายงานไม่สำเร็จ', error); }
             const message = mode === 'draft' ? 'ดาวน์โหลดฉบับร่างแล้ว (ไม่เปลี่ยนสถานะเคส ไม่บันทึกฉบับ)' : updated ? `สร้างรายงาน ${reportNos.join(', ')} และอัปเดตสถานะ 'ส่งเอกสารเคลมแล้ว รอรับเงินคืน' สำเร็จจำนวน ${updated} เคส` : '';
             alert([message, each && done.length ? `ดาวน์โหลด ${done.length} ไฟล์` : '', skipped.length ? `ข้ามบริษัทที่ไม่มียอดเบิก: ${skipped.join(', ')}` : '', failure].filter(Boolean).join('\n') || 'ไม่พบเคสที่มียอดเบิกสำหรับทำรายงาน');
         }

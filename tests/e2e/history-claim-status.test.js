@@ -130,6 +130,17 @@ test('หัวปุ่มถูกแก้จากภายนอกระ�
     assert.deepEqual(s.problems, [], 'ต้องไม่มี error ใน console');
 });
 
+test('ช่องในหน้าต่างตัวเลือกหายระหว่างรอหลังบ้านสร้างรายงานจริง: ต้องยังดาวน์โหลดและแจ้งสำเร็จ (หลังบ้านเปลี่ยนสถานะไปแล้ว)', { skip: !edgePath() }, async t => {
+    const s = await open(t, 1900, [item(3, '1', WAIT)]);
+    await s.page.locator('.hcr-actions button[value=pdf]').click();
+    await pick(s);
+    await s.page.waitForFunction(() => requests.length === 1);
+    await s.page.evaluate(() => { document.querySelectorAll('.hcr [name=area]').forEach(n => n.remove()); finish(); });
+    await s.page.waitForFunction(() => messages.length === 1);
+    assert.match(await s.page.evaluate(() => messages[0]), /REP-202611-001.*สำเร็จจำนวน 1 เคส/);
+    assert.deepEqual(s.problems, []);
+});
+
 test('หลังบ้านรุ่นเก่า (ไม่มีเส้นทาง claim-reports → 404): หยุดก่อนส่งคำขอสร้างรายงาน ไม่เปลี่ยนสถานะเคสใดๆ', { skip: !edgePath() }, async t => {
     const s = await open(t, 1900, [item(3, '1', WAIT)]);
     await s.page.evaluate(() => { authFetch = async (url, options) => { requests.push(url); return new Response('{}', { status: 404 }); }; });

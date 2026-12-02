@@ -476,9 +476,11 @@
         const files = [...input.files];
         input.disabled = true;
         try {
+            // อ่านค่าก่อนเริ่มรอหลังบ้าน: ระหว่างอัปโหลดหน้ารายการอาจถูกวาดใหม่จนช่องหาย
+            const id = Number(wrap.dataset.more), field = wrap.querySelector('[data-more-field]')?.value || '';
             for (let i = 0; i < files.length; i++) {
                 note.textContent = `กำลังอัปโหลด ${i + 1}/${files.length}…`;
-                await call('/upload/more', { id: Number(wrap.dataset.more), field: wrap.querySelector('[data-more-field]').value, data: await toDataUrl(files[i]) });
+                await call('/upload/more', { id, field, data: await toDataUrl(files[i]) });
             }
             wrap.dataset.added = String(Number(wrap.dataset.added || 0) + files.length);
             note.textContent = `✓ แนบเพิ่มแล้ว ${wrap.dataset.added} ไฟล์ — กด "ส่งกลับให้ GA ตรวจ" เมื่อครบ`;
