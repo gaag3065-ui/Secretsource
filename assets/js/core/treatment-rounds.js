@@ -77,7 +77,14 @@ function collectTreatmentRounds(events) {
 
 // ยอดรวมของทั้งเคส = ผลรวมทุกรอบ/ทุกบิล (ไปหาหมอต่อเนื่องในเลขเคสเดียวกันต้องไม่ตกหล่น) · แถวคัดลอกยอดเดิมนับครั้งเดียว · ไม่รวมเรทค่าเงิน
 function caseAmountTotals(events) {
-    const bills = collectTreatmentRounds(events);
+    // แถวที่อ่านวันรักษาไม่ได้ ('-', '15.00') จับคู่เป็นรอบเดียวกันไม่ได้ จึงตัดแถวคัดลอก (ข้อความวันเดิม + ยอดเดิม) ออกก่อน
+    const seen = new Set();
+    const bills = collectTreatmentRounds((events || []).filter(event => {
+        const raw = String(event.treatmentDateTime ?? '').trim();
+        if (treatmentRoundDate(raw).key) return true;
+        const copy = `${raw}|${roundAmountSignature(event)}`;
+        return !seen.has(copy) && !!seen.add(copy);
+    }));
     const totals = { bills: bills.length };
     for (const [field] of treatmentAmountFields) {
         if (field.startsWith('Exchange')) continue;
