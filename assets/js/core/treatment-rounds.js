@@ -1,10 +1,11 @@
 // Expense-bearing timeline rows are snapshots for one visit, keyed by case and treatment date/time.
 const treatmentAmountFields = [
-    ['DentalOPD', 'ทำฟัน หักวงเงิน OPD (บาท)'], ['PPUsageOPD', 'PP OPD (บาท)'], ['PPUsageIPD', 'PP IPD (บาท)'],
-    ['OtherUsage', 'วงเงินอื่นๆ (บาท)'], ['SLKUsageOpdThB', 'SL OPD (บาท)'], ['SLKUsageIpdThB', 'SL IPD (บาท)'],
-    ['SLKUsageOpdLkr', 'SL OPD (LKR)'], ['SLKUsageIpdLkr', 'SL IPD (LKR)'],
-    ['OverLimitCreditInsThB', 'ส่วนเกินวงเงินค่ารักษา (บาท)'], ['OverLimitCreditInsLkr', 'ส่วนเกินวงเงินค่ารักษา (LKR)'],
-    ['ExchangeRatesIns', 'เรทค่าเงินที่ประกันคิดให้ (THB/LKR)'], ['ExchangeRatesInt', 'เรทค่าเงินปัจจุบัน (THB/LKR)']
+    ['DentalOPD', 'ทำฟัน / หักวงเงิน OPD (THB)'], ['PPUsageOPD', 'OPD (THB)'], ['PPUsageIPD', 'IPD (THB)'],
+    ['DentalUsageLkr', 'ทำฟัน / หักวงเงิน OPD (LKR)'], ['SLKUsageOpdLkr', 'OPD (LKR)'], ['SLKUsageIpdLkr', 'IPD (LKR)'],
+    ['OtherUsage', 'วงเงินอื่นๆ (บาท)'],
+    // ช่องเดิมที่เลิกกรอกแล้ว ยังแสดงยอดที่ค้างอยู่ให้ตรวจบิล
+    ['SLKUsageOpdThB', 'ยอดเดิม OPD (ยังไม่ระบุสกุล)'], ['SLKUsageIpdThB', 'ยอดเดิม IPD (ยังไม่ระบุสกุล)'],
+    ['ExchangeRatesIns', 'เรทค่าเงินที่ประกันคิดให้']
 ];
 
 // สถานะล่าสุดของเคส = แถวที่เลขแถวในชีตมากที่สุด (ไม่มีเลขแถวใช้แถวสุดท้ายของอาร์เรย์) — ทุกหน้าที่แสดง "สถานะล่าสุด" ต้องใช้ตัวนี้ ห้ามหยิบแถวเก่าตอนเปิดเคสมาแสดง
@@ -31,8 +32,20 @@ function treatmentRoundDate(value) {
 }
 
 // ลายเซ็นยอดเงินของแถว (ใช้ตรวจว่าเป็นยอดเดียวกันหรือไม่)
-const roundAmountSignature = event => treatmentAmountFields.filter(([field]) => !field.startsWith('Exchange'))
-    .map(([field]) => Number(String(event[field] ?? '').replace(/,/g, '').trim()) || 0).join('|');
+// เทียบจากยอดเงินจริง (THB) · LKR เป็นยอดเปรียบเทียบ เติม/แก้ทีหลังต้องไม่กลายเป็นบิลใหม่ · แถวที่มีแต่ LKR จึงเทียบ LKR
+const chargedFields = ['DentalOPD', 'PPUsageOPD', 'PPUsageIPD', 'OtherUsage'];
+const oldFields = ['SLKUsageOpdThB', 'SLKUsageIpdThB'];   // ช่องเลิกใช้: แถวขั้นตอนใหม่ไม่คัดลอกมา
+const lkrFields = ['DentalUsageLkr', 'SLKUsageOpdLkr', 'SLKUsageIpdLkr'];
+const amountValue = value => Number(String(value ?? '').replace(/,/g, '').trim()) || 0;
+const amountsOf = (event, fields) => fields.map(field => amountValue(event[field]));
+const hasAmount = (event, fields) => amountsOf(event, fields).some(Boolean);
+function roundAmountSignature(event) {
+    const fields = [chargedFields, oldFields, lkrFields].find(group => hasAmount(event, group)) || chargedFields;
+    return `${fields[0]}:${amountsOf(event, fields).join('|')}`;
+}
+// ช่องเดิมว่างข้างหนึ่ง = บิลเดียวกันได้ · มีทั้งสองข้างแต่ต่างกัน = คนละบิล
+const oldClash = (a, b) => hasAmount(a, oldFields) && hasAmount(b, oldFields) && amountsOf(a, oldFields).join() !== amountsOf(b, oldFields).join();
+const keepOld = (event, prev) => (hasAmount(event, oldFields) || !hasAmount(prev, oldFields) ? event : { ...event, ...Object.fromEntries(oldFields.map(field => [field, prev[field]])) });
 const roundStatusKey = event => String(event.statusText ?? '').replace(/\s+/g, ' ').trim();
 
 // แถวที่มียอดเงินในวัน-เวลารักษาเดียวกัน:
@@ -43,10 +56,10 @@ function splitRoundBills(expenseEvents) {
     const bills = [];
     for (const event of expenseEvents) {
         const sig = roundAmountSignature(event), status = roundStatusKey(event);
-        const same = bills.find(b => b.sig === sig);
-        if (same) { same.event = event; same.status = status; continue; }
+        const same = bills.find(b => b.sig === sig && !oldClash(b.event, event));
+        if (same) { same.event = keepOld(event, same.event); same.status = status; continue; }
         if (bills.some(b => b.status === status)) { bills.push({ event, sig, status }); continue; }
-        if (bills.length) { bills[bills.length - 1] = { event, sig, status }; continue; }
+        if (bills.length) { bills[bills.length - 1] = { event: keepOld(event, bills[bills.length - 1].event), sig, status }; continue; }
         bills.push({ event, sig, status });
     }
     return bills;

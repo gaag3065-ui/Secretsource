@@ -787,7 +787,7 @@
 }
 
 /* การ์ดขยายแสดงเฉพาะเอกสาร ด้านล่างแยกรายละเอียดและยอดตามขั้นตอน */
-#table-box-placeholder tr.parent-row.is-open > td:nth-child(n+2):nth-child(-n+18) {
+#table-box-placeholder tr.parent-row.is-open > td:nth-child(n+2):nth-child(-n+14) {
     display: none !important;
 }
 #table-box-placeholder tr.parent-row > td:first-child > .case-treatment-rounds {
@@ -1353,8 +1353,8 @@
                     <th rowspan="2">สถานที่รักษา</th>
                     
                     <!-- ส่วนหัวควบกลุ่มประกัน -->
-                    <th colspan="3" class="th-group-pp">ยอดวงเงินค่ารักษาประกัน PP</th>
-                    <th colspan="8" class="th-group-slk slk-column">ยอดวงเงินค่ารักษาประกัน SLK</th>
+                    <th colspan="3" class="th-group-pp">ยอดวงเงินค่ารักษา (THB)</th>
+                    <th colspan="4" class="th-group-slk slk-column">ยอดเปรียบเทียบ (LKR)</th>
         
                     <th rowspan="2">ผลการรักษา</th>
                     <th rowspan="2">เอกสารที่ต้องแนบ</th>
@@ -1368,19 +1368,14 @@
                 <!-- แถวที่ 2: จะเหลือเฉพาะช่องหัวข้อย่อยของประกัน PP และ SLK เท่านั้น ไม่เบี้ยวแน่นอน -->      
                 <tr>
                     <!-- ภายใต้กลุ่มประกัน PP (3 ช่อง) -->
-                    <th class="th-sub-pp">ทำฟัน หักวงเงิน OPD</th>
-                    <th class="th-sub-pp">PP OPD</th>
-                    <th class="th-sub-pp">PP IPD</th>
+                    <th class="th-sub-pp">ทำฟัน / หักวงเงิน OPD (THB)</th>
+                    <th class="th-sub-pp">OPD (THB)</th>
+                    <th class="th-sub-pp">IPD (THB)</th>
 
-                    <!-- ภายใต้กลุ่มประกัน SLK (8 ช่อง) -->
-                    <th class="th-sub-slk slk-column">SL OPD (THB)</th>
-                    <th class="th-sub-slk slk-column">SL IPD (THB)</th>
-                    <th class="th-sub-slk slk-column">SL OPD (LKR)</th>
-                    <th class="th-sub-slk slk-column">SL IPD (LKR)</th>
-                    <th class="th-sub-slk slk-column">ส่วนเกินวงเงินค่ารักษา (THB)</th>
-                    <th class="th-sub-slk slk-column">ส่วนเกินวงเงินค่ารักษา (LKR)</th>
-                    <th class="th-sub-slk slk-column">เรทค่าเงินที่ประกันคิดให้ (THB/LKR)</th>
-                    <th class="th-sub-slk slk-column">เรทค่าเงินปัจจุบัน (THB/LKR)</th>
+                    <th class="th-sub-slk slk-column">ทำฟัน / หักวงเงิน OPD (LKR)</th>
+                    <th class="th-sub-slk slk-column">OPD (LKR)</th>
+                    <th class="th-sub-slk slk-column">IPD (LKR)</th>
+                    <th class="th-sub-slk slk-column">เรทค่าเงินที่ประกันคิดให้</th>
                 </tr>
             </thead>
             <tbody id="tableBodyResult">
@@ -1554,28 +1549,22 @@
 
             <p style="margin: 15px 0 8px 0; font-weight: bold; color: #198754; font-size: 13px; border-bottom: 1px dashed #ccc; padding-bottom: 3px;">📊 ข้อมูลสรุปสิทธิ์และยอดเงินประกันภัย</p>
             <div class="edit-money-grid">
-                <div><label style="font-size:11px; font-weight:bold; color:#555;">ทำฟัน หักวงเงิน OPD</label><input type="number" id="ocInpDentalOPD" step="any" value="0"></div>
-                <div><label style="font-size:11px; font-weight:bold; color:#555;">PP OPD</label><input type="number" id="ocInpPPUsageOPD" step="any" value="0"></div>
-                <div><label style="font-size:11px; font-weight:bold; color:#555;">PP IPD</label><input type="number" id="ocInpPPUsageIPD" step="any" value="0"></div>
-                <div><label style="font-size:11px; font-weight:bold; color:#7c3aed;" title="วงเงินแยก ไม่รวมกับ OPD / IPD / ทำฟัน">วงเงินอื่นๆ</label><input type="number" id="ocInpOtherUsage" step="any" value="0"></div>
+                <div><label style="font-size:11px; font-weight:bold; color:#555;">ทำฟัน / หักวงเงิน OPD (THB)</label><input type="number" id="ocInpDentalOPD" step="any" value="0"></div>
+                <div><label style="font-size:11px; font-weight:bold; color:#555;">OPD (THB)</label><input type="number" id="ocInpPPUsageOPD" step="any" value="0"></div>
+                <div><label style="font-size:11px; font-weight:bold; color:#555;">IPD (THB)</label><input type="number" id="ocInpPPUsageIPD" step="any" value="0"></div>
             </div>
-           
-            <div id="ocSlkFieldsWrapper" style="display: none; margin-top: 15px;">
-                <p style="margin: 10px 0 8px 0; font-weight: bold; color: #b48608; font-size: 13px; border-bottom: 1px dashed #ccc; padding-bottom: 3px;">🧮 ข้อมูลสรุปสิทธิ์และยอดเงินประกันภัยเดินทาง SLK</p>
-                
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; background: #fffdf0; padding: 12px; border-radius: 6px; border: 1px solid #ffecb3;">
-                    <div><label style="font-size:11px; font-weight:bold; color:#555;">SL OPD (THB)</label><input type="number" id="ocInpSlkOpdThb" step="any" value="0"></div>
-                    <div><label style="font-size:11px; font-weight:bold; color:#555;">SL IPD (THB)</label><input type="number" id="ocInpSlkIpdThb" step="any" value="0"></div>
-                    <div><label style="font-size:11px; font-weight:bold; color:#555;">SL OPD (LKR)</label><input type="number" id="ocInpSlkOpdLkr" step="any" value="0"></div>
-                    <div><label style="font-size:11px; font-weight:bold; color:#555;">SL IPD (LKR)</label><input type="number" id="ocInpSlkIpdLkr" step="any" value="0"></div>
-                </div>
 
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; background: #fffdf0; padding: 12px; border-radius: 6px; border: 1px solid #ffecb3;">
-                    <div><label style="font-size:11px; font-weight:bold; color:#555; color:red;">ส่วนเกินวงเงินค่ารักษา (THB)</label><input type="number" id="ocInpOverThb" step="any" value="0"></div>
-                    <div><label style="font-size:11px; font-weight:bold; color:#555; color:red;">ส่วนเกินวงเงินค่ารักษา (LKR)</label><input type="number" id="ocInpOverLkr" step="any" value="0"></div>
-                    <div><label style="font-size:11px; font-weight:bold; color:#555; color:#b48608;">เรทค่าเงินที่ประกันคิดให้ (THB/LKR)</label><input type="number" id="ocInpRateIns" value="1" step="any"></div>
-                    <div><label style="font-size:11px; font-weight:bold; color:#555; color:#b48608;">เรทค่าเงินปัจจุบัน (THB/LKR)</label><input type="number" id="ocInpRateInt" value="1" step="any"></div>
+            <div id="ocSlkFieldsWrapper" style="display: none; margin-top: 15px;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; background: #fffdf0; padding: 12px; border-radius: 6px; border: 1px solid #ffecb3;">
+                    <div><label style="font-size:11px; font-weight:bold; color:#555;">ทำฟัน / หักวงเงิน OPD (LKR)</label><input type="number" id="ocInpDentalLkr" step="any" value="0"></div>
+                    <div><label style="font-size:11px; font-weight:bold; color:#555;">OPD (LKR)</label><input type="number" id="ocInpSlkOpdLkr" step="any" value="0"></div>
+                    <div><label style="font-size:11px; font-weight:bold; color:#555;">IPD (LKR)</label><input type="number" id="ocInpSlkIpdLkr" step="any" value="0"></div>
+                    <div><label style="font-size:11px; font-weight:bold; color:#b48608;">เรทค่าเงินที่ประกันคิดให้ (อัตโนมัติ)</label><input type="text" id="ocInpRateIns" readonly></div>
                 </div>
+            </div>
+
+            <div class="edit-money-grid" style="margin-top: 12px;">
+                <div><label style="font-size:11px; font-weight:bold; color:#7c3aed;" title="วงเงินแยก ไม่รวมกับ OPD / IPD / ทำฟัน">วงเงินอื่นๆ</label><input type="number" id="ocInpOtherUsage" step="any" value="0"></div>
             </div>
             
             <div
@@ -1744,18 +1733,14 @@
             <!-- โซนกรอกสิทธิ์ตัวเลขวงเงิน (แบ่งเป็น 3 คอลัมน์) -->
             <p style="margin: 15px 0 8px 0; font-weight: bold; color: #198754; font-size: 13px; border-bottom: 1px dashed #ccc; padding-bottom: 3px;">📊 ข้อมูลสรุปสิทธิ์และยอดเงินประกันภัย</p>
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; background: #f8f9fa; padding: 12px; border-radius: 6px; border: 1px solid #dee2e6;">
-                <div><label style="font-size:11px; font-weight:bold; color:#555;">ทำฟัน หักวงเงิน OPD</label><input type="number" id="mdInpDentalOPD" step="any" value="0"></div>
-                <div><label style="font-size:11px; font-weight:bold; color:#555;">PP OPD</label><input type="number" id="mdInpPPUsageOPD" step="any" value="0"></div>
-                <div><label style="font-size:11px; font-weight:bold; color:#555;">PP IPD</label><input type="number" id="mdInpPPUsageIPD" step="any" value="0"></div>
+                <div><label style="font-size:11px; font-weight:bold; color:#555;">ทำฟัน / หักวงเงิน OPD (THB)</label><input type="number" id="mdInpDentalOPD" step="any" value="0"></div>
+                <div><label style="font-size:11px; font-weight:bold; color:#555;">OPD (THB)</label><input type="number" id="mdInpPPUsageOPD" step="any" value="0"></div>
+                <div><label style="font-size:11px; font-weight:bold; color:#555;">IPD (THB)</label><input type="number" id="mdInpPPUsageIPD" step="any" value="0"></div>
+                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">ทำฟัน / หักวงเงิน OPD (LKR)</label><input type="number" id="mdInpDentalLkr" step="any" value="0"></div>
+                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">OPD (LKR)</label><input type="number" id="mdInpSLKUsageOpdLkr" step="any" value="0"></div>
+                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">IPD (LKR)</label><input type="number" id="mdInpSLKUsageIpdLkr" step="any" value="0"></div>
+                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#b48608;">เรทค่าเงินที่ประกันคิดให้ (อัตโนมัติ)</label><input type="text" id="mdInpExchangeRatesIns" readonly></div>
                 <div><label style="font-size:11px; font-weight:bold; color:#7c3aed;" title="วงเงินแยก ไม่รวมกับ OPD / IPD / ทำฟัน">วงเงินอื่นๆ</label><input type="number" id="mdInpOtherUsage" step="any" value="0"></div>
-                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">SL OPD (T)</label><input type="number" id="mdInpSLKUsageOpdThB" step="any" value="0"></div>
-                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">SL IPD (T)</label><input type="number" id="mdInpSLKUsageIpdThB" step="any" value="0"></div>
-                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">SL OPD (L)</label><input type="number" id="mdInpSLKUsageOpdLkr" step="any" value="0"></div>
-                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">SL IPD (L)</label><input type="number" id="mdInpSLKUsageIpdLkr" step="any" value="0"></div>
-                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">ส่วนเกินวงเงินค่ารักษา (T)</label><input type="number" id="mdInpOverLimitThB" step="any" value="0"></div>
-                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">ส่วนเกินวงเงินค่ารักษา (L)</label><input type="number" id="mdInpOverLimitLkr" step="any" value="0"></div>
-                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">เรทค่าเงินที่ประกันคิดให้</label><input type="number" id="mdInpExchangeRatesIns" value="1" step="any"></div>
-                <div class="slk-column"><label style="font-size:11px; font-weight:bold; color:#555;">เรทค่าเงินปัจจุบัน</label><input type="number" id="mdInpExchangeRatesInt" value="1" step="any"></div>
             </div>
 
             <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 15px;">

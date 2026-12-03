@@ -13,9 +13,11 @@
 
     // หมวดยอดเงิน: แสดงเฉพาะที่ > 0 (ซ่อน 0 / - อัตโนมัติ)
     const AMOUNTS = [
-        ['DentalOPD', 'ทำฟัน (หักวงเงิน OPD)', '฿', ''], ['PPUsageOPD', 'PP OPD', '฿', ''], ['PPUsageIPD', 'PP IPD', '฿', ''],
-        ['SLKUsageOpdThB', 'SL OPD', '฿', ''], ['SLKUsageIpdThB', 'SL IPD', '฿', ''], ['SLKUsageOpdLkr', 'SL OPD', 'LKR', ''], ['SLKUsageIpdLkr', 'SL IPD', 'LKR', ''],
-        ['OtherUsage', 'วงเงินอื่นๆ', '฿', ''], ['OverLimitCreditInsThB', 'ส่วนเกินวงเงิน', '฿', 'is-over'], ['OverLimitCreditInsLkr', 'ส่วนเกินวงเงิน', 'LKR', 'is-over']
+        ['DentalOPD', 'ทำฟัน / หักวงเงิน OPD (THB)', '฿', ''], ['PPUsageOPD', 'OPD (THB)', '฿', ''], ['PPUsageIPD', 'IPD (THB)', '฿', ''],
+        ['DentalUsageLkr', 'ทำฟัน / หักวงเงิน OPD (LKR)', 'LKR', 'is-lkr'], ['SLKUsageOpdLkr', 'OPD (LKR)', 'LKR', 'is-lkr'], ['SLKUsageIpdLkr', 'IPD (LKR)', 'LKR', 'is-lkr'],
+        ['OtherUsage', 'วงเงินอื่นๆ', '฿', ''],
+        // ช่องเดิมที่เลิกกรอกแล้ว: ยังค้างยอดให้ตรวจบิล ไม่นับในยอดรวมและรายงาน
+        ['SLKUsageOpdThB', 'ยอดเดิม OPD (ยังไม่ระบุสกุล)', '', 'is-over'], ['SLKUsageIpdThB', 'ยอดเดิม IPD (ยังไม่ระบุสกุล)', '', 'is-over']
     ];
     const amountsOf = event => AMOUNTS.map(([key, label, unit, cls]) => ({ key, label, unit, cls, value: num(event?.[key]) })).filter(a => a.value > 0);
 
@@ -173,7 +175,9 @@
         closeDetail();
         const e = c.latest;
         const amounts = c.amounts;
-        const slk = amounts.some(a => /^SL/.test(a.label) || a.unit === 'LKR');
+        // เรทของครั้งล่าสุดที่กรอกครบทั้ง THB และ LKR
+        const history = (state.mode === 'filtered' ? window.currentCaseTreatmentEvents?.[c.id] : null) || c.events;
+        const rate = typeof insuranceRate === 'function' ? [...history].reverse().map(insuranceRate).find(Boolean) || '' : '';
         const totalThb = amounts.filter(a => a.unit === '฿' && !a.cls).reduce((sum, a) => sum + a.value, 0);
         const modal = document.createElement('div');
         modal.id = 'hcModal';
@@ -191,7 +195,7 @@
                 <section class="hc-zone"><h4>สรุปยอดเงิน <small>(เฉพาะหมวดที่มีการเบิกจ่าย${c.bills > 1 ? ` · รวม ${c.bills} ยอด จากทุกครั้งที่รักษา` : ''})</small></h4>${amounts.length ? `<table class="hc-money"><tbody>
                     ${amounts.map(a => `<tr class="${a.cls}"><th>${esc(a.label)}</th><td>${money(a.value)} ${esc(a.unit)}</td></tr>`).join('')}
                     ${totalThb && amounts.filter(a => a.unit === '฿' && !a.cls).length > 1 ? `<tr class="is-total"><th>รวม (บาท)</th><td>${money(totalThb)} ฿</td></tr>` : ''}
-                    ${slk && (blank(e.ExchangeRatesIns) || blank(e.ExchangeRatesInt)) ? `<tr class="is-rate"><th>เรทค่าเงิน (ประกัน / ปัจจุบัน)</th><td>${esc(blank(e.ExchangeRatesIns) || '-')} / ${esc(blank(e.ExchangeRatesInt) || '-')}</td></tr>` : ''}
+                    ${rate ? `<tr class="is-rate"><th>เรทค่าเงินที่ประกันคิดให้</th><td>${esc(rate)}</td></tr>` : ''}
                 </tbody></table>` : '<p class="hc-none">ยังไม่มียอดเบิกในเคสนี้</p>'}</section>
                 <section class="hc-zone hc-docs"><h4>เอกสารแนบ &amp; รูปภาพ <small>(กดรูปเพื่อขยาย)</small></h4><table class="hc-evid"><tbody><tr data-hc-evidence></tr></tbody></table></section>
                 <section class="hc-zone hc-timeline" id="hcTimeline"><h4>ไทม์ไลน์ของเคส <small>${c.events.length} รายการ</small>${can('EditTreatment') ? '<button type="button" class="hc-btn is-primary hc-update-btn" data-hc-update-modal>🏥 อัปเดตเคส</button>' : ''}</h4><div data-hc-timeline></div></section>

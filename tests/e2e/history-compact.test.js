@@ -54,7 +54,7 @@ for (const [name, size] of [['คอมพิวเตอร์', { width: 1440,
             assert.equal(info.cases, 4, 'เคสละ 1 แถว (6 รายการ → 4 เคส)');
             assert.ok(info.legacyHidden, 'ตารางเดิมต้องถูกซ่อน');
             assert.equal(info.firstCase, '#1004', 'เคสล่าสุดอยู่บนสุด');
-            assert.ok(info.chips.some(c => /PP OPD: 519\.00/.test(c)) && info.chips.every(c => !/\b0\.00\b/.test(c)), `ต้องไม่มียอด 0.00: ${info.chips.join(' | ')}`);
+            assert.ok(info.chips.some(c => /OPD \(THB\): 519\.00/.test(c)) && info.chips.every(c => !/\b0\.00\b/.test(c)), `ต้องไม่มียอด 0.00: ${info.chips.join(' | ')}`);
             if (!size.mobile) assert.ok(Math.max(...info.rowHeights) <= 90, `แถวต้องกระชับ: ${info.rowHeights}`);
             // เฉพาะปุ่มของตารางประวัติ (องค์ประกอบอื่นของหน้ารวมไม่อยู่ในขอบเขตการทดสอบนี้)
             assert.deepEqual((await layoutProblems(page, { overflow: true })).filter(p => /ดูรายละเอียด|แก้ไข|แสดงเพิ่ม|หน้าล้น/.test(p)), []);
@@ -71,7 +71,7 @@ for (const [name, size] of [['คอมพิวเตอร์', { width: 1440,
             assert.ok(modal.w <= 900 && (size.mobile || modal.w >= 800), `ความกว้างหน้าต่าง ${modal.w}`);
             assert.ok(modal.w <= modal.vw, 'ต้องไม่ล้นจอ');
             assert.equal(modal.zones, 4);
-            assert.deepEqual(modal.money, ['PP OPD'], 'แสดงเฉพาะหมวดที่มียอด');
+            assert.deepEqual(modal.money, ['OPD (THB)'], 'แสดงเฉพาะหมวดที่มียอด');
             assert.ok(modal.thumb && modal.thumb[0] <= 100 && modal.thumb[1] <= 100, `รูปตัวอย่างต้องไม่เกิน 100px: ${modal.thumb}`);
             assert.ok(modal.empties.every(t => t === 'ไม่มีไฟล์'), `ช่องไม่มีรูปต้องเป็นป้าย "ไม่มีไฟล์": ${modal.empties}`);
             assert.ok(!modal.overflowX, 'เนื้อหาหน้าต่างต้องไม่ล้นแนวนอน');
@@ -182,10 +182,11 @@ test('เคสต่อเนื่อง: ยอดเบิกของเค
         const check = async label => {
             await page.waitForFunction(() => document.querySelector('#hcBody .hc-case-id')?.textContent === '#1349', null, { timeout: 8000 });
             const chips = await page.locator('#hcBody tr.hc-row .hc-chip').allInnerTexts();
-            assert.deepEqual(chips.map(c => c.replace(/\s+/g, ' ').trim()), ['PP OPD: 2,118.00 ฿', 'SL OPD: 21,130.10 LKR'], label);
+            assert.deepEqual(chips.map(c => c.replace(/\s+/g, ' ').trim()), ['OPD (THB): 2,118.00 ฿', 'OPD (LKR): 21,130.10 LKR'], label);
             await page.locator('#hcBody tr.hc-row').first().click();
             await page.waitForSelector('#hcModal .hc-money');
             assert.deepEqual(await page.locator('#hcModal .hc-money td').allInnerTexts().then(v => v.slice(0, 2)), ['2,118.00 ฿', '21,130.10 LKR'], label);
+            assert.equal(await page.locator('#hcModal .hc-money tr.is-rate td').innerText(), '10.2544', label);   // 5537.40 ÷ 540 (ครั้งล่าสุด)
             assert.match(await page.locator('#hcModal .hc-money').locator('xpath=ancestor::section').locator('h4').innerText(), /รวม 2 ยอด/, label);
             await page.keyboard.press('Escape');
         };

@@ -152,8 +152,8 @@
         const num = value => Number(String(value ?? '').replace(/[^\d.-]/g, '')) || 0;
         const amountOf = item => ({
             dental: num(item.DentalOPD),
-            opd: num(item.PPUsageOPD) + num(item.SLKUsageOpdThB),
-            ipd: num(item.PPUsageIPD) + num(item.SLKUsageIpdThB)
+            opd: num(item.PPUsageOPD),
+            ipd: num(item.PPUsageIPD)   // เบิกเฉพาะช่อง THB ไม่รวม LKR
         });
         const byCase = new Map();
         for (const item of items) {

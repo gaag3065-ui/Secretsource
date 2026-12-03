@@ -1,6 +1,6 @@
-﻿window.APP_VERSION = '20261124-alloc3';
+window.APP_VERSION = '20261203-lkr';
 
 console.log(
-    `ðŸš€ Secretsource Version: ${window.APP_VERSION}`
+    `�Ys? Secretsource Version: ${window.APP_VERSION}`
 );
 

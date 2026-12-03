@@ -158,9 +158,9 @@ function buildTreatmentAmountsBlock(heading, values, fields) {
         const caption = document.createElement('span');
         caption.textContent = label;
         const value = document.createElement('strong');
-        const raw = String(values[key] ?? '').trim();
-        const number = Number(raw.replace(/,/g, ''));
         const rate = key.startsWith('Exchange');
+        const raw = String((rate ? insuranceRate(values) : values[key]) ?? '').trim();   // เรทคิดจากยอดเสมอ (แถวเก่าค้างค่า 1)
+        const number = Number(raw.replace(/,/g, ''));
         value.textContent = raw && raw !== '-' && Number.isFinite(number)
             ? number.toLocaleString('th-TH', { minimumFractionDigits: rate ? 0 : 2, maximumFractionDigits: rate ? 6 : 2 }) : '-';
         item.append(caption, value);
@@ -178,7 +178,7 @@ function attachTreatmentStepAmounts(row, rounds = []) {
     if (!rounds.length) return;
     const cell = document.createElement('td');
     cell.className = 'treatment-step-amounts';
-    cell.colSpan = 23;
+    cell.colSpan = 19;
     const wrap = document.createElement('section');
     wrap.className = 'case-treatment-rounds';
     rounds.forEach(({ round, index }) => wrap.append(...buildTreatmentAmountsBlock(treatmentRoundHeading(round, index), round.expense, treatmentAmountFields)));
@@ -264,7 +264,7 @@ function renderHistoryTable(historyData) {
     tableBody.innerHTML = '';
 
     if (!historyData || historyData.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="23" class="text-center" style="font-weight:bold; padding:25px; background:#f8f9fa;">ℹ️ พนักงานคนนี้ยังไม่มีประวัติการรักษา</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="19" class="text-center" style="font-weight:bold; padding:25px; background:#f8f9fa;">ℹ️ พนักงานคนนี้ยังไม่มีประวัติการรักษา</td></tr>`;
         return;
     }
 
@@ -305,17 +305,7 @@ function renderHistoryTable(historyData) {
             <td class="text-left" data-label="อาการป่วย" style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${latestEvent.symptoms || '-'}</td>
             <td class="text-left" data-label="สถานที่ทำงาน">${getDisplayWorkLocation(latestEvent)}</td>
             <td class="text-left" data-label="สถานที่รักษา">${latestEvent.hospital || '-'}</td>
-            <td class="text-right" data-label="ทำฟัน หักวงเงิน OPD" style="background:#f9fff9;">${latestEvent.DentalOPD || '0'}</td>
-            <td class="text-right" data-label="PP OPD" style="background:#f9fff9;">${latestEvent.PPUsageOPD || '0'}</td>
-            <td class="text-right" data-label="PP IPD" style="background:#f9fff9;">${latestEvent.PPUsageIPD || '0'}</td>
-            <td class="text-right slk-column" data-label="SL OPD (THB)" style="background:#fffdf0;">${latestEvent.SLKUsageOpdThB || '0'}</td>
-            <td class="text-right slk-column" data-label="SL IPD (THB)" style="background:#fffdf0;">${latestEvent.SLKUsageIpdThB || '0'}</td>
-            <td class="text-right slk-column" data-label="SL OPD (LKR)" style="background:#fffdf0;">${latestEvent.SLKUsageOpdLkr || '0'}</td>
-            <td class="text-right slk-column" data-label="SL IPD (LKR)" style="background:#fffdf0;">${latestEvent.SLKUsageIpdLkr || '0'}</td>
-            <td class="text-right slk-column" data-label="ส่วนเกินวงเงินค่ารักษา (THB)" style="color:red; background:#fffdf0;">${latestEvent.OverLimitCreditInsThB || '0'}</td>
-            <td class="text-right slk-column" data-label="ส่วนเกินวงเงินค่ารักษา (LKR)" style="color:red; background:#fffdf0;">${latestEvent.OverLimitCreditInsLkr || '0'}</td>
-            <td class="text-center slk-column" data-label="เรทค่าเงินที่ประกันคิดให้ (THB/LKR)" style="background:#fffdf0;">${latestEvent.ExchangeRatesIns || '1'}</td>
-            <td class="text-center slk-column" data-label="เรทค่าเงินปัจจุบัน (THB/LKR)" style="background:#fffdf0;">${latestEvent.ExchangeRatesInt || '1'}</td>
+            ${insuranceMoneyCellsHtml(latestEvent, { style: 'background:#f9fff9;', lkrStyle: 'background:#fffdf0;' })}
             <td class="text-left" data-label="ผลการรักษา">${latestEvent.ClinicianReportedOutcomes || '-'}</td>
             <td class="text-left">${latestEvent.DocumentsAttached || '-'}</td>
             <td class="text-left" data-label="หมายเหตุ">${latestEvent.notes || '-'}</td>
@@ -342,7 +332,7 @@ function renderHistoryTable(historyData) {
                     : null
             );
 
-        parentTr.children[18].replaceWith(
+        parentTr.children[14].replaceWith(
             parentEvidenceCell
         );
 
@@ -370,17 +360,7 @@ function renderHistoryTable(historyData) {
                 <td class="text-left" data-label="อาการป่วย" style="white-space:normal !important; max-width:200px;">${event.symptoms || '-'}</td>
                 <td class="text-center" data-label="สถานที่ทำงาน">${getDisplayWorkLocation(event)}</td>
                 <td class="text-left" data-label="สถานที่รักษา">${event.hospital || '-'}</td>
-                <td class="text-right" data-label="ทำฟัน หักวงเงิน OPD" style="background:#edf7ed;">${event.DentalOPD || '0'}</td>
-                <td class="text-right" data-label="PP OPD" style="background:#edf7ed;">${event.PPUsageOPD || '0'}</td>
-                <td class="text-right" data-label="PP IPD" style="background:#edf7ed;">${event.PPUsageIPD || '0'}</td>
-                <td class="text-right slk-column" data-label="SL OPD (THB)" style="background:#fffbe6;">${event.SLKUsageOpdThB || '0'}</td>
-                <td class="text-right slk-column" data-label="SL IPD (THB)" style="background:#fffbe6;">${event.SLKUsageIpdThB || '0'}</td>
-                <td class="text-right slk-column" data-label="SL OPD (LKR)" style="background:#fffbe6;">${event.SLKUsageOpdLkr || '0'}</td>
-                <td class="text-right slk-column" data-label="SL IPD (LKR)" style="background:#fffbe6;">${event.SLKUsageIpdLkr || '0'}</td>
-                <td class="text-right slk-column" data-label="ส่วนเกินวงเงินค่ารักษา (THB)" style="color:red; background:#fffbe6;">${event.OverLimitCreditInsThB || '0'}</td>
-                <td class="text-right slk-column" data-label="ส่วนเกินวงเงินค่ารักษา (LKR)" style="color:red; background:#fffbe6;">${event.OverLimitCreditInsLkr || '0'}</td>
-                <td class="text-center slk-column" data-label="เรทค่าเงินที่ประกันคิดให้ (THB/LKR)" style="background:#fffbe6;">${event.ExchangeRatesIns || '1'}</td>
-                <td class="text-center slk-column" data-label="เรทค่าเงินปัจจุบัน (THB/LKR)" style="background:#fffbe6;">${event.ExchangeRatesInt || '1'}</td>
+                ${insuranceMoneyCellsHtml(event, { style: 'background:#edf7ed;', lkrStyle: 'background:#fffbe6;' })}
                 <td class="text-left" data-label="ผลการรักษา">${event.ClinicianReportedOutcomes || '-'}</td>
                 <td class="text-left">${event.DocumentsAttached || '-'}</td>
                 <td class="text-left" data-label="หมายเหตุ">${event.notes || '-'}</td>
@@ -406,7 +386,7 @@ function renderHistoryTable(historyData) {
                         : null
                 );
 
-            childTr.children[18].replaceWith(
+            childTr.children[14].replaceWith(
                 childEvidenceCell
             );
             attachTreatmentStepAmounts(childTr, pendingRoundBoxes);
@@ -421,7 +401,7 @@ function renderHistoryTable(historyData) {
         spacerTr.style.display = 'none'; 
         
         spacerTr.innerHTML = `
-            <td colspan="23" style="height: 45px !important; background-color: #ffffff !important; border: none !important; padding: 8px 15px !important; text-align: left;">
+            <td colspan="19" style="height: 45px !important; background-color: #ffffff !important; border: none !important; padding: 8px 15px !important; text-align: left;">
                 <button type="button" style="padding: 6px 20px; background-color: #198754; color: white; border: none; border-radius: 5px; font-size: 12.5px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.1);" onclick="event.stopPropagation(); const decodedData = JSON.parse(decodeURIComponent(escape(window.atob('${window.btoa(unescape(encodeURIComponent(JSON.stringify(latestEvent))))}')))); populateOutcomeToModal(decodedData);">
                     🏥 อัปเดตผลการรักษา
                 </button>
@@ -779,14 +759,9 @@ window.injectNewRowToTableRealtime = function (payloadData) {
         PPUsageOPD: payloadData.PPUsageOPD || '0',
         PPUsageIPD: payloadData.PPUsageIPD || '0',
         OtherUsage: payloadData.OtherUsage || '0',
-        SLKUsageOpdThB: payloadData.SLKUsageOpdThB || '0',
-        SLKUsageIpdThB: payloadData.SLKUsageIpdThB || '0',
+        DentalUsageLkr: payloadData.DentalUsageLkr || '0',
         SLKUsageOpdLkr: payloadData.SLKUsageOpdLkr || '0',
         SLKUsageIpdLkr: payloadData.SLKUsageIpdLkr || '0',
-        OverLimitCreditInsThB: payloadData.OverLimitCreditInsThB || '0',
-        OverLimitCreditInsLkr: payloadData.OverLimitCreditInsLkr || '0',
-        ExchangeRatesIns: payloadData.ExchangeRatesIns || '1',
-        ExchangeRatesInt: payloadData.ExchangeRatesInt || '1',
         ClinicianReportedOutcomes: payloadData.ClinicianReportedOutcomes || '-',
         DocumentsAttached: payloadData.documentsAttached || payloadData.DocumentsAttached || '-',
         notes: payloadData.notes || '-',
@@ -833,17 +808,7 @@ window.injectNewRowToTableRealtime = function (payloadData) {
         <td class="text-left" data-label="อาการป่วย" style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${mockEventItem.symptoms || '-'}</td>
         <td data-label="สถานที่ทำงาน">${getDisplayWorkLocation(mockEventItem)}</td>
         <td class="text-left" data-label="สถานที่รักษา">${mockEventItem.hospital || '-'}</td>
-        <td class="text-right" data-label="ทำฟัน หักวงเงิน OPD" style="font-weight:bold;">${formatMoney(mockEventItem.DentalOPD)}</td>
-        <td class="text-right" data-label="PP OPD" style="font-weight:bold;">${formatMoney(mockEventItem.PPUsageOPD)}</td>
-        <td class="text-right" data-label="PP IPD" style="font-weight:bold;">${formatMoney(mockEventItem.PPUsageIPD)}</td>
-        <td class="text-right slk-column" data-label="SL OPD (THB)" style="font-weight:bold;">${formatMoney(mockEventItem.SLKUsageOpdThB)}</td>
-        <td class="text-right slk-column" data-label="SL IPD (THB)" style="font-weight:bold;">${formatMoney(mockEventItem.SLKUsageIpdThB)}</td>
-        <td class="text-right slk-column" data-label="SL OPD (LKR)" style="font-weight:bold;">${formatMoney(mockEventItem.SLKUsageOpdLkr)}</td>
-        <td class="text-right slk-column" data-label="SL IPD (LKR)" style="font-weight:bold;">${formatMoney(mockEventItem.SLKUsageIpdLkr)}</td>
-        <td class="text-right slk-column" data-label="ส่วนเกินวงเงินค่ารักษา (THB)" style="color:red; font-weight:bold;">${formatMoney(mockEventItem.OverLimitCreditInsThB)}</td>
-        <td class="text-right slk-column" data-label="ส่วนเกินวงเงินค่ารักษา (LKR)" style="color:red; font-weight:bold;">${formatMoney(mockEventItem.OverLimitCreditInsLkr)}</td>
-        <td class="text-center slk-column" data-label="เรทค่าเงินที่ประกันคิดให้ (THB/LKR)">${mockEventItem.ExchangeRatesIns}</td>
-        <td class="text-center slk-column" data-label="เรทค่าเงินปัจจุบัน (THB/LKR)">${mockEventItem.ExchangeRatesInt}</td>
+        ${insuranceMoneyCellsHtml(mockEventItem, { format: formatMoney, style: 'font-weight:bold;' })}
         <td class="text-left" data-label="ผลการรักษา">${mockEventItem.ClinicianReportedOutcomes}</td>
         <td class="text-left">${mockEventItem.DocumentsAttached}</td>
         <td class="text-left" data-label="หมายเหตุ">${mockEventItem.notes}</td>
@@ -852,7 +817,7 @@ window.injectNewRowToTableRealtime = function (payloadData) {
         <td class="text-center" style="background:#f8f9fa; font-size:11px; color:#6c757d;">- ไทม์ไลน์เรียลไทม์ -</td>
     `;
 
-    parentTr.children[18].replaceWith(
+    parentTr.children[14].replaceWith(
         createEvidenceDocumentsCell(
             mockEventItem.DocumentsAttached,
             mockEventItem.statusText,
@@ -874,17 +839,7 @@ window.injectNewRowToTableRealtime = function (payloadData) {
         <td class="text-left" data-label="อาการป่วย" style="white-space:normal !important; max-width:200px;">${mockEventItem.symptoms || '-'}</td>
         <td data-label="สถานที่ทำงาน">${getDisplayWorkLocation(mockEventItem)}</td>
         <td class="text-left" data-label="สถานที่รักษา">${mockEventItem.hospital || '-'}</td>
-        <td class="text-right" data-label="ทำฟัน หักวงเงิน OPD">${formatMoney(mockEventItem.DentalOPD)}</td>
-        <td class="text-right" data-label="PP OPD">${formatMoney(mockEventItem.PPUsageOPD)}</td>
-        <td class="text-right" data-label="PP IPD">${formatMoney(mockEventItem.PPUsageIPD)}</td>
-        <td class="text-right slk-column" data-label="SL OPD (THB)">${formatMoney(mockEventItem.SLKUsageOpdThB)}</td>
-        <td class="text-right slk-column" data-label="SL IPD (THB)">${formatMoney(mockEventItem.SLKUsageIpdThB)}</td>
-        <td class="text-right slk-column" data-label="SL OPD (LKR)">${formatMoney(mockEventItem.SLKUsageOpdLkr)}</td>
-        <td class="text-right slk-column" data-label="SL IPD (LKR)">${formatMoney(mockEventItem.SLKUsageIpdLkr)}</td>
-        <td class="text-right slk-column" data-label="ส่วนเกินวงเงินค่ารักษา (THB)" style="color:red;">${formatMoney(mockEventItem.OverLimitCreditInsThB)}</td>
-        <td class="text-right slk-column" data-label="ส่วนเกินวงเงินค่ารักษา (LKR)" style="color:red;">${formatMoney(mockEventItem.OverLimitCreditInsLkr)}</td>
-        <td class="text-center slk-column" data-label="เรทค่าเงินที่ประกันคิดให้ (THB/LKR)">${mockEventItem.ExchangeRatesIns}</td>
-        <td class="text-center slk-column" data-label="เรทค่าเงินปัจจุบัน (THB/LKR)">${mockEventItem.ExchangeRatesInt}</td>
+        ${insuranceMoneyCellsHtml(mockEventItem, { format: formatMoney })}
         <td class="text-left" data-label="ผลการรักษา">${mockEventItem.ClinicianReportedOutcomes}</td>
         <td class="text-left">${mockEventItem.DocumentsAttached}</td>
         <td class="text-left" data-label="หมายเหตุ">${mockEventItem.notes}</td>
@@ -896,7 +851,7 @@ window.injectNewRowToTableRealtime = function (payloadData) {
         </td>
     `;
 
-    childTr.children[18].replaceWith(
+    childTr.children[14].replaceWith(
         createEvidenceDocumentsCell(
             mockEventItem.DocumentsAttached,
             mockEventItem.statusText
@@ -918,7 +873,7 @@ window.injectNewRowToTableRealtime = function (payloadData) {
             if (existingParent) {
                 existingParent.querySelector('.case-treatment-rounds')?.remove();
                 const existingEvidenceCell =
-                    existingParent.children[18];
+                    existingParent.children[14];
 
                 const combinedEvidence =
                     combineCaseEvidenceDocuments([
@@ -993,7 +948,7 @@ window.injectNewRowToTableRealtime = function (payloadData) {
     spacerTr.style.display = 'none'; 
     
     spacerTr.innerHTML = `
-        <td colspan="23" style="height: 45px !important; background-color: #ffffff !important; border: none !important; padding: 8px 15px !important; text-align: left;">
+        <td colspan="19" style="height: 45px !important; background-color: #ffffff !important; border: none !important; padding: 8px 15px !important; text-align: left;">
             <button type="button" style="padding: 6px 20px; background-color: #198754; color: white; border: none; border-radius: 5px; font-size: 12.5px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.1);" onclick="event.stopPropagation(); const decodedData = JSON.parse(decodeURIComponent(escape(window.atob('${safeEncodedBase64}')))); populateOutcomeToModal(decodedData);">
                 🏥 อัปเดตผลการรักษา
             </button>
@@ -1218,14 +1173,10 @@ window.injectNewRowToTableRealtime = function (payloadData) {
             setOcInput('ocInpOtherUsage', eventItem.OtherUsage);
 
       
-            setOcInput('ocInpSlkOpdThb', eventItem.SLKUsageOpdThB);
-            setOcInput('ocInpSlkIpdThb', eventItem.SLKUsageIpdThB);
+            setOcInput('ocInpDentalLkr', eventItem.DentalUsageLkr);
             setOcInput('ocInpSlkOpdLkr', eventItem.SLKUsageOpdLkr);
             setOcInput('ocInpSlkIpdLkr', eventItem.SLKUsageIpdLkr);
-            setOcInput('ocInpOverThb', eventItem.OverLimitCreditInsThB);
-            setOcInput('ocInpOverLkr', eventItem.OverLimitCreditInsLkr);
-            setOcInput('ocInpRateIns', eventItem.ExchangeRatesIns || '1');
-            setOcInput('ocInpRateInt', eventItem.ExchangeRatesInt || '1');
+            refreshInsuranceRates();
                     
 
             // แยกแกะส่วนวันที่และเวลาเพื่อจัดเตรียมเข้าช่อง Flatpickr ใต้กล่องอาการป่วย
@@ -1441,17 +1392,13 @@ const INLINE_EDIT_FIELD_CONFIG = {
     'สถานที่รักษา': { key: 'hospital', type: 'select' },
     'อาการป่วย': { key: 'symptoms', type: 'textarea', required: true },
     'เวลาและวันที่เข้ารักษา': { key: 'treatmentDateTime', type: 'text' },
-    'ทำฟัน หักวงเงิน OPD': { key: 'DentalOPD', type: 'number' },
-    'PP OPD': { key: 'PPUsageOPD', type: 'number' },
-    'PP IPD': { key: 'PPUsageIPD', type: 'number' },
-    'SL OPD (THB)': { key: 'SLKUsageOpdThB', type: 'number' },
-    'SL IPD (THB)': { key: 'SLKUsageIpdThB', type: 'number' },
-    'SL OPD (LKR)': { key: 'SLKUsageOpdLkr', type: 'number' },
-    'SL IPD (LKR)': { key: 'SLKUsageIpdLkr', type: 'number' },
-    'ส่วนเกินวงเงินค่ารักษา (THB)': { key: 'OverLimitCreditInsThB', type: 'number' },
-    'ส่วนเกินวงเงินค่ารักษา (LKR)': { key: 'OverLimitCreditInsLkr', type: 'number' },
-    'เรทค่าเงินที่ประกันคิดให้ (THB/LKR)': { key: 'ExchangeRatesIns', type: 'number' },
-    'เรทค่าเงินปัจจุบัน (THB/LKR)': { key: 'ExchangeRatesInt', type: 'number' },
+    'ทำฟัน / หักวงเงิน OPD (THB)': { key: 'DentalOPD', type: 'number' },
+    'OPD (THB)': { key: 'PPUsageOPD', type: 'number' },
+    'IPD (THB)': { key: 'PPUsageIPD', type: 'number' },
+    'ทำฟัน / หักวงเงิน OPD (LKR)': { key: 'DentalUsageLkr', type: 'number' },
+    'OPD (LKR)': { key: 'SLKUsageOpdLkr', type: 'number' },
+    'IPD (LKR)': { key: 'SLKUsageIpdLkr', type: 'number' },
+    'เรทค่าเงินที่ประกันคิดให้': { key: 'ExchangeRatesIns', type: 'rate' },
     'ผลการรักษา': { key: 'ClinicianReportedOutcomes', type: 'text' },
     'หมายเหตุ': { key: 'notes', type: 'text' }
 };
@@ -1478,6 +1425,11 @@ function buildInlineEditInput(config, eventItem, fallbackText) {
         input = document.createElement('textarea');
         input.rows = 2;
         input.value = hasRealValue ? rawValue : (fallbackText === '-' ? '' : fallbackText);
+    } else if (config.type === 'rate') {
+        input = document.createElement('input');
+        input.type = 'text';
+        input.readOnly = true;
+        input.value = insuranceRate(eventItem);
     } else if (config.type === 'number') {
         input = document.createElement('input');
         input.type = 'number';
@@ -1612,14 +1564,10 @@ async function saveInlineRowEdit(row, eventItem) {
             DentalOPD: getField('DentalOPD')?.value || '0',
             PPUsageOPD: getField('PPUsageOPD')?.value || '0',
             PPUsageIPD: getField('PPUsageIPD')?.value || '0',
-            SLKUsageOpdThB: getField('SLKUsageOpdThB')?.value || '0',
-            SLKUsageIpdThB: getField('SLKUsageIpdThB')?.value || '0',
+            DentalUsageLkr: getField('DentalUsageLkr')?.value || '0',
             SLKUsageOpdLkr: getField('SLKUsageOpdLkr')?.value || '0',
             SLKUsageIpdLkr: getField('SLKUsageIpdLkr')?.value || '0',
-            OverLimitCreditInsThB: getField('OverLimitCreditInsThB')?.value || '0',
-            OverLimitCreditInsLkr: getField('OverLimitCreditInsLkr')?.value || '0',
-            ExchangeRatesIns: getField('ExchangeRatesIns')?.value || '1',
-            ExchangeRatesInt: getField('ExchangeRatesInt')?.value || '1',
+            ExchangeRatesIns: getField('ExchangeRatesIns')?.value || '',
             ClinicianReportedOutcomes: getField('ClinicianReportedOutcomes')?.value || '-',
             DocumentsAttached: editedDocuments,
             previousDocumentsAttached: eventItem.DocumentsAttached || '-',
@@ -1717,14 +1665,10 @@ window.executeFormUpdate = async function () {
         DentalOPD: document.getElementById('inpDentalOPD')?.value || '0',
         PPUsageOPD: document.getElementById('inpPPUsageOPD')?.value || '0',
         PPUsageIPD: document.getElementById('inpPPUsageIPD')?.value || '0',
-        SLKUsageOpdThB: document.getElementById('inpSLKUsageOpdThB')?.value || '0',
-        SLKUsageIpdThB: document.getElementById('inpSLKUsageIpdThB')?.value || '0',
+        DentalUsageLkr: document.getElementById('inpDentalLkr')?.value || '',
         SLKUsageOpdLkr: document.getElementById('inpSLKUsageOpdLkr')?.value || '0',
         SLKUsageIpdLkr: document.getElementById('inpSLKUsageIpdLkr')?.value || '0',
-        OverLimitCreditInsThB: document.getElementById('inpOverLimitThB')?.value || '0',
-        OverLimitCreditInsLkr: document.getElementById('inpOverLimitLkr')?.value || '0',
-        ExchangeRatesIns: document.getElementById('inpExchangeRatesIns')?.value || '1',
-        ExchangeRatesInt: document.getElementById('inpExchangeRatesInt')?.value || '1',
+        ExchangeRatesIns: document.getElementById('inpExchangeRatesIns')?.value || '',
         ClinicianReportedOutcomes: document.getElementById('inpClinician')?.value || document.getElementById('inpOutcomes')?.value || '-',
         DocumentsAttached: document.getElementById('inpDocs')?.value || document.getElementById('inpDocuments')?.value || '-',
         notes: document.getElementById('notesInput').value || '-'
@@ -1822,14 +1766,10 @@ window.openEditModal = function (eventItem, domIndex) {
     setVal('mdInpPPUsageOPD', eventItem.PPUsageOPD || '0');
     setVal('mdInpPPUsageIPD', eventItem.PPUsageIPD || '0');
     setVal('mdInpOtherUsage', eventItem.OtherUsage || '0');
-    setVal('mdInpSLKUsageOpdThB', eventItem.SLKUsageOpdThB || '0');
-    setVal('mdInpSLKUsageIpdThB', eventItem.SLKUsageIpdThB || '0');
+    setVal('mdInpDentalLkr', eventItem.DentalUsageLkr || '0');
     setVal('mdInpSLKUsageOpdLkr', eventItem.SLKUsageOpdLkr || '0');
     setVal('mdInpSLKUsageIpdLkr', eventItem.SLKUsageIpdLkr || '0');
-    setVal('mdInpOverLimitThB', eventItem.OverLimitCreditInsThB || '0');
-    setVal('mdInpOverLimitLkr', eventItem.OverLimitCreditInsLkr || '0');
-    setVal('mdInpExchangeRatesIns', eventItem.ExchangeRatesIns || '1');
-    setVal('mdInpExchangeRatesInt', eventItem.ExchangeRatesInt || '1');
+    refreshInsuranceRates();
     setVal('mdInpClinician', eventItem.ClinicianReportedOutcomes || '-');
     setVal('mdInpDocs', eventItem.documentsAttached || eventItem.DocumentsAttached || '-');
     setVal('mdNotesInput', eventItem.notes || '-');
@@ -1893,14 +1833,10 @@ function initHistoryModalEvents() {
                     PPUsageOPD: document.getElementById('mdInpPPUsageOPD').value || '0',
                     PPUsageIPD: document.getElementById('mdInpPPUsageIPD').value || '0',
                     OtherUsage: document.getElementById('mdInpOtherUsage')?.value || '0',
-                    SLKUsageOpdThB: document.getElementById('mdInpSLKUsageOpdThB').value || '0',
-                    SLKUsageIpdThB: document.getElementById('mdInpSLKUsageIpdThB').value || '0',
+                    DentalUsageLkr: document.getElementById('mdInpDentalLkr').value || '0',
                     SLKUsageOpdLkr: document.getElementById('mdInpSLKUsageOpdLkr').value || '0',
                     SLKUsageIpdLkr: document.getElementById('mdInpSLKUsageIpdLkr').value || '0',
-                    OverLimitCreditInsThB: document.getElementById('mdInpOverLimitThB').value || '0',
-                    OverLimitCreditInsLkr: document.getElementById('mdInpOverLimitLkr').value || '0',
-                    ExchangeRatesIns: document.getElementById('mdInpExchangeRatesIns').value || '1',
-                    ExchangeRatesInt: document.getElementById('mdInpExchangeRatesInt').value || '1',
+                    ExchangeRatesIns: document.getElementById('mdInpExchangeRatesIns').value || '',
                     
                     ClinicianReportedOutcomes: document.getElementById('mdInpClinician').value || '-',
                     expectedDocumentsAttached:
@@ -2088,15 +2024,11 @@ function initHistoryModalEvents() {
             PPUsageIPD: document.getElementById('ocInpPPUsageIPD').value || '0',
             OtherUsage: document.getElementById('ocInpOtherUsage')?.value || '0',
             
-            // ดึงสิทธิ์ค่าเงิน SLK มาฝากส่งให้ครบถ้วนป้องกันการบันทึกสูญหาย
-            SLKUsageOpdThB: document.getElementById('ocInpSlkOpdThb')?.value || '0',
-            SLKUsageIpdThB: document.getElementById('ocInpSlkIpdThb')?.value || '0',
+            // ยอด LKR ไว้เปรียบเทียบคิดเรท (หลังบ้านคำนวณเรทซ้ำเสมอ)
+            DentalUsageLkr: document.getElementById('ocInpDentalLkr')?.value || '0',
             SLKUsageOpdLkr: document.getElementById('ocInpSlkOpdLkr')?.value || '0',
             SLKUsageIpdLkr: document.getElementById('ocInpSlkIpdLkr')?.value || '0',
-            OverLimitCreditInsThB: document.getElementById('ocInpOverThb')?.value || '0',
-            OverLimitCreditInsLkr: document.getElementById('ocInpOverLkr')?.value || '0',
-            ExchangeRatesIns: document.getElementById('ocInpRateIns')?.value || '1',
-            ExchangeRatesInt: document.getElementById('ocInpRateInt')?.value || '1',
+            ExchangeRatesIns: document.getElementById('ocInpRateIns')?.value || '',
             ClinicianReportedOutcomes: document.getElementById('ocInpClinician').value || '-',
             openCaseImageUrl: evidenceUrls.openCaseUrl || '',
             receiptImageUrl: evidenceUrls.receiptUrl || '',
@@ -2754,7 +2686,7 @@ function showHistorySkeleton() {
     const rows = Array.from({ length: 4 }, () => {
         const row = document.createElement('tr');
         const cell = document.createElement('td');
-        cell.colSpan = 23;
+        cell.colSpan = 19;
         cell.style.padding = '14px';
         const bar = document.createElement('div');
         bar.className = 'history-skeleton-bar';
@@ -3527,50 +3459,7 @@ function appendHistoryDataCells(row, item) {
         { value: getDisplayWorkLocation(item), label: 'สถานที่ทำงาน' },
         { value: item.hospital, label: 'สถานที่รักษา' },
 
-        { value: item.DentalOPD, label: 'ทำฟัน หักวงเงิน OPD' },
-        { value: item.PPUsageOPD, label: 'PP OPD' },
-        { value: item.PPUsageIPD, label: 'PP IPD' },
-
-        {
-            value: item.SLKUsageOpdThB,
-            className: 'slk-column',
-            label: 'SL OPD (THB)'
-        },
-        {
-            value: item.SLKUsageIpdThB,
-            className: 'slk-column',
-            label: 'SL IPD (THB)'
-        },
-        {
-            value: item.SLKUsageOpdLkr,
-            className: 'slk-column',
-            label: 'SL OPD (LKR)'
-        },
-        {
-            value: item.SLKUsageIpdLkr,
-            className: 'slk-column',
-            label: 'SL IPD (LKR)'
-        },
-        {
-            value: item.OverLimitCreditInsThB,
-            className: 'slk-column',
-            label: 'ส่วนเกินวงเงินค่ารักษา (THB)'
-        },
-        {
-            value: item.OverLimitCreditInsLkr,
-            className: 'slk-column',
-            label: 'ส่วนเกินวงเงินค่ารักษา (LKR)'
-        },
-        {
-            value: item.ExchangeRatesIns,
-            className: 'slk-column',
-            label: 'เรทค่าเงินที่ประกันคิดให้ (THB/LKR)'
-        },
-        {
-            value: item.ExchangeRatesInt,
-            className: 'slk-column',
-            label: 'เรทค่าเงินปัจจุบัน (THB/LKR)'
-        },
+        ...insuranceMoneyValues(item),
 
         {
             value: item.ClinicianReportedOutcomes,
@@ -3614,7 +3503,7 @@ function appendHistoryDataCells(row, item) {
 function caseAmounts(events) {
     const all = window.currentCaseTreatmentEvents?.[String(events[0]?.CaseIdNew ?? '').trim()] || events;
     const t = caseAmountTotals(all);
-    return { dental: t.DentalOPD, opd: t.PPUsageOPD + t.SLKUsageOpdThB, ipd: t.PPUsageIPD + t.SLKUsageIpdThB };
+    return { dental: t.DentalOPD, opd: t.PPUsageOPD, ipd: t.PPUsageIPD };
 }
 
 function createCaseMoneyCell(events) {
@@ -3669,7 +3558,7 @@ function renderFlatHistoryTable(history) {
         const row = document.createElement('tr');
         const cell = document.createElement('td');
 
-        cell.colSpan = 23;
+        cell.colSpan = 19;
         cell.textContent =
             'ไม่พบประวัติตามเงื่อนไขที่เลือก';
 
@@ -3882,7 +3771,7 @@ function renderFlatHistoryTable(history) {
     if (window.__slkColumnsShown !== undefined) window.setSlkColumnsVisibility(window.__slkColumnsShown);   // แถวที่เพิ่งเพิ่มจาก "แสดงเพิ่ม" ต้องซ่อน/แสดงคอลัมน์ SLK ตามตัวกรองเดิม
     if (renderedCases < sortedCaseGroups.length) {
         const cell = document.createElement('td');
-        cell.colSpan = 23;
+        cell.colSpan = 19;
         cell.style.cssText = 'padding:14px;text-align:center;';
         const more = document.createElement('button');
         more.type = 'button';
