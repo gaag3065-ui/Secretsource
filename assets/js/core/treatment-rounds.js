@@ -58,7 +58,10 @@ function collectTreatmentRounds(events) {
     ordered.forEach((event, index) => {
         const caseId = String(event.CaseIdNew ?? '').trim();
         const date = treatmentRoundDate(event.treatmentDateTime);
-        const key = JSON.stringify([caseId && caseId !== '-' ? caseId : `row-${index}`, date.key || `row-${index}`]);
+        // วันรักษาอ่านไม่ได้ ('-', '15.00'): แถวคัดลอกของเคสเดียวกัน (ข้อความวันเดิม + ยอดเดิม) คือรอบเดียวกัน ไม่หักวงเงินซ้ำ
+        const hasCase = caseId && caseId !== '-';
+        const dateKey = date.key || (hasCase ? `${String(event.treatmentDateTime ?? '').trim()}|${roundAmountSignature(event)}` : `row-${index}`);
+        const key = JSON.stringify([hasCase ? caseId : `row-${index}`, dateKey]);
         const round = rounds.get(key) || { caseId, date, consent: false, expenseEvents: [] };
         round.status = event.statusText;
         round.consent ||= /(^|\n)\s*IPD_SHARE_CONSENT\|/i.test(String(event.DocumentsAttached || ''));
@@ -77,14 +80,7 @@ function collectTreatmentRounds(events) {
 
 // ยอดรวมของทั้งเคส = ผลรวมทุกรอบ/ทุกบิล (ไปหาหมอต่อเนื่องในเลขเคสเดียวกันต้องไม่ตกหล่น) · แถวคัดลอกยอดเดิมนับครั้งเดียว · ไม่รวมเรทค่าเงิน
 function caseAmountTotals(events) {
-    // แถวที่อ่านวันรักษาไม่ได้ ('-', '15.00') จับคู่เป็นรอบเดียวกันไม่ได้ จึงตัดแถวคัดลอก (ข้อความวันเดิม + ยอดเดิม) ออกก่อน
-    const seen = new Set();
-    const bills = collectTreatmentRounds((events || []).filter(event => {
-        const raw = String(event.treatmentDateTime ?? '').trim();
-        if (treatmentRoundDate(raw).key) return true;
-        const copy = `${raw}|${roundAmountSignature(event)}`;
-        return !seen.has(copy) && !!seen.add(copy);
-    }));
+    const bills = collectTreatmentRounds(events);
     const totals = { bills: bills.length };
     for (const [field] of treatmentAmountFields) {
         if (field.startsWith('Exchange')) continue;
