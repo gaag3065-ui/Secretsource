@@ -26,6 +26,7 @@ async function open(t, width, items) {
         HTMLAnchorElement.prototype.click = function () {};
     }, items);
     await s.page.addScriptTag({ path: path.resolve(__dirname, '../../assets/js/pages/history-claim-preview.js') });
+    await s.page.addScriptTag({ path: path.resolve(__dirname, '../../assets/js/pages/history-claim-jobs.js') });
     await s.page.addScriptTag({ path: path.resolve(__dirname, '../../assets/js/pages/history-claim-report.js') });
     await s.page.evaluate(() => openClaimReportDialog());
     return s;
@@ -172,4 +173,55 @@ test('หลังบ้านรุ่นเก่า (ไม่มีเส้
     assert.match(await s.page.evaluate(() => messages[0]), /ยังไม่ได้ทำรายการใดๆ/);
     assert.equal(await s.page.evaluate(() => requests.length), 1, 'ต้องมีแค่การตรวจ ไม่มีคำขอ claim-summary');
     assert.equal(await s.page.locator('.hcp[open]').count(), 0);
+});
+
+const backgroundMock = (s, results) => s.page.evaluate(results => {
+    window.CLAIM_JOB_POLL_MS = 20; window.polls = 0;
+    authFetch = async (url, options) => {
+        if (url.includes('/claim-jobs/')) {
+            const step = results[Math.min(polls++, results.length - 1)];
+            if (step === 'drop') throw new TypeError('Failed to fetch');
+            if (step === 'busy') return new Response(JSON.stringify({ message: 'ไม่สามารถตรวจสอบสิทธิ์ได้' }), { status: 503 });
+            if (step === 'running') return new Response('{}', { status: 202 });
+            if (step === 'gone') return new Response(JSON.stringify({ message: 'ไม่พบงานสร้างรายงาน กรุณาตรวจ "ประวัติรายงานทั้งหมด" ก่อนกดสร้างซ้ำ' }), { status: 404 });
+            return new Response('%PDF-test', { headers: { 'X-Claim-Job': 'done', 'X-Claim-Updated-Count': '1', 'X-Claim-Report-No': 'REP-202611-001' } });
+        }
+        if (!options?.body) return new Response(JSON.stringify({ success: true, reports: [] }));
+        const body = JSON.parse(options.body), preview = previewResponse(body); if (preview) return preview;
+        requests.push(body);
+        return new Response(JSON.stringify({ success: true, jobId: 'job-1' }), { status: 202 });
+    };
+}, results);
+
+test('สร้างรายงานแบบเบื้องหลัง: คอยถามสถานะ (ทนเน็ตสะดุด) จนได้ไฟล์ โดยส่งคำขอสร้างครั้งเดียว', { skip: !edgePath() }, async t => {
+    const s = await open(t, 1900, [item(3, '1', WAIT)]);
+    await backgroundMock(s, ['running', 'drop', 'busy', 'done']);
+    await s.page.locator('.hcr-actions button[value=pdf]').click();
+    await pick(s);
+    await s.page.waitForFunction(() => messages.length === 1);
+    assert.match(await s.page.evaluate(() => messages[0]), /REP-202611-001.*สำเร็จจำนวน 1 เคส/);
+    assert.deepEqual(await s.page.evaluate(() => [requests.length, requests[0].async, polls]), [1, true, 4]);
+    assert.equal(await s.page.locator('.hcr-actions button[value=pdf]').isDisabled(), false);
+    assert.deepEqual(s.problems, []);
+});
+
+test('สร้างรายงานแบบเบื้องหลัง: หลังบ้านไม่รู้จักงานแล้ว (รีสตาร์ต) → เตือนให้ตรวจประวัติรายงานก่อนกดซ้ำ', { skip: !edgePath() }, async t => {
+    const s = await open(t, 1900, [item(3, '1', WAIT)]);
+    await backgroundMock(s, ['gone']);
+    await s.page.locator('.hcr-actions button[value=pdf]').click();
+    await pick(s);
+    await s.page.waitForFunction(() => messages.length === 1);
+    assert.match(await s.page.evaluate(() => messages[0]), /ประวัติรายงาน.*ก่อน/);
+    assert.doesNotMatch(await s.page.evaluate(() => messages[0]), /สำเร็จ/);
+});
+test('แยกไฟล์ตามบริษัท + งานหายกลางคัน: ต้องเตือนให้ตรวจประวัติ ไม่นับเป็น "ไม่มียอดเบิก" และหยุดทำบริษัทถัดไป', { skip: !edgePath() }, async t => {
+    const s = await open(t, 1900, [item(3, '1', WAIT), item(4, '2', WAIT, 'B')]);
+    await backgroundMock(s, ['gone']);
+    await s.page.locator('[name=split][value=each]').check();
+    await s.page.locator('.hcr-actions button[value=pdf]').click();
+    await pick(s);
+    await s.page.waitForFunction(() => messages.length === 1);
+    assert.match(await s.page.evaluate(() => messages[0]), /ประวัติรายงาน.*ก่อน/);
+    assert.doesNotMatch(await s.page.evaluate(() => messages[0]), /ไม่มียอดเบิก/);
+    assert.equal(await s.page.evaluate(() => requests.length), 1);
 });

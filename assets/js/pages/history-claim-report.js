@@ -221,9 +221,11 @@
         return data;
     }
 
-    async function requestFile(format, items, company, mode, creator) {
+    async function requestFile(format, items, company, mode, creator, onTick) {
         const body = payload(format, items, company);   // อ่านค่าจากหน้าต่างก่อนรอหลังบ้าน (หลังจากนั้นหลังบ้านเปลี่ยนสถานะไปแล้ว ห้ามพังตอนตั้งชื่อไฟล์)
-        const response = await post({ ...body, mode, creator });
+        let response = await post({ ...body, mode, creator, async: true });
+        // หลังบ้านรุ่นใหม่ตอบรับก่อน (202) แล้วค่อยถามผล · รุ่นเก่าตอบไฟล์ทันทีเหมือนเดิม
+        if (response.status === 202) response = await window.ClaimReportJobs.wait(response, onTick);
         if (!response.ok) {
             const data = await response.json().catch(() => ({}));
             const error = new Error(response.status === 404 && !data.message ? 'เครื่องหลังบ้านยังไม่ได้อัปเดต (git pull แล้วรีสตาร์ท)' : data.message || 'สร้างรายงานไม่สำเร็จ');
@@ -282,7 +284,8 @@
                 title(button, each ? `กำลังสร้างไฟล์ ${index + 1}/${companies.length} (${name})…` : 'กำลังสร้างไฟล์…');
                 const rows = each ? items.filter(item => clean(item.company) === name) : items;
                 try {
-                    const result = await requestFile(format, rows, name, mode, creator);
+                    const result = await requestFile(format, rows, name, mode, creator,
+                        seconds => title(button, `กำลังสร้างไฟล์${each ? ` ${index + 1}/${companies.length}` : ''}… ${seconds} วินาที (ห้ามปิดหน้านี้)`));
                     updated += result.count; if (result.reportNo) reportNos.push(result.reportNo);
                     done.push(name || 'ทุกบริษัท');
                 } catch (error) {
