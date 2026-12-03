@@ -162,6 +162,13 @@
             const sum = type === 'all' ? a.dental + a.opd + a.ipd : a[type] || 0;
             byCase.set(key, Math.max(byCase.get(key) || 0, sum));
         }
+        // ใบสรุปรวมทุกครั้งที่รักษาของเคส: เคสที่ยอดอยู่ในแถวนอกรายการที่กรอง ก็ยังนับว่ามียอด
+        for (const [key, sum] of byCase) {
+            const rows = window.currentCaseTreatmentEvents?.[key];
+            if (sum || !rows || typeof caseAmountTotals !== 'function') continue;
+            const a = amountOf(caseAmountTotals(rows));
+            byCase.set(key, type === 'all' ? a.dental + a.opd + a.ipd : a[type] || 0);
+        }
         const withAmount = [...byCase.values()].filter(Boolean).length;
         const without = [...byCase.entries()].filter(([, sum]) => !sum).map(([key]) => key);
         const preview = without.slice(0, 8).map(key => `#${key}`).join(', ');

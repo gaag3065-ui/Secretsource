@@ -58,6 +58,15 @@ for (const width of [1900, 390]) test(`claim report ${width}: exact pending scop
     assert.equal(await s.page.locator('#createHistoryReportButton').isDisabled(), false);
     assert.deepEqual(s.problems, []);
 });
+test('claim report count includes amounts on case rows outside the filtered list', { skip: !edgePath() }, async t => {
+    const s = await open(t, 1900, [{ ...item(4, '1', WAIT), PPUsageOPD: 0 }]);
+    await s.page.addScriptTag({ path: path.resolve(__dirname, '../../assets/js/core/treatment-rounds.js') });
+    await s.page.evaluate(([first, last]) => {
+        window.currentCaseTreatmentEvents = { 1: [first, last] };
+        document.querySelector('.hcr [name=type]').dispatchEvent(new Event('change', { bubbles: true }));
+    }, [{ ...item(3, '1', WAIT), treatmentDateTime: '1/11/2026', PPUsageOPD: 700 }, { ...item(4, '1', WAIT), treatmentDateTime: '5/11/2026', PPUsageOPD: 0 }]);
+    assert.match(await s.page.locator('.hcr-count').innerText(), /อยู่ในใบสรุป\) 1 เคส/);
+});
 test('claim report failure restores controls, refreshes safely and shows no success', { skip: !edgePath() }, async t => {
     const s = await open(t, 1900, [item(3, '1', WAIT)]);
     await s.page.evaluate(() => { authFetch = async (url, options) => !options?.body ? new Response(JSON.stringify({ success: true, reports: [] })) : previewResponse(JSON.parse(options.body)) || new Response(JSON.stringify({ message: 'เขียนชีตไม่สำเร็จ' }), { status: 500 }); });

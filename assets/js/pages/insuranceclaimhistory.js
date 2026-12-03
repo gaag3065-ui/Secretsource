@@ -3610,15 +3610,11 @@ function appendHistoryDataCells(row, item) {
     );
 }
 
-// ยอดเงินของเคส (ค่ามากสุดของแต่ละช่องในทุกแถวของเคส — ชีตบันทึกเคสเดียวหลายแถวตามขั้นตอน)
-const HISTORY_AMOUNT = value => Number(String(value ?? '').replace(/[^\d.-]/g, '')) || 0;
+// ยอดเงินของเคส = รวมทุกครั้งที่รักษาในเลขเคสเดียวกัน (กติกาเดียวกับการหักวงเงิน: core/treatment-rounds.js)
 function caseAmounts(events) {
-    const max = pick => Math.max(0, ...events.map(event => pick(event)));
-    return {
-        dental: max(e => HISTORY_AMOUNT(e.DentalOPD)),
-        opd: max(e => HISTORY_AMOUNT(e.PPUsageOPD) + HISTORY_AMOUNT(e.SLKUsageOpdThB)),
-        ipd: max(e => HISTORY_AMOUNT(e.PPUsageIPD) + HISTORY_AMOUNT(e.SLKUsageIpdThB))
-    };
+    const all = window.currentCaseTreatmentEvents?.[String(events[0]?.CaseIdNew ?? '').trim()] || events;
+    const t = caseAmountTotals(all);
+    return { dental: t.DentalOPD, opd: t.PPUsageOPD + t.SLKUsageOpdThB, ipd: t.PPUsageIPD + t.SLKUsageIpdThB };
 }
 
 function createCaseMoneyCell(events) {

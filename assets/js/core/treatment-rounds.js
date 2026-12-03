@@ -74,3 +74,14 @@ function collectTreatmentRounds(events) {
     return out.sort((a, b) =>
         (a.date.time - b.date.time || 0) || (Number(a.expense.targetRowNumber) || 0) - (Number(b.expense.targetRowNumber) || 0));
 }
+
+// ยอดรวมของทั้งเคส = ผลรวมทุกรอบ/ทุกบิล (ไปหาหมอต่อเนื่องในเลขเคสเดียวกันต้องไม่ตกหล่น) · แถวคัดลอกยอดเดิมนับครั้งเดียว · ไม่รวมเรทค่าเงิน
+function caseAmountTotals(events) {
+    const bills = collectTreatmentRounds(events);
+    const totals = { bills: bills.length };
+    for (const [field] of treatmentAmountFields) {
+        if (field.startsWith('Exchange')) continue;
+        totals[field] = Math.round(bills.reduce((sum, bill) => sum + (Number(String(bill.expense[field] ?? '').replace(/,/g, '').trim()) || 0), 0) * 100) / 100;
+    }
+    return totals;
+}

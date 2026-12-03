@@ -19,6 +19,14 @@
     ];
     const amountsOf = event => AMOUNTS.map(([key, label, unit, cls]) => ({ key, label, unit, cls, value: num(event?.[key]) })).filter(a => a.value > 0);
 
+    // ยอดของ "เคส" = รวมทุกครั้งที่รักษา · โหมดกรองใช้ทุกแถวของเคสจากหลังบ้าน (caseTreatmentEvents) เพราะแถวที่ผ่านตัวกรองอาจมาไม่ครบ
+    function caseTotals(id, events, latest, mode) {
+        const all = (mode === 'filtered' ? window.currentCaseTreatmentEvents?.[id] : null) || events;
+        if (id === '-' || typeof caseAmountTotals !== 'function') return { amounts: amountsOf(latest), bills: 1 };
+        const totals = caseAmountTotals(all);
+        return { amounts: amountsOf(totals), bills: totals.bills };
+    }
+
     const stageOf = text => {
         const t = String(text || '');
         if (/ปิดเคส|เอกสารและบัญชีครบถ้วน/.test(t)) return 'closed';
@@ -50,7 +58,7 @@
             try { rounds = Math.max(1, typeof collectTreatmentRounds === 'function' ? collectTreatmentRounds(events).length : 1); } catch { rounds = 1; }
             // สถานะล่าสุดของเคสมาจากหลังบ้าน (caseLatest) ในโหมดกรอง — แถวที่ผ่านตัวกรองอาจเป็นแถวเก่า จึงห้ามใช้สถานะของแถวนั้นแทน
             const status = (mode === 'filtered' ? window.currentCaseLatest?.[id]?.statusText : '') || (typeof latestCaseEvent === 'function' ? latestCaseEvent(events)?.statusText : '') || latest.statusText;
-            return { id, events, latest, status, rounds, amounts: amountsOf(latest) };
+            return { id, events, latest, status, rounds, ...caseTotals(id, events, latest, mode) };
         });
     }
     const areaOf = item => { try { return typeof getDisplayWorkLocation === 'function' ? getDisplayWorkLocation(item) : (item.workLocation || item.area || '-'); } catch { return '-'; } };
@@ -81,7 +89,7 @@
             <td class="hc-col-date">${esc(date || '-')}</td>
             <td class="hc-col-emp"><b>${esc(blank(e.employeeName) || '-')}</b><small>${esc([areaOf(e) !== '-' ? areaOf(e) : '', company].filter(Boolean).join(' · ') || '-')}</small></td>
             <td class="hc-col-sym"><span class="hc-sym">${esc(blank(e.symptoms) || '-')}</span><small>${esc(blank(e.hospital) || '-')}</small></td>
-            <td class="hc-col-amt">${c.amounts.length ? c.amounts.map(a => `<span class="hc-chip ${a.cls}">${esc(a.label)}: <b>${money(a.value)}</b> ${esc(a.unit)}</span>`).join('') : '<span class="hc-none">—</span>'}</td>
+            <td class="hc-col-amt">${c.amounts.length ? c.amounts.map(a => `<span class="hc-chip ${a.cls}">${esc(a.label)}: <b>${money(a.value)}</b> ${esc(a.unit)}</span>`).join('') + (c.bills > 1 ? `<small>รวม ${c.bills} ยอด</small>` : '') : '<span class="hc-none">—</span>'}</td>
             <td class="hc-col-status">${pill(c.status)}${repBadge(c, state.mode)}${note ? `<small title="${esc(note)}">📝 ${esc(note.length > 40 ? note.slice(0, 40) + '…' : note)}</small>` : ''}</td>
             <td class="hc-col-act"><button type="button" class="hc-btn" data-hc-view>ดูรายละเอียด</button>${can('EditTreatment') ? '<button type="button" class="hc-btn is-update" data-hc-update>อัปเดตเคส</button><button type="button" class="hc-btn is-edit" data-hc-edit>แก้ไข</button>' : ''}</td>
         </tr><tr class="hc-flags-row" hidden><td colspan="7"></td></tr>`;
@@ -91,7 +99,7 @@
         if (!root) return;
         const mode = window.historyDisplayMode === 'filtered' ? 'filtered' : 'individual';
         const history = mode === 'filtered' ? window.currentFilteredHistory : window.currentIndividualHistory;
-        const sig = mode + '|' + JSON.stringify(history || []) + '|' + JSON.stringify(window.currentCaseReports || {});   // ป้ายฉบับรายงานเปลี่ยน (ออกรายงาน/ย้อนกลับ) ต้องวาดใหม่ด้วย
+        const sig = mode + '|' + JSON.stringify(history || []) + '|' + JSON.stringify(window.currentCaseReports || {}) + (mode === 'filtered' ? JSON.stringify(window.currentCaseTreatmentEvents || {}) : '');   // ป้ายฉบับรายงานเปลี่ยน (ออกรายงาน/ย้อนกลับ) ต้องวาดใหม่ด้วย
         if (sig === state.sig && root.childElementCount) return;
         if (mode !== state.mode) state.shown = PAGE;
         state.sig = sig; state.mode = mode;
@@ -180,7 +188,7 @@
                     ${kv('อาการป่วย', e.symptoms, true)}${kv('หมายเหตุ', e.notes, true)}
                     ${kv('บันทึกล่าสุด', [dateOf(e.autoDateTime), blank(e.adminName)].filter(Boolean).join(' · '))}${kv('สถานะล่าสุด', c.status)}
                 </dl></section>
-                <section class="hc-zone"><h4>สรุปยอดเงิน <small>(เฉพาะหมวดที่มีการเบิกจ่าย)</small></h4>${amounts.length ? `<table class="hc-money"><tbody>
+                <section class="hc-zone"><h4>สรุปยอดเงิน <small>(เฉพาะหมวดที่มีการเบิกจ่าย${c.bills > 1 ? ` · รวม ${c.bills} ยอด จากทุกครั้งที่รักษา` : ''})</small></h4>${amounts.length ? `<table class="hc-money"><tbody>
                     ${amounts.map(a => `<tr class="${a.cls}"><th>${esc(a.label)}</th><td>${money(a.value)} ${esc(a.unit)}</td></tr>`).join('')}
                     ${totalThb && amounts.filter(a => a.unit === '฿' && !a.cls).length > 1 ? `<tr class="is-total"><th>รวม (บาท)</th><td>${money(totalThb)} ฿</td></tr>` : ''}
                     ${slk && (blank(e.ExchangeRatesIns) || blank(e.ExchangeRatesInt)) ? `<tr class="is-rate"><th>เรทค่าเงิน (ประกัน / ปัจจุบัน)</th><td>${esc(blank(e.ExchangeRatesIns) || '-')} / ${esc(blank(e.ExchangeRatesInt) || '-')}</td></tr>` : ''}

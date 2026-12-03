@@ -459,7 +459,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         // =====================================================
         // 4. โหลด Script ฝั่งซ้าย
         // =====================================================
-            if (canSearch || canViewHistory) await loadScript('assets/js/core/treatment-rounds.js');
+            if (canSearch || canViewHistory) await loadScript('assets/js/core/treatment-rounds.js?v=20261203-sum');
             if (canSearch) {
                 await loadScript('assets/js/pages/searchinformation.js');
 
@@ -498,13 +498,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         // 6. โหลด Script ฝั่งล่าง
         // =====================================================
             if (canViewHistory) {
-                await loadScript('assets/js/pages/insuranceclaimhistory.js?v=20261124-report-status');
+                await loadScript('assets/js/pages/insuranceclaimhistory.js?v=20261203-sum');
                 await loadScript('assets/js/pages/history-claim-preview.js?v=20261124-1');
                 await loadScript('assets/js/pages/history-claim-jobs.js?v=20261203-2');
-                await loadScript('assets/js/pages/history-claim-report.js?v=20261203-job5');
+                await loadScript('assets/js/pages/history-claim-report.js?v=20261203-sum');
                 await loadScript('assets/js/pages/history-claim-reports.js?v=20261124-1');
                 await loadScript('assets/js/pages/history-date-text.js?v=20261124-1');
-                await loadScript('assets/js/pages/history-compact.js?v=20261124-2');
+                await loadScript('assets/js/pages/history-compact.js?v=20261203-sum');
 
                 if (typeof initHistoryModalEvents === 'function') {
                     initHistoryModalEvents();

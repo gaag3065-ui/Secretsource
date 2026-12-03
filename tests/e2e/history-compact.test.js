@@ -168,6 +168,36 @@ test('ตารางประวัติกระชับไม่มีแ�
     }
 });
 
+// เคสต่อเนื่อง: เลขเคสเดียวกันไปหาหมอหลายครั้ง ยอดในตารางและหน้าต่างสรุปต้องรวมทุกครั้ง (รวมแถวที่ตัวกรองไม่ได้ส่งมาแสดง)
+test('เคสต่อเนื่อง: ยอดเบิกของเคสรวมทุกครั้งที่รักษา ไม่ใช่เฉพาะยอดล่าสุด ทั้งรายบุคคลและโหมดกรอง', { skip }, async () => {
+    const browser = await chromium.launch({ executablePath: EDGE, headless: true });
+    let s;
+    try {
+        s = await open(browser, { width: 1440, height: 900 });
+        const { page } = s;
+        const WAIT = 'ผู้ป่วยสำรองจ่าย รอนำส่งเอกสารเคลม';
+        const rows = [ev(1349, {}), ev(1349, { statusText: WAIT, PPUsageOPD: '1578', SLKUsageOpdLkr: '15592.70' }),
+            ev(1349, { statusText: WAIT, PPUsageOPD: '540', SLKUsageOpdLkr: '5537.40' }),
+            ev(1349, { statusText: 'ส่งเอกสารเคลมแล้ว รอรับเงินคืน', PPUsageOPD: '540', SLKUsageOpdLkr: '5537.40' })];   // แถวคัดลอกยอด ห้ามนับซ้ำ
+        const check = async label => {
+            await page.waitForFunction(() => document.querySelector('#hcBody .hc-case-id')?.textContent === '#1349', null, { timeout: 8000 });
+            const chips = await page.locator('#hcBody tr.hc-row .hc-chip').allInnerTexts();
+            assert.deepEqual(chips.map(c => c.replace(/\s+/g, ' ').trim()), ['PP OPD: 2,118.00 ฿', 'SL OPD: 21,130.10 LKR'], label);
+            await page.locator('#hcBody tr.hc-row').first().click();
+            await page.waitForSelector('#hcModal .hc-money');
+            assert.deepEqual(await page.locator('#hcModal .hc-money td').allInnerTexts().then(v => v.slice(0, 2)), ['2,118.00 ฿', '21,130.10 LKR'], label);
+            assert.match(await page.locator('#hcModal .hc-money').locator('xpath=ancestor::section').locator('h4').innerText(), /รวม 2 ยอด/, label);
+            await page.keyboard.press('Escape');
+        };
+        await page.evaluate(h => { window.historyDisplayMode = 'individual'; window.renderHistoryTable(h); }, rows);
+        await check('รายบุคคล');
+        await page.evaluate(({ shown, all }) => { window.currentFilteredHistory = shown; window.currentCaseDocuments = {}; window.currentCaseTreatmentEvents = { 1349: all }; window.currentCaseLatest = {}; window.currentCaseReports = {}; window.renderFlatHistoryTable(shown); }, { shown: [rows[3]], all: rows });
+        await page.waitForTimeout(500);
+        await check('โหมดกรอง');
+        assert.deepEqual(s.problems, []);
+    } finally { await s?.context.close(); s?.server.close(); await browser.close(); }
+});
+
 // ป้ายเลขที่ฉบับรายงานเคลมใต้สถานะ: เฉพาะเคสที่อยู่ในฉบับ · ย้อนกลับ (ล้างเลขฉบับ) แล้วป้ายหายทันที
 test('ตารางกระชับ: แสดงป้าย "ฉบับ: REP-…" ใต้สถานะของเคสที่อยู่ในรายงาน และหายเมื่อย้อนกลับ', { skip }, async () => {
     const browser = await chromium.launch({ executablePath: EDGE, headless: true });
