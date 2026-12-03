@@ -195,12 +195,24 @@
                 preparer: { signature: dialog.signatures.preparer || '', date: thaiShort(get('preparerDate')) },
                 approver: { signature: dialog.signatures.approver || '', date: thaiShort(get('approverDate')) }
     });
-    const post = (body) => window.authFetch(`${window.APP_CONFIG.API_BASE_URL}/api/history/claim-summary`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    // เชื่อมต่อขาด/หมดเวลา เบราว์เซอร์ให้ข้อความภาษาอังกฤษ (Failed to fetch) → แปลงเป็นคำแนะนำที่ทำต่อได้
+    // จำกัดเวลาเฉพาะตอนดูตัวอย่าง: ตอนสร้างจริง การตัดจากหน้าเว็บไม่ได้หยุดหลังบ้าน
+    const post = async (body) => {
+        const preview = body.mode === 'preview';
+        try {
+            return await window.authFetch(`${window.APP_CONFIG.API_BASE_URL}/api/history/claim-summary`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+                signal: preview && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(90000) : undefined });
+        } catch (error) {
+            if (!['TypeError', 'TimeoutError', 'AbortError'].includes(error.name)) throw error;
+            throw new Error(preview ? 'เชื่อมต่อหลังบ้านไม่สำเร็จหรือใช้เวลานานเกินไป ยังไม่ได้ทำรายการใดๆ กรุณาลองใหม่'
+                : 'การเชื่อมต่อขาดระหว่างสร้างไฟล์ กรุณาตรวจ "ประวัติรายงานทั้งหมด" ก่อนกดสร้างซ้ำ');
+        }
+    };
 
     // ขอข้อมูลตัวอย่างรายงาน (ไม่เขียนชีต ไม่เปลี่ยนสถานะ)
     async function requestPreview(format, items, company) {
         // หลังบ้านรุ่นเก่าไม่รู้จัก mode:'preview' และจะสร้างรายงานจริง+เปลี่ยนสถานะทันที → ตรวจก่อนว่าหลังบ้านรองรับระบบฉบับรายงาน (เส้นทางใหม่) ถ้าไม่ได้ให้หยุดก่อนส่งอะไรทั้งสิ้น
-        const probe = await window.authFetch(`${window.APP_CONFIG.API_BASE_URL}/api/history/claim-reports`).catch(() => null);
+        const probe = await window.authFetch(`${window.APP_CONFIG.API_BASE_URL}/api/history/claim-reports`, { signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(60000) : undefined }).catch(() => null);
         if (!probe || !probe.ok) throw new Error(probe && probe.status === 404 ? 'เครื่องหลังบ้านยังไม่ได้อัปเดตระบบฉบับรายงาน (git pull แล้วรีสตาร์ท) ยังไม่ได้ทำรายการใดๆ' : 'ตรวจสถานะระบบฉบับรายงานไม่สำเร็จ กรุณาลองใหม่ ยังไม่ได้ทำรายการใดๆ');
         const response = await post({ ...payload(format, items, company), mode: 'preview', withEvidence: false });
         const data = await response.json().catch(() => ({}));

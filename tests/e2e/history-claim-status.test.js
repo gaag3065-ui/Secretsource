@@ -141,6 +141,29 @@ test('ช่องในหน้าต่างตัวเลือกหา�
     assert.deepEqual(s.problems, []);
 });
 
+test('การเชื่อมต่อขาด/หมดเวลาตอนเตรียมตัวอย่าง: แจ้งเป็นภาษาไทยว่ายังไม่ได้ทำรายการ และปุ่มกลับเป็นปกติ', { skip: !edgePath() }, async t => {
+    const s = await open(t, 1900, [item(3, '1', WAIT)]);
+    await s.page.evaluate(() => {
+        window.signals = [];
+        authFetch = async (url, options) => { if (!options?.body) return new Response(JSON.stringify({ success: true, reports: [] })); signals.push(Boolean(options.signal)); throw new TypeError('Failed to fetch'); };
+    });
+    const label = await s.page.locator('.hcr-actions button[value=xlsx] b').innerText();
+    await s.page.locator('.hcr-actions button[value=xlsx]').click();
+    await s.page.waitForFunction(() => messages.length === 1);
+    assert.match(await s.page.evaluate(() => messages[0]), /ยังไม่ได้ทำรายการใดๆ/);
+    assert.deepEqual(await s.page.evaluate(() => signals), [true], 'คำขอดูตัวอย่างต้องมีเวลาจำกัด');
+    assert.equal(await s.page.locator('.hcr-actions button[value=xlsx] b').innerText(), label);
+});
+
+test('การเชื่อมต่อขาดตอนสร้างรายงานจริง: เตือนให้ตรวจประวัติรายงานก่อนกดซ้ำ', { skip: !edgePath() }, async t => {
+    const s = await open(t, 1900, [item(3, '1', WAIT)]);
+    await s.page.evaluate(() => { authFetch = async (url, options) => { if (!options?.body) return new Response(JSON.stringify({ success: true, reports: [] })); const p = previewResponse(JSON.parse(options.body)); if (p) return p; throw new TypeError('Failed to fetch'); }; });
+    await s.page.locator('.hcr-actions button[value=pdf]').click();
+    await pick(s);
+    await s.page.waitForFunction(() => messages.length === 1);
+    assert.match(await s.page.evaluate(() => messages[0]), /ประวัติรายงาน.*ก่อน/);
+});
+
 test('หลังบ้านรุ่นเก่า (ไม่มีเส้นทาง claim-reports → 404): หยุดก่อนส่งคำขอสร้างรายงาน ไม่เปลี่ยนสถานะเคสใดๆ', { skip: !edgePath() }, async t => {
     const s = await open(t, 1900, [item(3, '1', WAIT)]);
     await s.page.evaluate(() => { authFetch = async (url, options) => { requests.push(url); return new Response('{}', { status: 404 }); }; });
