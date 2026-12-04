@@ -135,3 +135,19 @@ tr:hover td { background: #fafbfc; }
 .fa-companion { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; vertical-align: middle; }
 .fa-companion.is-ok { background: #e7f6ec; color: #067647; border: 1px solid #a6e0bb; }
 .fa-companion.is-wait { background: #fff4e0; color: #a35d00; border: 1px solid #f5d199; }
+
+/* แก้ลายเซ็นในหน้าตรวจ */
+.fa-sign-edit { margin-top: 8px; white-space: nowrap; justify-content: center; }
+.fa-sign-note { display: block; margin-top: 4px; color: var(--fa-muted); font-size: 12px; overflow-wrap: anywhere; }
+.fa-sign-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 24px); border: 0; border-radius: 14px; padding: 16px; box-shadow: 0 24px 70px rgba(16, 24, 40, .3); overflow-wrap: anywhere; }
+.fa-sign-dialog::backdrop { background: rgba(16, 24, 40, .5); }
+.fa-sign-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fa-sign-head h3 { margin: 0; font-size: 17px; min-width: 0; }
+.fa-sign-head .fa-close { flex: 0 0 auto; }
+.fa-sign-dialog p { margin: 8px 0; color: var(--fa-muted); font-size: 12.5px; }
+.fa-sign-dialog canvas { display: block; width: 100%; aspect-ratio: 2 / 1; border: 1.5px dashed #c9ced6; border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; }
+.fa-sign-dialog .fa-sign-message { min-height: 19px; }
+.fa-sign-dialog .fa-sign-message.is-error { color: var(--fa-bad); font-weight: 700; }
+.fa-sign-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fa-sign-actions .fa-btn { white-space: nowrap; }
+.fa-sign-actions > span { flex: 1; }

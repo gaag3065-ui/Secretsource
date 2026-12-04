@@ -139,7 +139,7 @@
     // key: "<เลขฟอร์ม>/<ช่อง>/<เวลา>" (ระบบใหม่) หรือ "L:<Drive file id>" (ชีตเดิม)
     function imageUrl(key) {
         if (!state.images.has(key)) {
-            const path = key.startsWith('L:') ? '/legacy/image/' + encodeURIComponent(key.slice(2)) : '/image/' + key.split('/').slice(0, 2).join('/');
+            const path = key.startsWith('L:') ? '/legacy/image/' + encodeURIComponent(key.slice(2)) : '/image/' + key.split('/').slice(0, 2).join('/') + '?v=' + key.split('/')[2]; // ?v กันเบราว์เซอร์แสดงรูปเก่าจากแคชหลังเปลี่ยนรูป
             state.images.set(key, window.authFetch(api(path))
                 .then(r => { if (!r.ok) throw new Error(); return r.blob(); })
                 .then(blob => URL.createObjectURL(blob))
@@ -198,6 +198,9 @@
         const signature = form.has_signature
             ? `<div class="fa-shot" style="background:#fff"><img data-src="${esc(form.signature ? 'L:' + form.signature : form.id + '/0/' + form.signature_stamp)}" data-zoom alt="ลายเซ็น" style="object-fit:contain"></div>`
             : '<div class="fa-shot"><div class="fa-missing">ยังไม่ลงชื่อ</div></div>';
+        const signTools = state.source === 'legacy' ? ''
+            : `<button type="button" class="fa-btn fa-sign-edit" data-edit-signature>${form.has_signature ? '✎ แก้ไขลายเซ็น' : '＋ เพิ่มลายเซ็น'}</button>
+                ${form.signature_edited_by ? `<small class="fa-sign-note">แก้ลายเซ็นโดย ${esc(form.signature_edited_by)} · ${esc(when(form.signature_edited_at))}</small>` : ''}`;
         $('faDetail').innerHTML = `<div class="fa-detail-head">
                 <div><h2>${esc(form.fullname)} · <span class="fa-type">${esc(TYPE_LABEL[form.form_type] || form.form_type)}</span></h2>
                 <p>${state.source === 'legacy'
@@ -216,14 +219,29 @@
                     ${form.reviewed_by ? `<small>ตรวจล่าสุดโดย ${esc(form.reviewed_by)} · ${esc(when(form.reviewed_at))}</small>` : ''}
                 </section>
                 <div class="fa-days">${dayCards}</div>
-                <div class="fa-extra">${bill}<div><h3>✍️ ลายเซ็นรับรอง</h3>${signature}</div></div>
+                <div class="fa-extra">${bill}<div><h3>✍️ ลายเซ็นรับรอง</h3>${signature}${signTools}</div></div>
             </div>`;
         hydrate($('faDetail'));
     }
 
+    // แก้ลายเซ็นจากหน้าตรวจ (หน้าต่างอยู่ใน fitness-signature.js)
+    function editSignature() {
+        const form = state.detail.form;
+        window.FitnessSignature.open({
+            name: form.fullname, replacing: form.has_signature, shared: Boolean(form.source_form_id || form.companion_id),
+            async save(image) {
+                const result = await request(`/forms/${form.id}/signature`, { method: 'PUT', body: JSON.stringify({ image }) });
+                Object.assign(form, { has_signature: true, signature_stamp: result.signature_stamp, signature_edited_by: result.signature_edited_by, signature_edited_at: result.signature_edited_at });
+                toast('บันทึกลายเซ็นแล้ว');
+                if (state.detail.form === form) renderDetail();
+                load();
+            }
+        });
+    }
     $('faDetail').addEventListener('click', async event => {
         const t = event.target;
         if (t.closest('[data-close]')) return $('faDialog').close();
+        if (t.closest('[data-edit-signature]')) return editSignature();
         const zoom = t.closest('img[data-zoom]');
         if (zoom && zoom.src) { $('faLightbox').querySelector('img').src = zoom.src; return $('faLightbox').showModal(); }
         const flag = t.closest('[data-flag]');
