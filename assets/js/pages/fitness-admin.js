@@ -433,7 +433,8 @@
             if (!button) { if (event.target === dialog) dialog.close(); return; }
             event.preventDefault();
             dialog.close();
-            if (button.value) exportFile(format, button.value);
+            // ต้องจับ error เอง: ไม่ได้อยู่ใน handler ของปุ่ม data-action จึงไม่งั้นข้อความเหตุผลจากหลังบ้านไม่ขึ้นให้ผู้ใช้เห็น
+            if (button.value) exportFile(format, button.value).catch(error => toast(error.message, true));
         };
         dialog.showModal();
     }
