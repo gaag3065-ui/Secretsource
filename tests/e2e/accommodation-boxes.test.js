@@ -52,6 +52,10 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         // หน้าค่าใช้จ่ายมีแค่ 3 กล่อง: ไม่มีหัวข้อ/กล่องแจ้งเตือน/แถบคำอธิบายสีนอกกล่อง
         assert.deepEqual(await page.evaluate(() => [...document.getElementById('roomExpenses').children].map(el => el.tagName + '.' + el.className.split(' ')[0])), ['DETAILS.bx', 'DETAILS.bx', 'DETAILS.bx']);
         assert.equal(await page.locator('#roomExpenses .rx-alerts, #roomExpenses .rx-legend, #roomExpenses .rx-head').count(), 0);
+        // กล่องสาธารณูปโภค: ไม่มีป้าย/เดือนบนหัวกล่อง ปุ่มเลื่อนเดือน-ขยาย-ย่อ-กรอง-รีเฟรช หรือแถบกรองขั้นตอน — เปลี่ยนเดือนด้วยการ์ดเดือน
+        assert.equal((await page.locator('details[data-box="rx-util"] > summary').textContent()).trim(), 'ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)');
+        assert.equal(await page.locator('#roomExpenses').locator('[data-rx-month], [data-rx-expand], [data-rx-filter], [data-rx-step], [data-rx-reload], .rx-stepbar').count(), 0);
+        assert.equal(await page.locator('#roomExpenses .rx-mstrip [data-rx-goto]').count(), 4, 'ยังเปลี่ยนเดือนได้จากการ์ดเดือน 4 ใบ');
         const titles = await page.locator('#roomExpenses details.bx > summary .bx-title').allTextContents();
         assert.deepEqual(titles, ['ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', 'ค่าเช่าล่วงหน้า', 'รอบล้างแอร์']);
         const heads = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#roomExpenses details.bx')].map(d => [d.dataset.box, [...d.querySelectorAll('thead th')].map(th => th.firstChild?.textContent?.trim() || th.textContent.trim())])));
@@ -92,8 +96,8 @@ test('จำสถานะพับ/กางของแต่ละกล่�
     assert.equal(await open('rx-air'), false);
     await page.reload(); await page.locator('details[data-box="rx-air"]').waitFor();
     assert.deepEqual([await open('rx-util'), await open('rx-rent'), await open('rx-air')], [true, false, false], 'โหลดหน้าใหม่แล้วต้องจำสถานะ');
-    // การวาดตารางใหม่ (เปลี่ยนตัวกรอง) ต้องไม่ทำให้กล่องที่พับไว้กางเอง
-    await page.locator('[data-rx-filter]').first().click();
+    // การวาดตารางใหม่ (ขยายแถวดูขั้นตอน) ต้องไม่ทำให้กล่องที่พับไว้กางเอง
+    await page.locator('[data-rx-toggle]').first().click();
     assert.deepEqual([await open('rx-util'), await open('rx-rent'), await open('rx-air')], [true, false, false]);
     await page.locator('details[data-box="rx-rent"] > summary').click();
     assert.equal(await open('rx-rent'), true);
@@ -136,7 +140,7 @@ test('ความเร็ว: ตาราง 150 ยูนิตกับร�
     try {
         const { page } = s;
         await page.locator('#roomExpenses tbody tr').first().waitFor();
-        const timings = await page.evaluate(() => { const out = []; for (let i = 0; i < 5; i++) { const t = performance.now(); document.querySelector('[data-rx-filter]').click(); out.push(performance.now() - t); } return out; });
+        const timings = await page.evaluate(() => { const out = []; for (let i = 0; i < 5; i++) { const t = performance.now(); document.querySelector('[data-rx-toggle]').click(); out.push(performance.now() - t); } return out; });
         const median = timings.sort((a, b) => a - b)[2];
         console.log(`ความเร็ววาดตาราง 150 ยูนิต (ms): ${timings.map(t => Math.round(t)).join(', ')}`);
         assert.ok(median < 400, `วาดใหม่ 150 ยูนิตต้องไม่เกิน 400ms (ค่ากลาง ${Math.round(median)}ms: ${timings.map(t => Math.round(t)).join(', ')})`);

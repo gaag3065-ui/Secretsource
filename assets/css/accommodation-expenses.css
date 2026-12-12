@@ -202,5 +202,4 @@ button[data-rx-confirm]:disabled { opacity: .45; cursor: not-allowed; }
 /* กล่องพับได้: ตารางแยกตามเรื่องจึงไม่ต้องกว้าง 1,100px เหมือนตารางเดียวเดิม */
 .rx-table.rx-t-util { min-width: 760px; }
 .rx-table.rx-t-cycle { min-width: 480px; }
-.rx-tools-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 #roomLease { margin: 0; }
