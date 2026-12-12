@@ -32,6 +32,7 @@
         } catch (error) {
             if (silent) return;
             root.querySelector('.ro-body').innerHTML = `<p class="ro-empty ro-error">${esc(error.message)}</p>`;
+            window.dispatchEvent(new CustomEvent('ro-error', { detail: { message: error.message } }));   // หน้าภาพรวมแจ้งผู้ใช้ + ปุ่มลองใหม่ (ไม่ให้ค้างเป็น "กำลังโหลด")
         }
     }
 

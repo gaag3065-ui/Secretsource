@@ -56,7 +56,10 @@
 .dx-pane[hidden] { display: none; }
 .dx-pane > .ro, .dx-pane > .rx { margin-top: 0; }
 @media (max-width: 1250px) { .dx-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dx-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .dx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dx-panels { grid-template-columns: 1fr; } .dx-tab { flex: 1 1 calc(50% - 6px); justify-content: center; } }
+@media (max-width: 640px) { .dx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dx-panels { grid-template-columns: 1fr; } }
+/* มือถือ: เมนูตรึงบนจอเป็นแถวเดียวเลื่อนซ้าย-ขวาได้ (เดิมพับ 3 แถวกินพื้นที่จอ) */
+@media (max-width: 760px) { .dx-tabs { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .dx-tabs::-webkit-scrollbar { display: none; } .dx-tab { flex: 0 0 auto; white-space: nowrap; padding: 8px 12px; } }
+.dx-tab:focus-visible, .dx-todo-item:focus-visible, .dx-retry:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
 
 .dx-fold { margin: 14px 0; background: #fff; border: 1px solid #e3e0d6; border-radius: 14px; }
 .dx-fold > summary { cursor: pointer; list-style: none; padding: 14px 18px; display: flex; align-items: baseline; gap: 12px; }
@@ -75,3 +78,20 @@
 .sk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 @keyframes sk-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .sk-head, .sk-line { animation: none; } }
+
+/* ---- งานที่ต้องติดตาม (หน้าภาพรวม) — ปุ่มรายการ กดไปหน้าที่เกี่ยวข้อง ---- */
+.dx-todo { min-height: 0; }
+.dx-todo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.dx-todo-item { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 12px; border: 1px solid var(--as-line, #e1e7ea); border-radius: 10px; background: #fff; text-align: left; cursor: pointer; font: inherit; }
+.dx-todo-item b { flex: none; min-width: 34px; padding: 1px 8px; border-radius: 99px; background: #f2f4f7; text-align: center; font-size: 14px; }
+.dx-todo-item span { min-width: 0; overflow-wrap: anywhere; font-size: 12.5px; color: #344054; }
+.dx-todo-item:hover { border-color: var(--as-brand, #087f74); }
+.dx-todo-item.is-open { background: #fffaf0; border-color: #f1d59a; }
+.dx-todo-item.is-open b { background: #b42318; color: #fff; }
+.dx-todo-item.is-clear { opacity: .6; }
+.dx-todo-item.is-clear b { background: #e5f7f4; color: #087f74; }
+
+/* โหลดภาพรวมไม่สำเร็จ: ข้อความ + ปุ่มลองใหม่ */
+.dx-fail { min-height: 0; border-color: #f3b7b2; background: #fff5f4; }
+.dx-fail p { margin: 0 0 10px; overflow-wrap: anywhere; color: #b42318; font-size: 13px; }
+.dx-retry { padding: 8px 18px; border: 0; border-radius: 10px; background: var(--as-brand, #087f74); color: #fff; font-weight: 700; cursor: pointer; white-space: nowrap; }

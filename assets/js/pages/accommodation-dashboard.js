@@ -13,7 +13,7 @@
     const bedsOf = r => Number((/(\d+)\s*ห้องนอน/.exec(r.type || '') || [])[1] || 0);
     const bathsOf = r => Number((/(\d+)\s*ห้องน้ำ/.exec(r.type || '') || [])[1] || 0);
     const parseDmy = text => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(text || '').trim()); if (!m) return null; const y = +m[3] > 2400 ? +m[3] - 543 : +m[3]; return new Date(Date.UTC(y, +m[2] - 1, +m[1])); };
-    const state = { ro: window.__roData || null, rx: window.__rxStats || null, tab: 'units' };
+    const state = { ro: window.__roData || null, rx: window.__rxStats || null, tab: 'overview', error: '' };
 
     // ---------------------------------------------------------------- โครงหน้า: หัวเรื่อง → สรุป → แท็บ
     const slim = head; slim.classList.add('dx-slim');
@@ -24,49 +24,84 @@
     wrap.className = 'dx-tabs-wrap';
     wrap.innerHTML = '<div class="dx-tabs" role="tablist"></div><div class="dx-panes"></div>';
     dash.after(wrap);
-    // การ์ดสรุปรายตึก (ส่วนเดิมใต้แท็บ) → พับเก็บไว้ในกล่อง กดเพื่อเปิด
-    const shell = document.querySelector('.accommodation-shell');
-    if (shell) {
+    // เมนูหลัก 5 หน้า (แยกตามงาน): ภาพรวม · ค่าใช้จ่าย · บ้านพัก · จัดหาบ้านพักใหม่ · พนักงานและผู้พัก
+    // ส่วนเดิมทุกส่วนยังอยู่ (ย้ายเข้าหน้าที่เหมาะสม) ไม่เปลี่ยนวิธีเก็บข้อมูล
+    const TABS = [
+        { key: 'overview', label: '📊 ภาพรวม', nodes: () => [dash] },
+        { key: 'exp', label: '💳 ค่าใช้จ่าย', nodes: () => [$('roomExpenses')] },
+        { key: 'houses', label: '🏠 บ้านพัก', nodes: () => [$('roomOverview'), buildingFold()] },
+        { key: 'sourcing', label: '🧭 จัดหาบ้านพักใหม่', nodes: () => [$('accommodationFlow')] },
+        { key: 'people', label: '👥 พนักงานและผู้พัก', nodes: () => [$('asStats'), head.querySelector('.as-filters'), head.querySelector('.as-toolbar'), $('asResults'), $('roomChecks')] }
+    ];
+    // ชื่อแท็บรุ่นก่อนที่เคยบันทึกไว้ในเครื่อง → ไปยังหน้าใหม่ที่ตรงกัน
+    const LEGACY_KEY = { units: 'houses', ledger: 'sourcing', checks: 'people' };
+    // การ์ดสรุปรายตึก (ส่วนเดิม) → พับเก็บไว้ในหน้า "บ้านพัก" กดเพื่อเปิด
+    function buildingFold() {
+        const shell = document.querySelector('.accommodation-shell');
+        if (!shell) return null;
         const fold = document.createElement('details');
         fold.className = 'dx-fold';
         fold.innerHTML = '<summary><b>🏢 สรุปรายตึก</b><span>การ์ดจำนวนชั้น / ห้อง / พนักงานของแต่ละตึก · กดเพื่อเปิด/พับ</span></summary>';
-        wrap.after(fold);
         fold.append(shell);
+        return fold;
     }
-    const TABS = [
-        { key: 'units', label: '🏠 ยูนิตและสถานะ', nodes: () => [$('roomOverview')] },
-        { key: 'exp', label: '💳 ค่าใช้จ่ายและรอบกำหนด', nodes: () => [$('roomExpenses')] },
-        { key: 'people', label: '👥 พนักงานและที่พัก', nodes: () => [$('asStats'), head.querySelector('.as-filters'), head.querySelector('.as-toolbar'), $('asResults'), $('roomChecks')] },
-        { key: 'ledger', label: '🧭 ติดตามขั้นตอนการดำเนินงานที่พักใหม่', nodes: () => [$('accommodationFlow')] }
-    ];
     const tabBar = wrap.querySelector('.dx-tabs'), panes = wrap.querySelector('.dx-panes');
+    tabBar.setAttribute('aria-label', 'เมนูงานที่พักพนักงาน');
     for (const t of TABS) {
         const pane = document.createElement('div');
         pane.className = 'dx-pane'; pane.dataset.pane = t.key; pane.hidden = true; pane.setAttribute('role', 'tabpanel');
+        pane.id = `dxPane-${t.key}`; pane.setAttribute('aria-labelledby', `dxTab-${t.key}`);
         t.nodes().filter(Boolean).forEach(n => pane.appendChild(n));
         panes.appendChild(pane);
         const btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'dx-tab'; btn.dataset.tab = t.key; btn.setAttribute('role', 'tab');
+        btn.id = `dxTab-${t.key}`; btn.setAttribute('aria-controls', pane.id);
         btn.innerHTML = `<span>${esc(t.label)}</span><i class="dx-badge" hidden></i>`;
         tabBar.appendChild(btn);
     }
-    function show(key, scroll) {
-        if (key === 'checks') key = 'people'; // เปิดแท็บเดิมที่บันทึกไว้ให้ไปยังตำแหน่งใหม่
-        if (!TABS.some(t => t.key === key)) key = 'units';
+    // scroll: true = เริ่มที่ต้นหน้าใหม่ · focus: true = ย้ายโฟกัสมาที่เมนู (ใช้ตอนกดจากแป้นพิมพ์/ลิงก์ในหน้า)
+    function show(key, scroll, focus) {
+        key = LEGACY_KEY[key] || key;
+        if (!TABS.some(t => t.key === key)) key = 'overview';
         state.tab = key;
-        tabBar.querySelectorAll('.dx-tab').forEach(b => { const on = b.dataset.tab === key; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on); });
+        tabBar.querySelectorAll('.dx-tab').forEach(b => { const on = b.dataset.tab === key; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
         panes.querySelectorAll('.dx-pane').forEach(p => { p.hidden = p.dataset.pane !== key; });
         try { localStorage.setItem('dxTab', key); } catch { /* ignore */ }
-        if (scroll) wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const on = tabBar.querySelector('.dx-tab.is-on');
+        if (focus) on.focus({ preventScroll: true });
+        on.scrollIntoView({ block: 'nearest', inline: 'center' });   // เมนูบนมือถือเลื่อนได้ → ให้หน้าที่เปิดอยู่เห็นเสมอ
+        if (scroll) wrap.scrollIntoView({ block: 'start' });
     }
-    tabBar.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab, false); });
-    let saved = 'units'; try { saved = localStorage.getItem('dxTab') || 'units'; } catch { /* ignore */ }
+    // สลับหน้าตอนเลื่อนลงลึกแล้ว → เริ่มที่ต้นหน้าใหม่ (ไม่ค้างกลางหน้าหรือเห็นช่องว่าง)
+    const scrolledPast = () => wrap.getBoundingClientRect().top < -1;
+    tabBar.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab, scrolledPast()); });
+    // แป้นพิมพ์: ลูกศรซ้าย/ขวา วนเมนู · Home/End ไปหน้าแรก/สุดท้าย (เปิดหน้านั้นทันที)
+    tabBar.addEventListener('keydown', e => {
+        const keys = TABS.map(t => t.key), at = keys.indexOf(state.tab);
+        const to = e.key === 'ArrowRight' ? (at + 1) % keys.length : e.key === 'ArrowLeft' ? (at - 1 + keys.length) % keys.length : e.key === 'Home' ? 0 : e.key === 'End' ? keys.length - 1 : -1;
+        if (to < 0) return;
+        e.preventDefault();
+        show(keys[to], false, true);
+    });
+    // เปิดหน้าตามลิงก์ ?page=… ก่อน ไม่มีค่อยใช้หน้าที่ใช้ล่าสุด (ไม่แก้ที่อยู่หน้า เพื่อไม่ชนกับเส้นทางของพอร์ทัล)
+    let saved = 'overview';
+    try { saved = new URLSearchParams(location.search).get('page') || localStorage.getItem('dxTab') || 'overview'; } catch { /* ignore */ }
     show(saved, false);
+    // ฟอนต์/ภาพโหลดเสร็จแล้วความกว้างปุ่มเปลี่ยน → จัดให้หน้าที่เปิดอยู่อยู่ในช่วงที่เห็นของเมนูที่เลื่อนได้ (มือถือ) อีกครั้ง
+    // (ป้ายตัวเลขบนเมนูที่โผล่ตอนข้อมูลมาถึงก็ทำให้ปุ่มกว้างขึ้นเช่นกัน — เลื่อนเฉพาะตอนหน้าที่เปิดอยู่หลุดจากช่วงที่เห็น ไม่แย่งการเลื่อนของผู้ใช้)
+    function keepTabVisible() {
+        const on = tabBar.querySelector('.dx-tab.is-on'); if (!on) return;
+        const a = on.getBoundingClientRect(), b = tabBar.getBoundingClientRect();
+        if (a.left < b.left - 1 || a.right > b.right + 1) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+    window.addEventListener('load', keepTabVisible, { once: true });
+    document.fonts?.ready.then(keepTabVisible).catch(() => {});
 
     // ---------------------------------------------------------------- สรุปบนสุด
     function badge(key, n) { const el = tabBar.querySelector(`[data-tab="${key}"] .dx-badge`); if (!el) return; el.hidden = !n; el.textContent = n || ''; }
     function render() {
         const d = state.ro;
+        if (!d && state.error) { dash.innerHTML = `<article class="dx-panel dx-fail" role="alert"><h3>โหลดภาพรวมไม่สำเร็จ</h3><p>${esc(state.error)}</p><button type="button" class="dx-retry" data-retry>ลองใหม่</button></article>`; return; }
         if (!d) { dash.innerHTML = window.AccSkeleton ? window.AccSkeleton.html(3, 'กำลังโหลดภาพรวม') : '<p class="dx-empty">กำลังโหลดภาพรวม…</p>'; return; }
         const rooms = d.rooms || [];
         const contracted = rooms.filter(r => r.status === STATUS_LIST[0]);
@@ -91,9 +126,12 @@
         const ck = d.checks || {};
         const checkIssues = ['center', 'internet'].reduce((n, k) =>
             n + (ck[k]?.issues || []).filter(i => i.severity === 'bad' || i.severity === 'warn').length, 0);
-        badge('people', checkIssues);
-        badge('exp', s ? (s.unpaid + s.rentOver + s.airOver + s.noticeDue) : 0);
-        badge('units', reviews);
+        const expenseAlerts = s ? (s.unpaid + s.rentOver + s.airOver + s.noticeDue) : 0;
+        badge('people', checkIssues + (c.employeesWithoutRoom || 0));
+        badge('exp', expenseAlerts);
+        badge('houses', reviews);
+        badge('sourcing', rooms.length - contracted.length);
+        keepTabVisible();
 
         // กล่องย่อย 1: สถานะยูนิต 9 ขั้น
         const byStatus = STATUS_LIST.map(st => [st, rooms.filter(r => r.status === st).length]);
@@ -101,22 +139,42 @@
         const p1 = `<h3>สถานะยูนิต <small>กดเพื่อกรอง</small></h3><div class="dx-bars">${byStatus.map(([st, n]) => `<button type="button" class="dx-bar" data-status="${esc(st)}"><span>${esc(st)}</span><i style="--w:${Math.round(n / maxSt * 100)}%"></i><b>${num(n)}</b></button>`).join('')}</div>`;
         // กล่องย่อย 3: สัญญาใกล้หมด
         const now = new Date(); const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-        const expiring = contracted.map(r => ({ r, end: parseDmy(r.end) })).filter(x => x.end && x.end >= today).sort((a, b) => a.end - b.end).slice(0, 5);
+        const upcoming = contracted.map(r => ({ r, end: parseDmy(r.end) })).filter(x => x.end && x.end >= today).sort((a, b) => a.end - b.end);
+        const expiring = upcoming.slice(0, 5);
+        const expiringSoon = upcoming.filter(x => Math.round((x.end - today) / 86400000) <= 90).length;
         const p3 = `<h3>สัญญาใกล้หมด <small>5 รายการถัดไป</small></h3><ul class="dx-list">${expiring.map(({ r, end }) => { const days = Math.round((end - today) / 86400000); return `<li><span><b>${esc(r.project)}</b> <em>${esc(r.unit)}</em></span><span class="dx-days ${days <= 90 ? 'is-bad' : days <= 150 ? 'is-warn' : ''}">${num(days)} วัน</span></li>`; }).join('') || '<li class="dx-empty">ไม่มีสัญญาที่ใกล้หมด</li>'}</ul>`;
         // กล่องย่อย 4: ค่าใช้จ่ายเดือนนี้
         const paidPct = s && s.total ? Math.round(s.paid / s.total * 100) : 0;
         const p4 = `<h3>ค่าใช้จ่ายเดือนนี้ <small>${s ? esc(s.monthLabel) : ''}</small></h3>${s ? `<div class="dx-meter"><i style="--w:${paidPct}%"></i></div><p class="dx-meter-t"><b>${num(s.paid)}</b> / ${num(s.total)} รายการ จ่ายแล้ว (${paidPct}%)</p>
             <div class="dx-mini">${s.cats.map(([label, paid, total]) => `<span class="${paid === total ? 'is-ok' : 'is-bad'}">${esc(label)} <b>${paid}/${total}</b></span>`).join('')}</div>` : '<p class="dx-empty">กำลังโหลด…</p>'}`;
-        dash.innerHTML = `<div class="dx-kpis">${kpis}</div>
+        // งานที่ต้องติดตาม: รวมจากข้อมูลจริงที่โหลดแล้ว · กดไปหน้าที่เกี่ยวข้อง (ข้อมูลที่ยังโหลดไม่เสร็จไม่แสดงเป็น 0)
+        const todos = [
+            s && ['ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย', s.unpaid, 'exp'],
+            s && ['ค่าเช่าล่วงหน้าเลยกำหนด', s.rentOver, 'exp'],
+            s && ['รอบล้างแอร์เลยกำหนด', s.airOver, 'exp'],
+            s && ['ใกล้ถึงกำหนดแจ้งยกเลิกเช่า', s.noticeDue, 'exp'],
+            ['สัญญาจะหมดภายใน 90 วัน', expiringSoon, 'houses'],
+            ['ยูนิตที่รอตรวจสอบข้อมูล', reviews, 'houses'],
+            ['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา', rooms.length - contracted.length, 'sourcing'],
+            ['ข้อมูลไม่ตรงกับส่วนกลาง/อินเทอร์เน็ต', checkIssues, 'people'],
+            ['พนักงานที่ยังไม่ระบุที่พัก', c.employeesWithoutRoom || 0, 'people']
+        ].filter(Boolean);
+        const open = todos.filter(t => t[1] > 0);
+        const todoHtml = `<article class="dx-panel dx-todo"><h3>งานที่ต้องติดตาม <small>${open.length ? `${num(open.length)} เรื่อง · กดเพื่อไปที่รายการ` : 'ไม่มีงานค้าง'}</small></h3>
+            <div class="dx-todo-grid">${todos.map(([label, n, page]) => `<button type="button" class="dx-todo-item ${n > 0 ? 'is-open' : 'is-clear'}" data-go="${page}"><b>${num(n)}</b><span>${esc(label)}</span></button>`).join('')}</div></article>`;
+        dash.innerHTML = `<div class="dx-kpis">${kpis}</div>${todoHtml}
             <div class="dx-panels"><article class="dx-panel">${p1}</article><article class="dx-panel">${p3}</article><article class="dx-panel" data-go="exp" title="ดูรายละเอียดค่าใช้จ่าย">${p4}</article></div>`;
     }
     dash.addEventListener('click', e => {
         const st = e.target.closest('[data-status]');
-        if (st) { show('units', true); setTimeout(() => document.querySelector(`#roomOverview [data-ro-filter="st:${CSS.escape(st.dataset.status)}"]`)?.click(), 50); return; }
+        if (st) { show('houses', true); setTimeout(() => document.querySelector(`#roomOverview [data-ro-filter="st:${CSS.escape(st.dataset.status)}"]`)?.click(), 50); return; }
+        const retry = e.target.closest('[data-retry]');
+        if (retry) { state.error = ''; render(); document.querySelector('#roomOverview [data-ro-refresh]')?.click(); return; }   // ใช้ปุ่มรีเฟรชของทะเบียนห้อง = เส้นทางโหลดเดียวกัน
         const go = e.target.closest('[data-go]');
-        if (go) show(go.dataset.go, true);
+        if (go) show(go.dataset.go, true, true);
     });
-    window.addEventListener('ro-data', e => { state.ro = e.detail; render(); });
+    window.addEventListener('ro-data', e => { state.ro = e.detail; state.error = ''; render(); });
+    window.addEventListener('ro-error', e => { if (!state.ro) { state.error = e.detail?.message || 'โหลดไม่สำเร็จ'; render(); } });   // มีข้อมูลเดิมอยู่แล้ว = คงภาพเดิมไว้ ไม่ทับด้วยข้อผิดพลาด
     window.addEventListener('ro-expense-alerts', e => { state.rx = e.detail.stats || null; render(); });
     render();
 })();
