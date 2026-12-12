@@ -48,7 +48,7 @@
     async function load() {
         if (state.loading) return;
         state.loading = true;
-        if (!state.data) root.innerHTML = '<div class="rx-head"><h2>ค่าใช้จ่ายและรอบกำหนด</h2></div>' + (window.AccSkeleton ? window.AccSkeleton.html(5, 'กำลังโหลดค่าใช้จ่าย') : '<p class="rx-empty">กำลังโหลด…</p>');
+        if (!state.data) root.innerHTML = (window.AccSkeleton ? window.AccSkeleton.html(5, 'กำลังโหลดค่าใช้จ่าย') : '<p class="rx-empty">กำลังโหลด…</p>');
         if (!state.data && leaseHost) leaseHost.innerHTML = window.AccSkeleton ? window.AccSkeleton.html(3, 'กำลังโหลดสัญญาเช่า') : '<p class="rx-empty">กำลังโหลด…</p>';
         // โหลดเดือนอื่น (มีข้อมูลเดิมอยู่): ครอบหน้าด้วยข้อความ "กำลังโหลด" + หมุน ให้รู้ว่าระบบกำลังทำงาน
         let overlay = null;
@@ -73,7 +73,7 @@
             if (state.data) {
                 root.querySelector('.rx-offline')?.remove();
                 root.insertAdjacentHTML('afterbegin', `<p class="rx-offline" role="status" style="margin:0 0 8px;padding:8px 12px;border-radius:8px;background:#fff4e5;color:#9a3412;font-size:13px">โหลดข้อมูลล่าสุดไม่สำเร็จ (${esc(error.message)}) — กำลังแสดงข้อมูลเดิม · ${retry}</p>`);
-            } else root.innerHTML = `<div class="rx-head"><h2>ค่าใช้จ่ายและรอบกำหนด</h2></div><p class="rx-empty rx-error">${esc(error.message)} ${retry}</p>`;
+            } else root.innerHTML = `<p class="rx-empty rx-error">${esc(error.message)} ${retry}</p>`;
             if (!state.data && leaseHost) leaseHost.innerHTML = `<p class="rx-empty rx-error">${esc(error.message)} ${retry}</p>`;
             if (retryLeft > 0) { retryLeft -= 1; setTimeout(() => { if (!document.hidden && !dialog.open) load(); }, 15000); }   // ลองใหม่เองห่างกัน 15 วิ ไม่เกิน 4 ครั้ง
         }
@@ -260,9 +260,7 @@
         const flagOn = state.filter === 'flag';
         const utilFlag = r => MONTH_CATS.some(c => r.cells[c].alert);
         const shown = rows.filter(r => (!flagOn || utilFlag(r)) && stepMatch(r) && snMatch(r.u, state.serial));
-        const rentShown = rows.filter(r => !flagOn || r.cells.rent_adv.alert);
-        const airShown = rows.filter(r => !flagOn || r.cells.aircon.alert);
-        const leaseShown = rows.filter(r => !flagOn || r.cells.notice.alert);
+        const rentShown = rows, airShown = rows, leaseShown = rows;
         const stepCount = key => rows.filter(r => FLOW_CATS.some(c => key === 'none' ? r.cells[c].idx === -1 : r.cells[c].idx === key)).length;
         const current = d.today.slice(0, 7);
         const monthStrip = [-2, -1, 0, 1].map(n => {
@@ -286,6 +284,8 @@
         const utilBody = `<div class="rx-tools rx-tools-box">
                 <div class="rx-month"><button type="button" data-rx-month="-1" aria-label="เดือนก่อน">‹</button><b>${esc(monthLabel(state.month))}</b><button type="button" data-rx-month="1" aria-label="เดือนถัดไป">›</button></div>
                 <button type="button" class="rx-btn" data-rx-expand="all">▾ ขยายทั้งหมด</button><button type="button" class="rx-btn" data-rx-expand="none">▴ ย่อทั้งหมด</button>
+                <button type="button" class="rx-btn" data-rx-filter="${state.filter === 'all' ? 'flag' : 'all'}">${state.filter === 'all' ? '⚠ เฉพาะที่ต้องดำเนินการ' : 'แสดงทั้งหมด'}</button>
+                <button type="button" class="rx-btn" data-rx-reload>รีเฟรช</button>
             </div>
             <div class="rx-mstrip" aria-label="บิลค่าน้ำ/ไฟรายเดือน">${monthStrip}</div>
             <div class="rx-stepbar" aria-label="กรองตามขั้นตอนบิลค่าน้ำ/ไฟ"><span>ขั้นตอนบิลน้ำ/ไฟ ${esc(monthLabel(state.month))}:</span>${stepBar}</div>
@@ -298,18 +298,8 @@
         const airBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>รอบล้างแอร์</th></tr></thead>
                 <tbody>${airShown.map(r => `<tr class="${r.cells.aircon.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${chipHtml(r.cells.aircon)}</td></tr>`).join('') || emptyRow(2, rows.length ? done : none)}</tbody></table></div>`;
         const cycleBadges = cat => { const over = rows.filter(r => r.cells[cat].alert === cat + ':over').length, soon = rows.filter(r => r.cells[cat].alert === cat + ':soon').length; return (over ? AB.badge(`เลยกำหนด ${over}`, 'bad') : '') + (soon ? AB.badge(`ใกล้ถึง ${soon}`, 'warn') : '') + (!over && !soon ? AB.badge('✓ เรียบร้อย', 'ok') : ''); };
+        // หน้าค่าใช้จ่ายมีแค่ 3 กล่อง (สาธารณูปโภค / ค่าเช่าล่วงหน้า / รอบล้างแอร์) — เรื่องค้างดูได้จากป้ายบนหัวกล่อง
         root.innerHTML = `
-            <div class="rx-head">
-                <div><h2>ค่าใช้จ่ายและรอบกำหนด</h2><p>เฉพาะยูนิตที่ทำสัญญาแล้ว ${num(units.length)} ยูนิต · กดที่ช่องเพื่อบันทึกว่าจ่าย/ทำแล้ว · ข้อมูลบันทึกลงไฟล์ทะเบียนที่พัก</p></div>
-                <div class="rx-tools">
-                    <button type="button" class="rx-btn" data-rx-filter="${state.filter === 'all' ? 'flag' : 'all'}">${state.filter === 'all' ? '⚠ เฉพาะที่ต้องดำเนินการ' : 'แสดงทั้งหมด'}</button>
-                    <button type="button" class="rx-btn" data-rx-reload>รีเฟรช</button>
-                </div>
-            </div>
-            <div class="rx-alerts ${alerts.length ? 'has-alert' : ''}" role="status">
-                ${alerts.length ? `<b>🔔 แจ้งเตือน</b><ul>${alerts.map(([tone, text]) => `<li class="is-${tone}">${esc(text)}</li>`).join('')}</ul>` : '<b>✅ ไม่มีรายการค้าง — ค่าใช้จ่ายเดือนนี้และรอบกำหนดเรียบร้อย</b>'}
-            </div>
-            <div class="rx-legend"><span class="is-ok">เขียว จ่าย/ทำแล้ว</span><span class="is-bad">แดง ยังไม่จ่าย / เลยกำหนด</span><span class="is-warn">เหลือง ใกล้ถึงกำหนด / รอรับ</span><span class="is-na">เทา ไม่มี / ยังไม่ถึงเวลา</span></div>
             ${AB.html({ id: 'rx-util', title: 'ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', sub: monthLabel(state.month), badges: tone(rows.filter(utilFlag).length, 'ต้องดำเนินการ'), body: utilBody })}
             ${AB.html({ id: 'rx-rent', title: 'ค่าเช่าล่วงหน้า', sub: 'รอบจ่ายตามที่ตั้งไว้ในทะเบียน', badges: cycleBadges('rent_adv'), body: rentBody })}
             ${AB.html({ id: 'rx-air', title: 'รอบล้างแอร์', sub: 'รอบตามที่ตั้งไว้ในทะเบียน', badges: cycleBadges('aircon'), body: airBody })}`;

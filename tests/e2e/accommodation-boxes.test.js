@@ -49,6 +49,9 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
     test(`หน้าค่าใช้จ่าย (${name}): 3 กล่องพับได้ — สาธารณูปโภค / ค่าเช่าล่วงหน้า / รอบล้างแอร์ · ไม่มีคอลัมน์สัญญาเช่าในหน้านี้ · เลย์เอาต์ไม่ซ้อน`, { skip }, wrapRun(size, { saved: 'exp' }, async ({ page }) => {
         await page.locator('#roomExpenses details.bx[data-box="rx-air"]').waitFor();
         assert.deepEqual(await boxIds(page, 'exp'), ['rx-util', 'rx-rent', 'rx-air']);
+        // หน้าค่าใช้จ่ายมีแค่ 3 กล่อง: ไม่มีหัวข้อ/กล่องแจ้งเตือน/แถบคำอธิบายสีนอกกล่อง
+        assert.deepEqual(await page.evaluate(() => [...document.getElementById('roomExpenses').children].map(el => el.tagName + '.' + el.className.split(' ')[0])), ['DETAILS.bx', 'DETAILS.bx', 'DETAILS.bx']);
+        assert.equal(await page.locator('#roomExpenses .rx-alerts, #roomExpenses .rx-legend, #roomExpenses .rx-head').count(), 0);
         const titles = await page.locator('#roomExpenses details.bx > summary .bx-title').allTextContents();
         assert.deepEqual(titles, ['ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', 'ค่าเช่าล่วงหน้า', 'รอบล้างแอร์']);
         const heads = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#roomExpenses details.bx')].map(d => [d.dataset.box, [...d.querySelectorAll('thead th')].map(th => th.firstChild?.textContent?.trim() || th.textContent.trim())])));

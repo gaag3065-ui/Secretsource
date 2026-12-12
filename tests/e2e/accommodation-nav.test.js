@@ -51,7 +51,8 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         assert.deepEqual(await page.locator('#dxHub [data-hub]').evaluateAll(els => els.map(e => e.dataset.hub)), HUB);
         assert.deepEqual(await active(page), [], 'หน้าโถงต้องไม่แสดงรายการของกล่องใดเลย');
         assert.equal(await page.locator('#dxBar').isVisible(), false);
-        assert.equal(await page.locator('.as-actions').isVisible(), false, 'หน้าโถงซ่อนปุ่มเครื่องมือด้านบนให้โล่ง');
+        assert.equal(await page.locator('.as-head h1').isVisible(), true, 'ส่วนหัวของหน้าอยู่ที่หน้าโถงด้านหน้า');
+        assert.equal(await page.locator('.as-actions').isVisible(), true, 'ปุ่มเครื่องมือ (รวมรูปตรวจห้อง/ใบรับ-ส่งเงินสด/เช่าที่พักใหม่ ฯลฯ) อยู่ที่หน้าโถง');
         assert.equal(await page.locator('table:visible').count(), 0, 'หน้าโถงต้องไม่มีตารางแสดงอยู่');
         const badge = key => page.locator(`[data-hub="${key}"] .dx-hub-badges`).textContent();
         assert.match(await badge('exp'), /ต้องดำเนินการ 7/);     // ค้างจ่าย 4 + เลยกำหนดเช่า 1 + แจ้งยกเลิก 2
@@ -67,7 +68,7 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             assert.deepEqual(await active(page), [key]);
             assert.equal(await page.locator('#dxHub').isVisible(), false, 'เข้ากล่องแล้วหน้าโถงต้องซ่อน');
             assert.equal(await page.locator('#dxBarTitle').textContent(), TITLES[HUB.indexOf(key)]);
-            assert.equal(await page.locator('.as-actions').isVisible(), true, 'ในหน้าของกล่องมีปุ่มเครื่องมือด้านบนให้ใช้');
+            assert.equal(await page.locator('.as-head').isVisible(), false, 'ส่วนหัวและปุ่มเครื่องมือไม่แสดงในหน้าของกล่องย่อย');
             assert.deepEqual(await layoutProblems(page, { overflow: true }), [], `หน้า ${key}`);
             await page.locator('[data-back]').click();
             assert.equal(await hubVisible(page), true, 'กดกลับแล้วต้องเห็นหน้าโถง');

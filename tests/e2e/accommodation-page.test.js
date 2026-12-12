@@ -54,7 +54,7 @@ test('จัดการห้องพักพนักงาน: ไม่ม
         await page.locator('details.dx-fold > summary').click();
         assert.equal(await page.evaluate(() => document.querySelector('details.dx-fold').open), true);
         // จอเตี้ยเพื่อให้ทุกหน้ายาวกว่าจอ (ข้อมูลจำลองมีน้อย) — ตรวจว่าเลื่อนได้จริงทุกหน้า
-        await page.setViewportSize({ width: 1440, height: 420 });
+        await page.setViewportSize({ width: 1440, height: 240 });
         // เลื่อนหน้าจอได้จริง (ทุกแท็บ): ตัวเลื่อนคือ .page-main (fixed) หรือ window ก็ได้ ขอแค่ scroll แล้วตำแหน่งขยับ
         for (const [i, key] of HUB.entries()) {
             await goto(page, key);
@@ -62,7 +62,7 @@ test('จัดการห้องพักพนักงาน: ไม่ม
             const sel = () => page.evaluate(() => { const els = [document.scrollingElement, document.querySelector('.page-main')]; return els.map(e => (e ? e.scrollTop : 0)).concat(window.scrollY); });
             await page.evaluate(() => { [document.scrollingElement, document.querySelector('.page-main')].forEach(e => e && e.scrollTo(0, 0)); });
             const before = await sel();
-            await page.mouse.move(700, 250);
+            await page.mouse.move(700, 120);
             await page.mouse.wheel(0, 500);
             await page.waitForTimeout(250);
             const after = await sel();

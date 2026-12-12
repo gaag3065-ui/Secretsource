@@ -90,7 +90,7 @@
 .dx-retry { padding: 8px 18px; border: 0; border-radius: 10px; background: var(--as-brand, #087f74); color: #fff; font-weight: 700; cursor: pointer; white-space: nowrap; }
 
 /* ---- หน้าโถง: กล่องโล่งๆ 4 กล่อง · กดแล้วเข้าไปดูรายการของกล่องนั้น ---- */
-.accommodation-layout[data-view="hub"] .as-actions { display: none; }   /* หน้าโถงซ่อนปุ่มเครื่องมือด้านบน (ยังใช้ได้ในหน้าของแต่ละกล่อง) */
+.accommodation-layout[data-view="page"] .as-head { display: none; }   /* ส่วนหัว (ชื่อหน้า + ปุ่มเครื่องมือ) อยู่ที่หน้าโถงด้านหน้าเท่านั้น ไม่แสดงในหน้าของกล่องย่อย */
 .dx-hub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 4px 0 24px; }
 .dx-hub[hidden], .dx-pagebar[hidden] { display: none; }
 .dx-hub-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; min-height: 170px; padding: 22px; text-align: left; font: inherit; background: #fff; border: 1px solid var(--as-line, #e1e7ea); border-radius: 16px; cursor: pointer; }
