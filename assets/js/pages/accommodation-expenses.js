@@ -31,9 +31,10 @@
         let response;
         for (let attempt = 0; ; attempt += 1) {
             try {
-                response = await window.authFetch(url, { cache: 'no-store', ...(options || {}), headers: { 'Content-Type': 'application/json', ...(options?.headers || {}) } });
+                response = await window.authFetch(url, { cache: 'no-store', ...(isRead ? window.AccNet?.readOptions(60 * 1000) : {}), ...(options || {}), headers: { 'Content-Type': 'application/json', ...(options?.headers || {}) } });
                 if (!(isRead && response.status >= 500 && attempt < 2)) break;
             } catch (error) {
+                if (window.AccNet?.isTimeout(error)) throw window.AccNet.friendly(error, 60 * 1000);   // หมดเวลาแล้วไม่ลองซ้ำอัตโนมัติ (หลังบ้านตอบช้าอยู่แล้ว ซ้ำจะยิ่งรอนาน) — ให้ผู้ใช้เลือกลองใหม่
                 if (!isRead || attempt >= 2 || /เซสชัน|CSRF/.test(String(error.message))) throw (error instanceof TypeError ? new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (อินเทอร์เน็ตหลุดหรือเซิร์ฟเวอร์กำลังรีสตาร์ท)') : error);
             }
             await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));

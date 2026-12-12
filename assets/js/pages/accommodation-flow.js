@@ -29,7 +29,7 @@
     // ---------------------------------------------------------------- ข้อมูลเสริม (หลังบ้าน)
     async function call(path, method = 'GET', body, status) {
         const run = async () => {
-            const response = await window.authFetch(`${API}${path}`, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+            const response = await window.authFetch(`${API}${path}`, { method, cache: 'no-store', ...(method === 'GET' ? window.AccNet?.readOptions(60 * 1000) : {}), headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
             const data = await response.json().catch(() => ({}));
             if (!response.ok || !data.success) throw new Error(data.message || 'ทำรายการไม่สำเร็จ');
             if (method !== 'GET') absorb(data);   // อัปเดตเฉพาะขั้นที่เพิ่งบันทึก — ไม่ต้องโหลดทุกบ้านใหม่

@@ -12,7 +12,10 @@
     const api = path => `${window.APP_CONFIG.API_BASE_URL}/api/accommodation-sheet${path}`;
 
     async function request(path, options = {}) {
-        const response = await window.authFetch(api(path), { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
+        const isRead = !options.method || String(options.method).toUpperCase() === 'GET';
+        let response;
+        try { response = await window.authFetch(api(path), { ...(isRead ? window.AccNet?.readOptions() : {}), ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } }); }
+        catch (error) { throw window.AccNet ? window.AccNet.friendly(error) : error; }
         const data = await response.json().catch(() => ({}));
         if (!response.ok || data.success === false) throw new Error(data.message || `โหลดข้อมูลไม่สำเร็จ (${response.status})`);
         return data;

@@ -20,7 +20,7 @@
     async function load(refresh = false, silent = false) {
         if (!silent) root.querySelector('.ro-body').innerHTML = window.AccSkeleton ? window.AccSkeleton.html(6, 'กำลังโหลดทะเบียนห้องพัก') : '<p class="ro-empty">กำลังโหลดทะเบียนห้องพัก…</p>';
         try {
-            const response = await window.authFetch(`${API}/overview${refresh ? '?refresh=1' : ''}`, { cache: 'no-store' });
+            const response = await window.authFetch(`${API}/overview${refresh ? '?refresh=1' : ''}`, { cache: 'no-store', ...(window.AccNet?.readOptions(60 * 1000) || {}) });
             const data = await response.json().catch(() => ({}));
             if (response.status === 404 && !data.message) throw new Error('เครื่องหลังบ้านยังไม่ได้อัปเดต (git pull แล้วรีสตาร์ท)');
             if (!response.ok || !data.success) throw new Error(data.message || 'โหลดไม่สำเร็จ');
@@ -29,8 +29,11 @@
             window.__roData = data;
             window.dispatchEvent(new CustomEvent('ro-data', { detail: data }));
             render();
-        } catch (error) {
+            // หลังบ้านโหลดใหม่ไม่สำเร็จ จึงส่งข้อมูลล่าสุดที่มีมาให้ — บอกผู้ใช้ว่าอาจไม่ล่าสุด (ไม่ให้เห็นข้อมูลเก่าโดยไม่รู้)
+            if (data.stale) { const note = root.querySelector('.ro-updated'); if (note) note.textContent += ` · ข้อมูลอาจไม่ล่าสุด (โหลดใหม่ไม่สำเร็จ: ${data.staleReason || 'ไม่ทราบสาเหตุ'})`; }
+        } catch (rawError) {
             if (silent) return;
+            const error = window.AccNet ? window.AccNet.friendly(rawError, 60 * 1000) : rawError;
             root.querySelector('.ro-body').innerHTML = `<p class="ro-empty ro-error">${esc(error.message)}</p>`;
             window.dispatchEvent(new CustomEvent('ro-error', { detail: { message: error.message } }));   // หน้าภาพรวมแจ้งผู้ใช้ + ปุ่มลองใหม่ (ไม่ให้ค้างเป็น "กำลังโหลด")
         }
