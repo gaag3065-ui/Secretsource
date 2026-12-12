@@ -6,7 +6,8 @@
     const API = `${window.APP_CONFIG.API_BASE_URL}/api/accommodation-rooms/expenses`;
     const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const num = v => (Number(String(v ?? '').replace(/,/g, '')) || 0).toLocaleString('th-TH');
-    const state = { data: null, month: '', filter: 'all', loading: false, cells: [], step: 'all', open: new Set(), serial: '' };
+    const state = { data: null, month: '', filter: 'all', loading: false, cells: [], step: 'all', open: new Set(), serial: '', rIdx: new Map(), fIdx: new Map(), flowPeriods: new Set() };
+    const leaseHost = document.getElementById('roomLease');   // ตาราง "สัญญาเช่า (รายปี)" — วางอยู่ในกล่องของหน้า "บ้านพัก" แต่ใช้ข้อมูลชุดเดียวกับหน้านี้
     let target = null;   // ช่องที่กำลังแก้ในกล่องบันทึก
     let retryLeft = 4;   // จำนวนครั้งที่ลองโหลดใหม่เองหลังพลาด
     const DAY = 86400000;
@@ -48,6 +49,7 @@
         if (state.loading) return;
         state.loading = true;
         if (!state.data) root.innerHTML = '<div class="rx-head"><h2>ค่าใช้จ่ายและรอบกำหนด</h2></div>' + (window.AccSkeleton ? window.AccSkeleton.html(5, 'กำลังโหลดค่าใช้จ่าย') : '<p class="rx-empty">กำลังโหลด…</p>');
+        if (!state.data && leaseHost) leaseHost.innerHTML = window.AccSkeleton ? window.AccSkeleton.html(3, 'กำลังโหลดสัญญาเช่า') : '<p class="rx-empty">กำลังโหลด…</p>';
         // โหลดเดือนอื่น (มีข้อมูลเดิมอยู่): ครอบหน้าด้วยข้อความ "กำลังโหลด" + หมุน ให้รู้ว่าระบบกำลังทำงาน
         let overlay = null;
         if (state.data) {
@@ -61,6 +63,7 @@
         }
         try {
             state.data = await request(`${API}?month=${encodeURIComponent(state.month)}`);
+            buildIndex();
             state.month = state.data.month;
             render();
             retryLeft = 4;
@@ -71,14 +74,19 @@
                 root.querySelector('.rx-offline')?.remove();
                 root.insertAdjacentHTML('afterbegin', `<p class="rx-offline" role="status" style="margin:0 0 8px;padding:8px 12px;border-radius:8px;background:#fff4e5;color:#9a3412;font-size:13px">โหลดข้อมูลล่าสุดไม่สำเร็จ (${esc(error.message)}) — กำลังแสดงข้อมูลเดิม · ${retry}</p>`);
             } else root.innerHTML = `<div class="rx-head"><h2>ค่าใช้จ่ายและรอบกำหนด</h2></div><p class="rx-empty rx-error">${esc(error.message)} ${retry}</p>`;
+            if (!state.data && leaseHost) leaseHost.innerHTML = `<p class="rx-empty rx-error">${esc(error.message)} ${retry}</p>`;
             if (retryLeft > 0) { retryLeft -= 1; setTimeout(() => { if (!document.hidden && !dialog.open) load(); }, 15000); }   // ลองใหม่เองห่างกัน 15 วิ ไม่เกิน 4 ครั้ง
         }
         finally { state.loading = false; root.classList.remove('is-loading'); overlay?.remove(); }
     }
 
     // ---------------------------------------------------------------- สถานะของแต่ละช่อง → { tone, text, sub, alert, edit:{cat,period,rec} }
+    // ดัชนีค้นหาเร็ว: เดิมทุกช่องค้นรายการทั้งหมดด้วย Array.find (ยูนิต × หมวด × รายการ = ช้าลงเรื่อยๆ) → สร้าง Map ครั้งเดียวตอนโหลดข้อมูล (คงผลเดิม: ตัวที่พบก่อนชนะ)
+    const rk = (no, cat, period) => `${no}|${cat}|${period}`;
+    const indexOf = list => { const map = new Map(); for (const x of list || []) { const k = rk(x.no, x.cat, x.period); if (!map.has(k)) map.set(k, x); } return map; };
+    function buildIndex() { state.rIdx = indexOf(state.data.records); state.fIdx = indexOf(state.data.flow); state.flowPeriods = new Set((state.data.flow || []).map(x => x.period)); }
     const recFor = (cat, period) => (state.data.records || []).find(x => x.cat === cat && x.period === period);
-    const recsOf = (no, cat, period) => (state.data.records || []).find(x => x.no === no && x.cat === cat && x.period === period);
+    const recsOf = (no, cat, period) => state.rIdx.get(rk(no, cat, period));
 
     // ---------------------------------------------------------------- บิลค่าน้ำ/ค่าไฟ: 8 ขั้นตอนต่อเดือน (ตามงานจริงของ GA)
     // ---- ค้นหายูนิตจากข้อมูลอินเทอร์เน็ต: คงเลขศูนย์นำหน้าและค้นบางส่วนได้
@@ -94,9 +102,9 @@
     // รูปหลักฐานบิล: ทุกหมวดที่มีการจ่าย/รับเงิน (ยกเว้นแจ้งยกเลิกเช่า)
     const BILL_CATS = ['water', 'electric', 'gas', 'gas_recv', 'other', 'rent_adv', 'aircon'];
     const anyRec = (no, cat, period) => state.data.cats[cat]?.flow ? flowRec(no, cat, period) : recsOf(no, cat, period);
-    const flowRec = (no, cat, period) => (state.data.flow || []).find(x => x.no === no && x.cat === cat && x.period === period);
+    const flowRec = (no, cat, period) => state.fIdx.get(rk(no, cat, period));
     const stepOf = rec => !rec ? -1 : rec.status === 'ไม่มีรายการ' ? -2 : flowSteps().indexOf(rec.status);
-    const periodHasData = period => (state.data.flow || []).some(x => x.period === period);
+    const periodHasData = period => state.flowPeriods.has(period);
     const dayPart = text => String(text || '').split(/[ ,]/)[0];
     function flowCell(u, cat, period) {
         const rec = flowRec(u.no, cat, period);
@@ -149,7 +157,7 @@
     }
     function flowDetail(r, units) {
         const months = [-2, -1, 0, 1].map(n => shiftMonth(state.month, n));
-        return `<tr class="rx-detail"><td colspan="10"><div class="rx-detail-box">${FLOW_CATS.map(cat => {
+        return `<tr class="rx-detail"><td colspan="6"><div class="rx-detail-box">${FLOW_CATS.map(cat => {
             const c = r.cells[cat], rec = c.rec, next = flowSteps()[c.idx + 1];
             const hist = months.map(m => { const cc = flowCell(r.u, cat, m); return `<button type="button" class="rx-mini is-${cc.tone}${m === state.month ? ' is-selected' : ''}" data-rx-goto="${m}" title="${esc(cc.text)}"><b>${esc(monthLabel(m))}</b><span>${cc.idx >= 0 ? CIRCLED[cc.idx] + ' ' + esc(FLOW_SHORT[cc.idx]) : esc(cc.text)}</span></button>`; }).join('');
             return `<section class="rx-flow"><header><h4>${esc(state.data.cats[cat].label)} — ${esc(monthLabel(state.month))}</h4><span class="rx-chip is-${c.tone}">${esc(c.text)}</span></header>
@@ -247,10 +255,14 @@
             if (soon) alerts.push(['warn', `ใกล้ถึงกำหนด${name} (ภายใน 30 วัน) ${soon} ยูนิต`, 'cycle']);
         }
         const nDue = rows.filter(r => ['notice:due', 'notice:over'].includes(r.cells.notice.alert)).length, nSoon = rows.filter(r => r.cells.notice.alert === 'notice:soon').length;
-        if (nDue) alerts.push(['bad', `ถึงกำหนดแจ้งยกเลิกเช่า (ล่วงหน้า 3 เดือน) ${nDue} ยูนิต`, 'notice']);
-        if (nSoon) alerts.push(['warn', `ใกล้ถึงกำหนดแจ้งยกเลิกเช่า (ภายใน 30 วัน) ${nSoon} ยูนิต`, 'notice']);
         const stepMatch = r => state.step === 'all' || FLOW_CATS.some(c => state.step === 'none' ? r.cells[c].idx === -1 : r.cells[c].idx === Number(state.step));
-        const shown = rows.filter(r => (state.filter === 'all' || r.flagged) && stepMatch(r) && snMatch(r.u, state.serial));
+        // กรอง "เฉพาะที่ต้องดำเนินการ" แยกตามกล่อง (เดิมใช้ธงรวมทุกคอลัมน์ ทำให้ยูนิตที่ค้างเรื่องอื่นโผล่ในกล่องที่ไม่เกี่ยว)
+        const flagOn = state.filter === 'flag';
+        const utilFlag = r => MONTH_CATS.some(c => r.cells[c].alert);
+        const shown = rows.filter(r => (!flagOn || utilFlag(r)) && stepMatch(r) && snMatch(r.u, state.serial));
+        const rentShown = rows.filter(r => !flagOn || r.cells.rent_adv.alert);
+        const airShown = rows.filter(r => !flagOn || r.cells.aircon.alert);
+        const leaseShown = rows.filter(r => !flagOn || r.cells.notice.alert);
         const stepCount = key => rows.filter(r => FLOW_CATS.some(c => key === 'none' ? r.cells[c].idx === -1 : r.cells[c].idx === key)).length;
         const current = d.today.slice(0, 7);
         const monthStrip = [-2, -1, 0, 1].map(n => {
@@ -266,28 +278,47 @@
             state.cells.push(c.edit);
             return `<button type="button" class="rx-chip is-${c.tone}" data-rx-cell="${state.cells.length - 1}" title="กดเพื่อบันทึก/แก้ไข"><b>${esc(c.text)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}${c.edit.rec?.files?.length ? `<small class="rx-clip">📎 ${c.edit.rec.files.length}</small>` : ''}</button>`;
         };
-        root.innerHTML = `
-            <div class="rx-head">
-                <div><h2>ค่าใช้จ่ายและรอบกำหนด</h2><p>เฉพาะยูนิตที่ทำสัญญาแล้ว ${num(units.length)} ยูนิต · บันทึกลงแท็บ "ค่าใช้จ่ายและรอบกำหนด" ในไฟล์ทะเบียนที่พัก · กดที่ช่องเพื่อบันทึกว่าจ่าย/ทำแล้ว</p></div>
-                <div class="rx-tools">
-                    <div class="rx-month"><button type="button" data-rx-month="-1" aria-label="เดือนก่อน">‹</button><b>${esc(monthLabel(state.month))}</b><button type="button" data-rx-month="1" aria-label="เดือนถัดไป">›</button></div>
-                    <button type="button" class="rx-btn" data-rx-filter="${state.filter === 'all' ? 'flag' : 'all'}">${state.filter === 'all' ? '⚠ เฉพาะที่ต้องดำเนินการ' : 'แสดงทั้งหมด'}</button>
-                    <button type="button" class="rx-btn" data-rx-expand="all">▾ ขยายทั้งหมด</button><button type="button" class="rx-btn" data-rx-expand="none">▴ ย่อทั้งหมด</button>
-                    <button type="button" class="rx-btn" data-rx-reload>รีเฟรช</button>
-                </div>
+        const AB = window.AccBox;
+        const emptyRow = (cols, text) => `<tr><td colspan="${cols}" class="rx-empty">${text}</td></tr>`;
+        const unitCell = (r, withToggle) => `<td>${withToggle ? `<button type="button" class="rx-toggle" data-rx-toggle="${r.u.no}" aria-expanded="${state.open.has(r.u.no)}" title="${state.open.has(r.u.no) ? 'ย่อ' : 'ขยายดูขั้นตอนและรูปบิล'}">${state.open.has(r.u.no) ? '▾' : '▸'}</button>` : ''}<span class="rx-unit"><b>${esc(r.u.project)}</b><small>${esc(r.u.unit)} · ลำดับ ${esc(r.u.no)}</small>${withToggle && state.serial ? `<small class="rx-sn-hit">🌐 ${esc(netsLine(r.u))}</small>` : ''}</span></td>`;
+        const done = '🎉 ไม่มีรายการที่ต้องดำเนินการ', none = 'ยังไม่มียูนิตที่ทำสัญญาแล้ว';
+        const tone = (n, bad) => (n ? AB.badge(`${bad} ${n}`, 'bad') : AB.badge('✓ เรียบร้อย', 'ok'));
+        const utilBody = `<div class="rx-tools rx-tools-box">
+                <div class="rx-month"><button type="button" data-rx-month="-1" aria-label="เดือนก่อน">‹</button><b>${esc(monthLabel(state.month))}</b><button type="button" data-rx-month="1" aria-label="เดือนถัดไป">›</button></div>
+                <button type="button" class="rx-btn" data-rx-expand="all">▾ ขยายทั้งหมด</button><button type="button" class="rx-btn" data-rx-expand="none">▴ ย่อทั้งหมด</button>
             </div>
             <div class="rx-mstrip" aria-label="บิลค่าน้ำ/ไฟรายเดือน">${monthStrip}</div>
             <div class="rx-stepbar" aria-label="กรองตามขั้นตอนบิลค่าน้ำ/ไฟ"><span>ขั้นตอนบิลน้ำ/ไฟ ${esc(monthLabel(state.month))}:</span>${stepBar}</div>
+            <div class="rx-wrap"><table class="rx-table rx-t-util">
+                <thead><tr><th>ที่พัก / ยูนิต</th>${MONTH_CATS.map(c => c === 'other' ? `<th class="rx-th-sn">${esc(labelOf(c))}<label><small>ค้นหา Account Number / SLT Number / Contract Number / Serial Number / Name</small><input type="search" class="rx-sn" data-rx-serial aria-label="ค้นหา Account Number หรือ SLT Number หรือ Contract Number หรือ Serial Number หรือ Name" placeholder="🔎 พิมพ์หมายเลขหรือชื่อ" value="${esc(state.serial)}" autocomplete="off"></label>${state.serial ? `<small>พบ ${shown.length} ยูนิต</small>` : ''}</th>` : `<th>${esc(labelOf(c))}</th>`).join('')}</tr></thead>
+                <tbody>${shown.map(r => { const open = state.open.has(r.u.no); return `<tr class="${utilFlag(r) ? 'is-flag' : ''}${open ? ' is-open' : ''}">${unitCell(r, true)}${MONTH_CATS.map(c => `<td>${chipHtml(r.cells[c])}</td>`).join('')}</tr>${open ? flowDetail(r, units) : ''}`; }).join('') || emptyRow(6, rows.length ? done : none)}</tbody>
+            </table></div>`;
+        const rentBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>ค่าเช่า/เดือน</th><th>รอบจ่ายค่าเช่าล่วงหน้า</th></tr></thead>
+                <tbody>${rentShown.map(r => `<tr class="${r.cells.rent_adv.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${r.u.rent ? num(r.u.rent) : '-'}</td><td>${chipHtml(r.cells.rent_adv)}</td></tr>`).join('') || emptyRow(3, rows.length ? done : none)}</tbody></table></div>`;
+        const airBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>รอบล้างแอร์</th></tr></thead>
+                <tbody>${airShown.map(r => `<tr class="${r.cells.aircon.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${chipHtml(r.cells.aircon)}</td></tr>`).join('') || emptyRow(2, rows.length ? done : none)}</tbody></table></div>`;
+        const cycleBadges = cat => { const over = rows.filter(r => r.cells[cat].alert === cat + ':over').length, soon = rows.filter(r => r.cells[cat].alert === cat + ':soon').length; return (over ? AB.badge(`เลยกำหนด ${over}`, 'bad') : '') + (soon ? AB.badge(`ใกล้ถึง ${soon}`, 'warn') : '') + (!over && !soon ? AB.badge('✓ เรียบร้อย', 'ok') : ''); };
+        root.innerHTML = `
+            <div class="rx-head">
+                <div><h2>ค่าใช้จ่ายและรอบกำหนด</h2><p>เฉพาะยูนิตที่ทำสัญญาแล้ว ${num(units.length)} ยูนิต · กดที่ช่องเพื่อบันทึกว่าจ่าย/ทำแล้ว · ข้อมูลบันทึกลงไฟล์ทะเบียนที่พัก</p></div>
+                <div class="rx-tools">
+                    <button type="button" class="rx-btn" data-rx-filter="${state.filter === 'all' ? 'flag' : 'all'}">${state.filter === 'all' ? '⚠ เฉพาะที่ต้องดำเนินการ' : 'แสดงทั้งหมด'}</button>
+                    <button type="button" class="rx-btn" data-rx-reload>รีเฟรช</button>
+                </div>
+            </div>
             <div class="rx-alerts ${alerts.length ? 'has-alert' : ''}" role="status">
-                ${alerts.length ? `<b>🔔 แจ้งเตือน</b><ul>${alerts.map(([tone, text]) => `<li class="is-${tone}">${esc(text)}</li>`).join('')}</ul>` : '<b>✅ ไม่มีรายการค้าง — ค่าใช้จ่ายเดือนนี้ รอบกำหนด และการแจ้งยกเลิกเช่าเรียบร้อย</b>'}
+                ${alerts.length ? `<b>🔔 แจ้งเตือน</b><ul>${alerts.map(([tone, text]) => `<li class="is-${tone}">${esc(text)}</li>`).join('')}</ul>` : '<b>✅ ไม่มีรายการค้าง — ค่าใช้จ่ายเดือนนี้และรอบกำหนดเรียบร้อย</b>'}
             </div>
             <div class="rx-legend"><span class="is-ok">เขียว จ่าย/ทำแล้ว</span><span class="is-bad">แดง ยังไม่จ่าย / เลยกำหนด</span><span class="is-warn">เหลือง ใกล้ถึงกำหนด / รอรับ</span><span class="is-na">เทา ไม่มี / ยังไม่ถึงเวลา</span></div>
-            <div class="rx-wrap"><table class="rx-table">
-                <thead><tr><th>ที่พัก / ยูนิต</th><th>ค่าเช่า/เดือน</th><th colspan="5" class="rx-group">รายเดือน — ${esc(monthLabel(state.month))}</th><th colspan="2" class="rx-group">รอบ (ตามที่ตั้งไว้ในทะเบียน)</th><th class="rx-group">สัญญาเช่า (รายปี)</th></tr>
-                    <tr class="rx-sub"><th></th><th></th>${MONTH_CATS.map(c => c === 'other' ? `<th class="rx-th-sn">${esc(labelOf(c))}<label><small>ค้นหา Account Number / SLT Number / Contract Number / Serial Number / Name</small><input type="search" class="rx-sn" data-rx-serial aria-label="ค้นหา Account Number หรือ SLT Number หรือ Contract Number หรือ Serial Number หรือ Name" placeholder="🔎 พิมพ์หมายเลขหรือชื่อ" value="${esc(state.serial)}" autocomplete="off"></label>${state.serial ? `<small>พบ ${shown.length} ยูนิต</small>` : ''}</th>` : `<th>${esc(labelOf(c))}</th>`).join('')}<th>รอบจ่ายค่าเช่าล่วงหน้า</th><th>รอบล้างแอร์</th><th>แจ้งยกเลิกเช่าล่วงหน้า 3 เดือน</th></tr></thead>
-                <tbody>${shown.map(r => { const open = state.open.has(r.u.no); return `<tr class="${r.flagged ? 'is-flag' : ''}${open ? ' is-open' : ''}"><td><button type="button" class="rx-toggle" data-rx-toggle="${r.u.no}" aria-expanded="${open}" title="${open ? 'ย่อ' : 'ขยายดูขั้นตอนและรูปบิล'}">${open ? '▾' : '▸'}</button><span class="rx-unit"><b>${esc(r.u.project)}</b><small>${esc(r.u.unit)} · ลำดับ ${esc(r.u.no)}</small>${state.serial ? `<small class="rx-sn-hit">🌐 ${esc(netsLine(r.u))}</small>` : ''}</span></td><td>${r.u.rent ? num(r.u.rent) : '-'}</td>
-                    ${MONTH_CATS.map(c => `<td>${chipHtml(r.cells[c])}</td>`).join('')}<td>${chipHtml(r.cells.rent_adv)}</td><td>${chipHtml(r.cells.aircon)}</td><td>${chipHtml(r.cells.notice)}</td></tr>${open ? flowDetail(r, units) : ''}`; }).join('') || `<tr><td colspan="10" class="rx-empty">${rows.length ? 'ไม่มีรายการที่ต้องดำเนินการ 🎉' : 'ยังไม่มียูนิตที่ทำสัญญาแล้ว'}</td></tr>`}</tbody>
-            </table></div>`;
+            ${AB.html({ id: 'rx-util', title: 'ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', sub: monthLabel(state.month), badges: tone(rows.filter(utilFlag).length, 'ต้องดำเนินการ'), body: utilBody })}
+            ${AB.html({ id: 'rx-rent', title: 'ค่าเช่าล่วงหน้า', sub: 'รอบจ่ายตามที่ตั้งไว้ในทะเบียน', badges: cycleBadges('rent_adv'), body: rentBody })}
+            ${AB.html({ id: 'rx-air', title: 'รอบล้างแอร์', sub: 'รอบตามที่ตั้งไว้ในทะเบียน', badges: cycleBadges('aircon'), body: airBody })}`;
+        // สัญญาเช่า (รายปี): ตารางอยู่ในกล่องของหน้า "บ้านพัก" (ใช้ข้อมูลและกล่องบันทึกชุดเดียวกับหน้านี้ ไม่ดึงซ้ำ)
+        if (leaseHost) {
+            leaseHost.innerHTML = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>หมดสัญญา</th><th>แจ้งยกเลิกเช่าล่วงหน้า 3 เดือน</th></tr></thead>
+                <tbody>${leaseShown.map(r => `<tr class="${r.cells.notice.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${esc(r.u.end || '-')}</td><td>${chipHtml(r.cells.notice)}</td></tr>`).join('') || emptyRow(3, rows.length ? done : none)}</tbody></table></div>`;
+            AB?.setBadges('houses-lease', (nDue ? AB.badge(`ถึงกำหนดแจ้ง ${nDue}`, 'bad') : '') + (nSoon ? AB.badge(`ใกล้ถึง ${nSoon}`, 'warn') : '') + (!nDue && !nSoon ? AB.badge('✓ เรียบร้อย', 'ok') : ''));
+        }
         // สรุปให้หน้าภาพรวม (accommodation-dashboard.js)
         const tally = cat => { const flow = d.cats[cat].flow; const cells = rows.map(r => r.cells[cat]).filter(c => c.tone === 'ok' || c.tone === 'bad' || (flow && c.tone === 'warn')); return [d.cats[cat].label, cells.filter(c => c.tone === 'ok').length, cells.length]; };
         const cats = ['water', 'electric', 'gas', 'other'].map(tally);
@@ -649,14 +680,19 @@
         } catch (error) { button.disabled = false; button.textContent = 'ลองอีกครั้ง'; if (form.dataset.rxForm === 'flow') flowGate(form); const m = form.querySelector('.rx-msg'); m.textContent = error.message; m.className = 'rx-msg is-bad'; }
     });
 
+    // พิมพ์ค้นหา: หน่วง 150ms แล้วค่อยวาดตารางใหม่ (เดิมวาดทั้งตารางทุกตัวอักษร จึงสะดุดเมื่อมียูนิตมาก)
+    let serialTimer = null;
     root.addEventListener('input', event => {
         const box = event.target.closest('[data-rx-serial]'); if (!box) return;
         state.serial = box.value.trim();
-        render();
-        const again = root.querySelector('[data-rx-serial]');
-        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+        clearTimeout(serialTimer);
+        serialTimer = setTimeout(() => {
+            render();
+            const again = root.querySelector('[data-rx-serial]');
+            if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+        }, 150);
     });
-    root.addEventListener('click', event => {
+    function onClick(event) {
         const cell = event.target.closest('[data-rx-cell]'); if (cell) return openCell(Number(cell.dataset.rxCell));
         const month = event.target.closest('[data-rx-month]'); if (month) { state.month = shiftMonth(state.month, Number(month.dataset.rxMonth)); load(); return; }
         const goto = event.target.closest('[data-rx-goto]'); if (goto) { state.month = goto.dataset.rxGoto; load(); return; }
@@ -666,7 +702,9 @@
         const nextBtn = event.target.closest('[data-rx-next]'); if (nextBtn) return advance(Number(nextBtn.dataset.rxNext));
         const filter = event.target.closest('[data-rx-filter]'); if (filter) { state.filter = filter.dataset.rxFilter; render(); return; }
         if (event.target.closest('[data-rx-reload]')) load();
-    });
+    }
+    root.addEventListener('click', onClick);
+    leaseHost?.addEventListener('click', onClick);   // กล่องสัญญาเช่า (รายปี) อยู่นอก root แต่กดช่อง/ลองใหม่ได้เหมือนกัน
     load();
     setInterval(() => { if (!document.hidden && !dialog.open) load(); }, 5 * 60 * 1000);
 })();

@@ -24,25 +24,29 @@
     wrap.className = 'dx-tabs-wrap';
     wrap.innerHTML = '<div class="dx-tabs" role="tablist"></div><div class="dx-panes"></div>';
     dash.after(wrap);
-    // เมนูหลัก 5 หน้า (แยกตามงาน): ภาพรวม · ค่าใช้จ่าย · บ้านพัก · จัดหาบ้านพักใหม่ · พนักงานและผู้พัก
-    // ส่วนเดิมทุกส่วนยังอยู่ (ย้ายเข้าหน้าที่เหมาะสม) ไม่เปลี่ยนวิธีเก็บข้อมูล
+    // เมนูหลัก 4 หน้า (แยกตามงาน): ภาพรวม · ค่าใช้จ่าย · บ้านพัก · จัดหาบ้านพักใหม่ — ทุกหน้าเป็นกล่องพับได้ (AccBox)
+    // ส่วนเดิมทุกส่วนยังอยู่ (ย้ายเข้ากล่องที่เหมาะสม) ไม่เปลี่ยนวิธีเก็บข้อมูล
+    const AB = window.AccBox;
+    const housesBoxes = () => [
+        // ภาพรวมห้องพักทั้งหมด + สัญญาเช่า (รายปี) อยู่กล่องเดียวกัน
+        AB.wrap('houses-all', 'ภาพรวมห้องพักทั้งหมด', [$('roomOverview'), AB.wrap('houses-lease', 'สัญญาเช่า (รายปี) — แจ้งยกเลิกล่วงหน้า 3 เดือน', [$('roomLease')], { nested: true })]),
+        AB.wrap('houses-people', 'พนักงานและผู้พัก', [$('asStats'), head.querySelector('.as-filters'), head.querySelector('.as-toolbar'), $('asResults'), $('roomChecks')], { open: false }),
+        buildingFold()
+    ];
     const TABS = [
         { key: 'overview', label: '📊 ภาพรวม', nodes: () => [dash] },
         { key: 'exp', label: '💳 ค่าใช้จ่าย', nodes: () => [$('roomExpenses')] },
-        { key: 'houses', label: '🏠 บ้านพัก', nodes: () => [$('roomOverview'), buildingFold()] },
-        { key: 'sourcing', label: '🧭 จัดหาบ้านพักใหม่', nodes: () => [$('accommodationFlow')] },
-        { key: 'people', label: '👥 พนักงานและผู้พัก', nodes: () => [$('asStats'), head.querySelector('.as-filters'), head.querySelector('.as-toolbar'), $('asResults'), $('roomChecks')] }
+        { key: 'houses', label: '🏠 บ้านพัก', nodes: housesBoxes },
+        { key: 'sourcing', label: '🧭 จัดหาบ้านพักใหม่', nodes: () => [AB.wrap('sourcing-flow', 'จัดหาบ้านพักใหม่ — ติดตามขั้นตอน', [$('accommodationFlow')])] }
     ];
-    // ชื่อแท็บรุ่นก่อนที่เคยบันทึกไว้ในเครื่อง → ไปยังหน้าใหม่ที่ตรงกัน
-    const LEGACY_KEY = { units: 'houses', ledger: 'sourcing', checks: 'people' };
+    // ชื่อแท็บรุ่นก่อนที่เคยบันทึกไว้ในเครื่อง → ไปยังหน้าใหม่ที่ตรงกัน (พนักงานและผู้พักเป็นกล่องในหน้าบ้านพัก)
+    const LEGACY_KEY = { units: 'houses', ledger: 'sourcing', checks: 'houses', people: 'houses' };
     // การ์ดสรุปรายตึก (ส่วนเดิม) → พับเก็บไว้ในหน้า "บ้านพัก" กดเพื่อเปิด
     function buildingFold() {
         const shell = document.querySelector('.accommodation-shell');
         if (!shell) return null;
-        const fold = document.createElement('details');
-        fold.className = 'dx-fold';
-        fold.innerHTML = '<summary><b>🏢 สรุปรายตึก</b><span>การ์ดจำนวนชั้น / ห้อง / พนักงานของแต่ละตึก · กดเพื่อเปิด/พับ</span></summary>';
-        fold.append(shell);
+        const fold = AB.wrap('houses-buildings', 'สรุปรายตึก', [shell], { sub: 'การ์ดจำนวนชั้น / ห้อง / พนักงานของแต่ละตึก', open: false });
+        fold.classList.add('dx-fold');
         return fold;
     }
     const tabBar = wrap.querySelector('.dx-tabs'), panes = wrap.querySelector('.dx-panes');
@@ -127,10 +131,13 @@
         const checkIssues = ['center', 'internet'].reduce((n, k) =>
             n + (ck[k]?.issues || []).filter(i => i.severity === 'bad' || i.severity === 'warn').length, 0);
         const expenseAlerts = s ? (s.unpaid + s.rentOver + s.airOver + s.noticeDue) : 0;
-        badge('people', checkIssues + (c.employeesWithoutRoom || 0));
+        const peopleIssues = checkIssues + (c.employeesWithoutRoom || 0);
         badge('exp', expenseAlerts);
-        badge('houses', reviews);
+        badge('houses', reviews + peopleIssues);
         badge('sourcing', rooms.length - contracted.length);
+        AB.setBadges('houses-all', reviews ? AB.badge(`รอตรวจ ${reviews}`, 'warn') : '');
+        AB.setBadges('houses-people', peopleIssues ? AB.badge(`ต้องตรวจ ${peopleIssues}`, 'bad') : AB.badge('✓ เรียบร้อย', 'ok'));
+        AB.setBadges('sourcing-flow', rooms.length - contracted.length ? AB.badge(`${rooms.length - contracted.length} ยูนิต`, 'warn') : '');
         keepTabVisible();
 
         // กล่องย่อย 1: สถานะยูนิต 9 ขั้น
@@ -149,29 +156,30 @@
             <div class="dx-mini">${s.cats.map(([label, paid, total]) => `<span class="${paid === total ? 'is-ok' : 'is-bad'}">${esc(label)} <b>${paid}/${total}</b></span>`).join('')}</div>` : '<p class="dx-empty">กำลังโหลด…</p>'}`;
         // งานที่ต้องติดตาม: รวมจากข้อมูลจริงที่โหลดแล้ว · กดไปหน้าที่เกี่ยวข้อง (ข้อมูลที่ยังโหลดไม่เสร็จไม่แสดงเป็น 0)
         const todos = [
-            s && ['ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย', s.unpaid, 'exp'],
-            s && ['ค่าเช่าล่วงหน้าเลยกำหนด', s.rentOver, 'exp'],
-            s && ['รอบล้างแอร์เลยกำหนด', s.airOver, 'exp'],
-            s && ['ใกล้ถึงกำหนดแจ้งยกเลิกเช่า', s.noticeDue, 'exp'],
-            ['สัญญาจะหมดภายใน 90 วัน', expiringSoon, 'houses'],
-            ['ยูนิตที่รอตรวจสอบข้อมูล', reviews, 'houses'],
-            ['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา', rooms.length - contracted.length, 'sourcing'],
-            ['ข้อมูลไม่ตรงกับส่วนกลาง/อินเทอร์เน็ต', checkIssues, 'people'],
-            ['พนักงานที่ยังไม่ระบุที่พัก', c.employeesWithoutRoom || 0, 'people']
+            s && ['ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย', s.unpaid, 'exp', 'rx-util'],
+            s && ['ค่าเช่าล่วงหน้าเลยกำหนด', s.rentOver, 'exp', 'rx-rent'],
+            s && ['รอบล้างแอร์เลยกำหนด', s.airOver, 'exp', 'rx-air'],
+            s && ['ใกล้ถึงกำหนดแจ้งยกเลิกเช่า', s.noticeDue, 'houses', 'houses-lease'],
+            ['สัญญาจะหมดภายใน 90 วัน', expiringSoon, 'houses', 'houses-lease'],
+            ['ยูนิตที่รอตรวจสอบข้อมูล', reviews, 'houses', 'houses-all'],
+            ['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา', rooms.length - contracted.length, 'sourcing', 'sourcing-flow'],
+            ['ข้อมูลไม่ตรงกับส่วนกลาง/อินเทอร์เน็ต', checkIssues, 'houses', 'houses-people'],
+            ['พนักงานที่ยังไม่ระบุที่พัก', c.employeesWithoutRoom || 0, 'houses', 'houses-people']
         ].filter(Boolean);
         const open = todos.filter(t => t[1] > 0);
-        const todoHtml = `<article class="dx-panel dx-todo"><h3>งานที่ต้องติดตาม <small>${open.length ? `${num(open.length)} เรื่อง · กดเพื่อไปที่รายการ` : 'ไม่มีงานค้าง'}</small></h3>
-            <div class="dx-todo-grid">${todos.map(([label, n, page]) => `<button type="button" class="dx-todo-item ${n > 0 ? 'is-open' : 'is-clear'}" data-go="${page}"><b>${num(n)}</b><span>${esc(label)}</span></button>`).join('')}</div></article>`;
-        dash.innerHTML = `<div class="dx-kpis">${kpis}</div>${todoHtml}
-            <div class="dx-panels"><article class="dx-panel">${p1}</article><article class="dx-panel">${p3}</article><article class="dx-panel" data-go="exp" title="ดูรายละเอียดค่าใช้จ่าย">${p4}</article></div>`;
+        const todoGrid = `<div class="dx-todo-grid">${todos.map(([label, n, page, boxId]) => `<button type="button" class="dx-todo-item ${n > 0 ? 'is-open' : 'is-clear'}" data-go="${page}"${boxId ? ` data-box="${boxId}"` : ''}><b>${num(n)}</b><span>${esc(label)}</span></button>`).join('')}</div>`;
+        // หน้าภาพรวมเป็นกล่องพับได้: ตัวเลขสำคัญ · งานที่ต้องติดตาม · สถานะยูนิต/สัญญา/ค่าใช้จ่าย
+        dash.innerHTML = AB.html({ id: 'ov-kpi', title: 'ตัวเลขสำคัญ', body: `<div class="dx-kpis">${kpis}</div>` })
+            + AB.html({ id: 'ov-todo', title: 'งานที่ต้องติดตาม', sub: open.length ? 'กดรายการเพื่อไปที่หน้าและกล่องที่เกี่ยวข้อง' : '', badges: open.length ? AB.badge(`${num(open.length)} เรื่อง`, 'bad') : AB.badge('✓ ไม่มีงานค้าง', 'ok'), body: todoGrid })
+            + AB.html({ id: 'ov-status', title: 'สถานะยูนิต · สัญญา · ค่าใช้จ่ายเดือนนี้', body: `<div class="dx-panels"><article class="dx-panel">${p1}</article><article class="dx-panel">${p3}</article><article class="dx-panel" data-go="exp" data-box="rx-util" title="ดูรายละเอียดค่าใช้จ่าย">${p4}</article></div>` });
     }
     dash.addEventListener('click', e => {
         const st = e.target.closest('[data-status]');
-        if (st) { show('houses', true); setTimeout(() => document.querySelector(`#roomOverview [data-ro-filter="st:${CSS.escape(st.dataset.status)}"]`)?.click(), 50); return; }
+        if (st) { show('houses', true); AB.open('houses-all', false); setTimeout(() => document.querySelector(`#roomOverview [data-ro-filter="st:${CSS.escape(st.dataset.status)}"]`)?.click(), 50); return; }
         const retry = e.target.closest('[data-retry]');
         if (retry) { state.error = ''; render(); document.querySelector('#roomOverview [data-ro-refresh]')?.click(); return; }   // ใช้ปุ่มรีเฟรชของทะเบียนห้อง = เส้นทางโหลดเดียวกัน
         const go = e.target.closest('[data-go]');
-        if (go) show(go.dataset.go, true, true);
+        if (go) { show(go.dataset.go, true, true); if (go.dataset.box) setTimeout(() => AB.open(go.dataset.box), 30); }   // เปิดกล่องปลายทางให้ด้วย (ถ้าพับไว้)
     });
     window.addEventListener('ro-data', e => { state.ro = e.detail; state.error = ''; render(); });
     window.addEventListener('ro-error', e => { if (!state.ro) { state.error = e.detail?.message || 'โหลดไม่สำเร็จ'; render(); } });   // มีข้อมูลเดิมอยู่แล้ว = คงภาพเดิมไว้ ไม่ทับด้วยข้อผิดพลาด

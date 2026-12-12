@@ -6,7 +6,7 @@ const { chromium, startStaticServer, newSession, layoutProblems, edgePath, API_O
 const EDGE = edgePath();
 const skip = EDGE ? false : 'ไม่พบ Microsoft Edge (ตั้ง EDGE_PATH ได้) — ข้ามการทดสอบรันจริง';
 const perms = ['SearchData', 'ManageAccommodation', 'EditAccommodation', 'AccommodationFlow', 'AccommodationExpenses', 'AccommodationStatusNote', 'AccommodationPayments'];
-const PAGES = ['overview', 'exp', 'houses', 'sourcing', 'people'];
+const PAGES = ['overview', 'exp', 'houses', 'sourcing'];
 const room = (no, extra = {}) => ({ no, project: `อาคารทดสอบ ${no}`, unit: `Unit ${no}`, status: 'ทำสัญญาแล้ว', rent: 200000, type: '2 ห้องนอน 2 ห้องน้ำ', end: '1/1/2569', employees: 2, review: [], ...extra });
 const ROOMS = [room(1), room(2, { status: 'รอทำสัญญา' }), room(3, { status: 'วางจองแล้ว' }), room(4, { review: ['ตรวจชื่อ'] })];
 
@@ -46,7 +46,7 @@ const wrap = (size, options, run) => async () => {
 };
 
 for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], ['มือถือ', { width: 390, height: 800 }]]) {
-    test(`เมนูหลัก 5 หน้า (${name}): เริ่มที่ภาพรวม · กดแล้วแสดงทีละหน้า · งานที่ต้องติดตามแสดงตัวเลขจริงและกดไปหน้าที่เกี่ยวข้อง · เลย์เอาต์ไม่ซ้อน`, { skip }, wrap(size, {}, async ({ page }) => {
+    test(`เมนูหลัก 4 หน้า (${name}): เริ่มที่ภาพรวม · กดแล้วแสดงทีละหน้า · งานที่ต้องติดตามแสดงตัวเลขจริงและกดไปหน้าที่เกี่ยวข้อง · เลย์เอาต์ไม่ซ้อน`, { skip }, wrap(size, {}, async ({ page }) => {
         assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.dx-tab')].map(b => b.dataset.tab)), PAGES);
         assert.deepEqual(await active(page), ['overview'], 'เปิดครั้งแรกต้องเป็นหน้าภาพรวม');
         // ตัวเลขในรายการงานต้องมาจากข้อมูลที่ป้อน (ค่าใช้จ่ายค้างจ่าย 4 · ยังไม่ระบุที่พัก 3 · ระหว่างจัดหา 2 · รอตรวจ 1)
@@ -57,7 +57,7 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         assert.equal(todo['ยูนิตที่รอตรวจสอบข้อมูล'], '1');
         assert.deepEqual(await layoutProblems(page, { overflow: true }), []);
         // กดงานค้าง → ไปหน้าที่เกี่ยวข้อง
-        for (const [label, target] of [['ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย', 'exp'], ['ยูนิตที่รอตรวจสอบข้อมูล', 'houses'], ['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา', 'sourcing'], ['พนักงานที่ยังไม่ระบุที่พัก', 'people']]) {
+        for (const [label, target] of [['ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย', 'exp'], ['ยูนิตที่รอตรวจสอบข้อมูล', 'houses'], ['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา', 'sourcing'], ['พนักงานที่ยังไม่ระบุที่พัก', 'houses']]) {
             await page.locator('.dx-tab[data-tab="overview"]').click();
             await page.locator('.dx-todo-item', { hasText: label }).click();
             assert.deepEqual(await active(page), [target], `${label} ต้องไปหน้า ${target}`);
@@ -65,6 +65,7 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         // เมนูทุกหน้าเปิดได้ทีละหน้า · ป้ายตัวเลขบนเมนู
         for (const key of PAGES) { await page.locator(`.dx-tab[data-tab="${key}"]`).click(); assert.deepEqual(await active(page), [key]); }
         assert.equal(await page.locator('.dx-tab[data-tab="exp"] .dx-badge').textContent(), '7', 'ป้ายค่าใช้จ่าย = ค้างจ่าย 4 + เลยกำหนดเช่า 1 + แจ้งยกเลิก 2');
+        assert.equal(await page.locator('.dx-tab[data-tab="houses"] .dx-badge').textContent(), '4', 'ป้ายบ้านพัก = รอตรวจ 1 + พนักงานยังไม่ระบุที่พัก 3');
         // กล่องสถานะในภาพรวม → ไปหน้า "บ้านพัก"
         await page.locator('.dx-tab[data-tab="overview"]').click();
         await page.locator('.dx-bar[data-status="รอทำสัญญา"]').click();
@@ -78,7 +79,7 @@ test('จำหน้าที่ใช้ล่าสุด · แท็บร�
     try {
         const { page } = s;
         const origin = new URL(page.url()).origin;
-        for (const [saved, query, expected] of [['exp', '', 'exp'], ['units', '', 'houses'], ['ledger', '', 'sourcing'], ['checks', '', 'people'], ['xyz', '', 'overview'], ['exp', '?page=people', 'people']]) {
+        for (const [saved, query, expected] of [['exp', '', 'exp'], ['units', '', 'houses'], ['ledger', '', 'sourcing'], ['checks', '', 'houses'], ['people', '', 'houses'], ['xyz', '', 'overview'], ['exp', '?page=people', 'houses']]) {
             await page.evaluate(key => localStorage.setItem('dxTab', key), saved);
             await page.goto(`${origin}/accommodation.html${query}`);
             await page.waitForSelector('.dx-tab');
@@ -110,9 +111,9 @@ test('แป้นพิมพ์และการช่วยการเข�
     await tab('overview').focus();
     await page.keyboard.press('ArrowRight'); assert.deepEqual(await active(page), ['exp']);
     assert.equal(await page.evaluate(() => document.activeElement.dataset.tab), 'exp', 'โฟกัสต้องตามหน้าที่เปิด');
-    await page.keyboard.press('End'); assert.deepEqual(await active(page), ['people']);
+    await page.keyboard.press('End'); assert.deepEqual(await active(page), ['sourcing']);
     await page.keyboard.press('ArrowRight'); assert.deepEqual(await active(page), ['overview'], 'ถึงท้ายสุดต้องวนกลับต้น');
-    await page.keyboard.press('ArrowLeft'); assert.deepEqual(await active(page), ['people']);
+    await page.keyboard.press('ArrowLeft'); assert.deepEqual(await active(page), ['sourcing']);
     await page.keyboard.press('Home'); assert.deepEqual(await active(page), ['overview']);
     const aria = await page.evaluate(() => [...document.querySelectorAll('.dx-tab')].map(b => ({ selected: b.getAttribute('aria-selected'), tabindex: b.tabIndex, panel: document.getElementById(b.getAttribute('aria-controls'))?.getAttribute('aria-labelledby') === b.id })));
     assert.equal(aria.filter(a => a.selected === 'true').length, 1);
@@ -138,12 +139,12 @@ test('สลับหน้าตอนเลื่อนลงลึกแล�
     assert.ok(after >= -1, `สลับหน้าแล้วต้องเห็นต้นหน้าใหม่ ไม่ค้างกลางหน้า (ตำแหน่งต้นเมนู ${after})`);
 }));
 
-test('มือถือ: เมนูเป็นแถวเดียวเลื่อนซ้าย-ขวาได้ · หน้าที่เปิดอยู่ถูกเลื่อนให้เห็นเสมอ · หน้าไม่ล้นแนวนอน', { skip }, wrap({ width: 360, height: 760 }, { saved: 'people' }, async ({ page }) => {
+test('มือถือ: เมนูเป็นแถวเดียวเลื่อนซ้าย-ขวาได้ · หน้าที่เปิดอยู่ถูกเลื่อนให้เห็นเสมอ · หน้าไม่ล้นแนวนอน', { skip }, wrap({ width: 360, height: 760 }, { saved: 'sourcing' }, async ({ page }) => {
     await page.waitForLoadState('load'); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(100);   // รอฟอนต์โหลดเสร็จก่อนวัดตำแหน่ง
     const rows = await page.evaluate(() => new Set([...document.querySelectorAll('.dx-tab')].map(b => Math.round(b.getBoundingClientRect().top))).size);
     assert.equal(rows, 1, 'เมนูต้องอยู่แถวเดียว');
     const info = await page.evaluate(() => { const bar = document.querySelector('.dx-tabs'), on = document.querySelector('.dx-tab.is-on'), r = on.getBoundingClientRect(), b = bar.getBoundingClientRect(); return { scrollable: bar.scrollWidth > bar.clientWidth, visible: r.left >= b.left - 1 && r.right <= b.right + 1 }; });
     assert.equal(info.scrollable, true, 'เมนู 5 หน้าบนจอ 360 ต้องเลื่อนได้');
-    assert.equal(info.visible, true, 'หน้าที่เปิดอยู่ (พนักงานและผู้พัก) ต้องอยู่ในช่วงที่มองเห็น');
+    assert.equal(info.visible, true, 'หน้าที่เปิดอยู่ (จัดหาบ้านพักใหม่) ต้องอยู่ในช่วงที่มองเห็น');
     assert.deepEqual(await layoutProblems(page, { overflow: true }), []);
 }));

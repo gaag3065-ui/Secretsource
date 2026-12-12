@@ -198,3 +198,9 @@ button[data-rx-confirm]:disabled { opacity: .45; cursor: not-allowed; }
 .rx-miniedit:hover { background: #fef9c3; border-color: #facc15; }
 .rx-hist-log { font-size: 12px; color: #475467; } .rx-hist-log summary { cursor: pointer; }
 .rx-hist-log ul { margin: 6px 0 0; padding-left: 18px; max-height: 140px; overflow: auto; } .rx-hist-log li.is-edit { color: #b54708; } .rx-hist-log small { color: #667085; }
+
+/* กล่องพับได้: ตารางแยกตามเรื่องจึงไม่ต้องกว้าง 1,100px เหมือนตารางเดียวเดิม */
+.rx-table.rx-t-util { min-width: 760px; }
+.rx-table.rx-t-cycle { min-width: 480px; }
+.rx-tools-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+#roomLease { margin: 0; }

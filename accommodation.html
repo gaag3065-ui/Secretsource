@@ -12,8 +12,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
     <link rel="stylesheet" href="assets/css/accommodation-rooms.css?v=20261118-up3">
-    <link rel="stylesheet" href="assets/css/accommodation-expenses.css?v=20261117-1">
-    <link rel="stylesheet" href="assets/css/accommodation-dashboard.css?v=20261212-nav">
+    <link rel="stylesheet" href="assets/css/accommodation-expenses.css?v=20261212-box">
+    <link rel="stylesheet" href="assets/css/accommodation-dashboard.css?v=20261212-box">
+    <link rel="stylesheet" href="assets/css/accommodation-box.css?v=20261212-box">
     <link rel="stylesheet" href="assets/css/accommodation-flow.css?v=20261124-1">
     <link rel="stylesheet" href="assets/css/accommodation-flow-chart.css?v=20261124-2">
     <link rel="stylesheet" href="assets/css/accommodation-checks.css?v=20261112-1">
@@ -74,6 +75,8 @@
         <!-- ค่าใช้จ่ายรายเดือน / รอบจ่ายค่าเช่าล่วงหน้า / รอบล้างแอร์ / แจ้งยกเลิกเช่า (accommodation-expenses.js) -->
         <section id="roomChecks" class="ck" aria-label="ตรวจสอบกับส่วนกลาง"></section>
         <section id="roomExpenses" class="rx" aria-label="ค่าใช้จ่ายและรอบกำหนด"></section>
+        <!-- สัญญาเช่า (รายปี): วาดโดย accommodation-expenses.js · ถูกย้ายเข้ากล่อง "ภาพรวมห้องพักทั้งหมด" ของหน้าบ้านพัก (accommodation-dashboard.js) -->
+        <section id="roomLease" class="rx rx-lease" aria-label="สัญญาเช่า (รายปี)"></section>
 
         <!-- ส่วนหัวเดิม ซ่อนไว้ (ยังอยู่ใน DOM ให้ accommodation-main-*.js ทำงานได้ตามเดิม) -->
         <section class="dashboard-summary-section dashboard-summary-top accommodation-legacy-head" aria-labelledby="dashboardSummaryTitle" hidden>
@@ -210,6 +213,7 @@
 
     <script src="assets/js/core/line-avatar.js?v=1"></script><script src="assets/js/core/api-url.js"></script><script src="assets/js/core/config.js"></script>
     <script src="assets/js/pages/accommodation-net.js?v=20261212-perf"></script>
+    <script src="assets/js/pages/accommodation-box.js?v=20261212-box"></script>
     <script src="assets/js/pages/accommodation-skeleton.js?v=20261124-1"></script>
     <script src="assets/js/pages/accommodation-people.js?v=20261112-1"></script>
     <script src="assets/js/pages/accommodation-main-01.js?v=20261124-1"></script>
@@ -227,13 +231,13 @@
     <script src="assets/js/pages/accommodation-flow.js?v=20261212-perf"></script>
     <script src="assets/js/pages/accommodation-rooms.js?v=20261212-perf"></script>
     <script src="assets/js/pages/accommodation-lease-manage.js?v=20261118-1"></script>
-    <script src="assets/js/pages/accommodation-expenses.js?v=20261212-perf"></script>
+    <script src="assets/js/pages/accommodation-expenses.js?v=20261212-box"></script>
     <script src="assets/js/pages/accommodation-checks.js?v=20261112-2"></script>
     <script src="assets/js/pages/accommodation-cash.js?v=20261102-1"></script>
     <script src="assets/js/pages/accommodation-payments.js?v=20261119-4"></script>
     <!-- ถอดปุ่ม "นำเข้าวันที่จากแชท Telegram" และ "เทียบสัญญาเช่ากับทะเบียน" ออกแล้ว (งานค้างเคลียร์ครบ 2026-11-19) — ไฟล์ accommodation-timeline-import.js / accommodation-lease-sync.js และเส้นทางหลังบ้านยังอยู่ เปิดกลับได้โดยใส่ script สองบรรทัดนี้คืน -->
     <script src="assets/js/pages/accommodation-inspection-auto.js?v=20261118-1"></script>
-    <script src="assets/js/pages/accommodation-dashboard.js?v=20261212-nav"></script>
+    <script src="assets/js/pages/accommodation-dashboard.js?v=20261212-box"></script>
     <script src="assets/js/core/pwa.js"></script>
 </body>
 </html>
