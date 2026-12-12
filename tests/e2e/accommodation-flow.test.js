@@ -28,6 +28,7 @@ const STEPS = [
 async function open(browser, size, view = 'list') {
     const { server, origin } = await startStaticServer();
     const session = await newSession(browser, size);
+    try {
     const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS' };
     const calls = [];
     await session.context.route(`${API_ORIGIN}/**`, route => {
@@ -37,6 +38,7 @@ async function open(browser, size, view = 'list') {
         const json = body => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
         if (url.pathname === '/api/session') return json({ success: true, user: { username: 'admin', name: 'ผู้ดูแล', role: 'ADMIN' }, permissions: Object.fromEntries(perms.map(p => [p, true])), csrfToken: 't' });
         if (url.pathname === '/api/accommodation-rooms/flow') return json({ success: true, steps: STEPS });
+        if (url.pathname === '/api/accommodation-rooms/overview') return json({ success: true, rooms: ROOMS, counts: {} });
         return json({ success: true });
     });
     await session.page.goto(origin + '/accommodation.html');
@@ -47,6 +49,11 @@ async function open(browser, size, view = 'list') {
     if (view === 'list') await session.page.locator('[data-fl-view="list"]').click();
     await session.page.waitForTimeout(800);
     return { ...session, server, calls };
+    } catch (error) {
+        await session.context.close();
+        server.close();
+        throw error;
+    }
 }
 
 // ตรวจเฉพาะในแท็บนี้: ไม่มี absolute / margin ติดลบ · ข้อความไม่ทะลุกรอบการ์ด · แถวขั้นตอนไม่ซ้อนกัน · การ์ดไม่ล้นแนวนอน

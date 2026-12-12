@@ -30,7 +30,7 @@ async function open(browser, size) {
     });
     await session.page.goto(origin + '/search.html#all');
     await session.page.waitForFunction(() => typeof window.renderHistoryTable === 'function' && document.getElementById('hcRoot'), null, { timeout: 25000 });
-    session.page.on('dialog', dialog => dialog.accept());
+    session.page.on('dialog', dialog => dialog.accept().catch(error => { if (!session.page.isClosed()) throw error; }));
     await session.page.evaluate(h => { window.historyDisplayMode = 'individual'; window.renderHistoryTable(h); }, [item]);
     await session.page.waitForSelector('#hcBody tr.hc-row', { state: 'visible', timeout: 8000 });
     return { ...session, server, saved };

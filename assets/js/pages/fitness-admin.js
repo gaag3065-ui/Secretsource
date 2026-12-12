@@ -157,13 +157,13 @@
     // ---------------------------------------------------------------- รายละเอียด / ตรวจ
     // ปุ่มเปลี่ยนรูป: อัปโหลดแทนในแบบฟอร์มเดียวกับที่พนักงานส่ง (พนักงานเห็นรูปใหม่ด้วย)
     const replaceButton = (slot, text) => state.source === 'legacy' ? ''
-        : `<label class="fa-replace" title="${esc(text)}">${esc(text)}<input type="file" accept="image/jpeg,image/png,image/webp" data-replace="${slot}"></label>`;
+        : `<label class="fa-replace" tabindex="0" role="button" title="${esc(text)}">${esc(text)}<input type="file" accept="image/jpeg,image/png,image/webp" data-replace="${slot}"></label>`;
     function shot(form, slots, slot, caption) {
         const s = slots.get(slot);
         if (!s) return `<div class="fa-shot"><div class="fa-missing">${esc(caption)}: ยังไม่อัปโหลด</div>${replaceButton(slot, '＋ อัปโหลดรูป')}</div>`;
         return `<div class="fa-shot ${s.review_flag || ''}" title="${esc(caption)} · อัปโหลด ${esc(when(s.uploaded_at))}">
-            <img data-src="${esc(s.file_id ? 'L:' + s.file_id : form.id + '/' + slot + '/' + s.stamp)}" data-zoom alt="${esc(caption)}">
-            ${replaceButton(slot, '⟳ เปลี่ยนรูป')}
+            <img data-src="${esc(s.file_id ? 'L:' + s.file_id : form.id + '/' + slot + '/' + s.stamp)}" data-zoom tabindex="0" role="button" aria-label="ขยาย ${esc(caption)}" alt="${esc(caption)}">
+            <div class="fa-photo-actions">${replaceButton(slot, '⟳ เปลี่ยนรูป')}${state.source !== 'legacy' && state.canReview ? `<button type="button" class="fa-photo-delete" data-delete-photo="${slot}" aria-label="ลบ ${esc(caption)}">🗑 ลบรูป</button>` : ''}</div>
             <div class="fa-flags"><button type="button" class="${s.review_flag === 'ok' ? 'on-ok' : ''}" data-flag="ok" data-slot="${slot}">ผ่าน</button><button type="button" class="${s.review_flag === 'bad' ? 'on-bad' : ''}" data-flag="bad" data-slot="${slot}">ไม่ผ่าน</button></div>
         </div>`;
     }
@@ -238,8 +238,57 @@
             }
         });
     }
+    let deletingPhoto = false;
+    $('faDialog').addEventListener('cancel', e => { if (deletingPhoto) e.preventDefault(); });
+    $('faDetail').addEventListener('keydown', e => {
+        const control = e.target.closest('img[data-zoom], label.fa-replace');
+        if (deletingPhoto && control) { e.preventDefault(); return; }
+        if (control && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); control.click(); }
+    });
+    async function deletePhoto(button) {
+        if (deletingPhoto || state.source === 'legacy' || !state.canReview) return;
+        deletingPhoto = true;
+        const { form, slots } = state.detail, id = form.id, slot = Number(button.dataset.deletePhoto);
+        const noteDraft = $('faReviewNote')?.value;
+        const keepNoteDraft = noteDraft !== undefined && noteDraft !== String(form.review_note || '');
+        const showDetail = () => { renderDetail(); if (keepNoteDraft && $('faReviewNote')) $('faReviewNote').value = noteDraft; };
+        const image = slots.find(s => s.slot === slot);
+        const controls = [...$('faDetail').querySelectorAll('button,input,textarea,select')].map(el => [el, el.disabled]);
+        controls.forEach(([el]) => { el.disabled = true; });
+        button.textContent = 'กำลังตรวจ…'; button.setAttribute('aria-busy', 'true');
+        let deleted = false;
+        try {
+            const preview = await request(`/forms/${id}/images/${slot}/delete-preview?stamp=${encodeURIComponent(image?.stamp ?? '')}`);
+            const shared = preview.references > 1 ? `\nรูปเดียวกันใช้ร่วม ${preview.references} ตำแหน่ง ใน ${preview.forms} แบบฟอร์ม และจะถูกลบออกทุกตำแหน่งดังกล่าว` : '';
+            if (!confirm(`ลบรูปตำแหน่งที่ ${slot} ของ ${form.fullname}?${shared}\nไฟล์จะถูกย้ายลงถังขยะ Google Drive และผลตรวจของฟอร์มที่เกี่ยวข้องจะกลับเป็นรอตรวจ`)) return;
+            button.textContent = 'กำลังลบ…';
+            const result = await request(`/forms/${id}/images/${slot}`, { method: 'DELETE', body: JSON.stringify({ stamp: image.stamp, fingerprint: preview.fingerprint }) });
+            deleted = true;
+            const removed = result.removedSlots || [{ formId: id, slot }];
+            state.detail.slots = state.detail.slots.filter(s => !removed.some(r => Number(r.formId) === Number(id) && Number(r.slot) === s.slot));
+            Object.assign(form, { review_status: 'pending', complete: false, completed_at: '' });
+            for (const [key, value] of state.images) if ((result.affectedForms || [id]).some(n => key.startsWith(n + '/'))) {
+                value.then(url => { if (url) URL.revokeObjectURL(url); }); state.images.delete(key);
+            }
+            const fresh = await request('/forms/' + id);
+            if (state.detail.form.id === id) { state.detail = fresh; showDetail(); }
+            load();
+            toast(`ลบรูป ${result.removedReferences} ตำแหน่งแล้ว${result.driveMissing ? ' (ไม่พบไฟล์เดิมบน Drive)' : ' และย้ายไฟล์ลงถังขยะ Drive แล้ว'}`);
+            $('faDetail').querySelector(`[data-replace="${slot}"]`)?.closest('label')?.focus();
+        } catch (error) {
+            if (deleted) { showDetail(); load(); }
+            toast(deleted ? 'ลบรูปสำเร็จแล้ว แต่โหลดข้อมูลล่าสุดไม่ได้ กรุณารีเฟรช' : error.message, true);
+        } finally {
+            deletingPhoto = false;
+            controls.forEach(([el, disabled]) => { if (el.isConnected) el.disabled = disabled; });
+            if (button.isConnected) { button.textContent = '🗑 ลบรูป'; button.removeAttribute('aria-busy'); }
+        }
+    }
     $('faDetail').addEventListener('click', async event => {
         const t = event.target;
+        const remove = t.closest('[data-delete-photo]');
+        if (remove) return deletePhoto(remove);
+        if (deletingPhoto) return;
         if (t.closest('[data-close]')) return $('faDialog').close();
         if (t.closest('[data-edit-signature]')) return editSignature();
         const zoom = t.closest('img[data-zoom]');
@@ -301,7 +350,7 @@
     $('faDetail').addEventListener('change', async event => {
         const t = event.target;
         const form = state.detail?.form;
-        if (!form || state.source === 'legacy') return;
+        if (!form || state.source === 'legacy' || deletingPhoto) return;
         if (t.matches('.fa-date-input')) {
             if (!t.value) return;
             t.disabled = true;
@@ -489,5 +538,13 @@
         try { await actions[button.dataset.action](); } catch (error) { toast(error.message, true); } finally { button.disabled = false; }
     });
 
-    load('');
+    (async () => {
+        try {
+            const response = await window.authFetch(window.APP_CONFIG.API_BASE_URL + '/api/session', { cache: 'no-store' });
+            const session = await response.json();
+            state.canReview = session.permissions?.ReviewFitness === true;
+            if (session.csrfToken) sessionStorage.setItem('csrfToken', session.csrfToken);
+        } catch { state.canReview = false; }
+        load('');
+    })();
 })();

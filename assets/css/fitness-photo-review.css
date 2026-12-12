@@ -1,0 +1,24 @@
+/* Larger review photos, with actions outside the image so evidence remains unobstructed. */
+#faDialog { width: min(1480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+#faDialog .fa-days { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+#faDialog .fa-day, #faDialog .fa-detail-head > div { min-width: 0; overflow-wrap: anywhere; }
+#faDialog .fa-day header { flex-wrap: wrap; }
+#faDialog .fa-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#faDialog .fa-shot { display: grid; grid-template-rows: auto auto auto; align-content: start; aspect-ratio: auto; min-width: 0; background: #f8fafc; }
+#faDialog .fa-shot img { height: auto; aspect-ratio: 3 / 4; object-fit: contain; background: #eef2f6; }
+#faDialog .fa-shot .fa-missing { min-height: 180px; padding: 10px; text-align: center; }
+#faDialog .fa-photo-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; background: #fff; }
+#faDialog .fa-replace { position: static; transform: none; padding: 7px 8px; font-size: 12px; white-space: nowrap; }
+#faDialog .fa-shot > .fa-replace { justify-self: center; margin: 8px; }
+#faDialog .fa-flags { position: static; flex-wrap: wrap; padding: 8px; background: #fff; }
+#faDialog .fa-flags button { min-height: 32px; padding: 6px 10px; white-space: nowrap; }
+#faDialog .fa-photo-delete { padding: 7px 8px; border: 1px solid #fda29b; border-radius: 8px; background: #fff1f0; color: #b42318; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+#faDialog :disabled { opacity: .6; cursor: wait; }
+#faDialog [data-zoom]:focus-visible, #faDialog .fa-replace:focus-visible { outline: 3px solid #175cd3; outline-offset: -3px; }
+#faLightbox { width: min(1500px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+#faLightbox img { max-width: 100%; max-height: calc(100dvh - 100px); object-fit: contain; }
+@media (max-width: 560px) {
+    #faDialog .fa-detail-body { padding: 12px; }
+    #faDialog .fa-shots { grid-template-columns: minmax(0, 1fr); }
+    #faDialog .fa-shot img { aspect-ratio: 4 / 3; }
+}
