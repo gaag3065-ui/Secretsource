@@ -42,9 +42,9 @@ async function open(browser, size, view = 'list') {
         return json({ success: true });
     });
     await session.page.goto(origin + '/accommodation.html');
-    await session.page.waitForSelector('.dx-tab', { timeout: 25000 });
+    await session.page.waitForSelector('.dx-hub-card', { timeout: 25000 });
     await session.page.evaluate(rooms => window.dispatchEvent(new CustomEvent('ro-data', { detail: { rooms, counts: {} } })), ROOMS);
-    await session.page.locator('.dx-tab').nth(3).click();
+    await require('./acc-nav').goto(session.page, 'sourcing');
     await session.page.waitForSelector('#accommodationFlow .fl-card', { timeout: 10000 });
     if (view === 'list') await session.page.locator('[data-fl-view="list"]').click();
     await session.page.waitForTimeout(800);

@@ -1,150 +1,163 @@
-// เมนูหลัก 5 หน้าของ "จัดการห้องพักพนักงาน": ภาพรวม · ค่าใช้จ่าย · บ้านพัก · จัดหาบ้านพักใหม่ · พนักงานและผู้พัก
+// หน้าโถงของ "จัดการห้องพักพนักงาน": เปิดมาเห็นกล่องโล่งๆ 4 กล่อง (ค่าใช้จ่าย · บ้านพัก · จัดหาบ้านพักใหม่ · ภาพรวม) → กดกล่องแล้วเข้าไปดูรายการ → ปุ่ม "กลับหน้าโถง"
 //   ข้อมูลในเทสต์นี้เป็นข้อมูลจำลองที่ดักคำขอไปหลังบ้านเท่านั้น — ไม่แตะข้อมูลจริง
 const test = require('node:test'), assert = require('node:assert/strict');
 const { chromium, startStaticServer, newSession, layoutProblems, edgePath, API_ORIGIN } = require('./helpers');
+const { goto, active, hubVisible, HUB } = require('./acc-nav');
 
 const EDGE = edgePath();
 const skip = EDGE ? false : 'ไม่พบ Microsoft Edge (ตั้ง EDGE_PATH ได้) — ข้ามการทดสอบรันจริง';
 const perms = ['SearchData', 'ManageAccommodation', 'EditAccommodation', 'AccommodationFlow', 'AccommodationExpenses', 'AccommodationStatusNote', 'AccommodationPayments'];
-const PAGES = ['overview', 'exp', 'houses', 'sourcing'];
+const TITLES = ['ค่าใช้จ่าย', 'บ้านพัก', 'จัดหาบ้านพักใหม่', 'ภาพรวม'];
 const room = (no, extra = {}) => ({ no, project: `อาคารทดสอบ ${no}`, unit: `Unit ${no}`, status: 'ทำสัญญาแล้ว', rent: 200000, type: '2 ห้องนอน 2 ห้องน้ำ', end: '1/1/2569', employees: 2, review: [], ...extra });
 const ROOMS = [room(1), room(2, { status: 'รอทำสัญญา' }), room(3, { status: 'วางจองแล้ว' }), room(4, { review: ['ตรวจชื่อ'] })];
 
-// เบราว์เซอร์และเซิร์ฟเวอร์ไฟล์เปิดครั้งเดียวทั้งไฟล์ (แต่ละเทสต์ใช้ context แยก) — เร็วกว่ามากและไม่หมดเวลาเมื่อเครื่องกำลังรันเทสต์อื่น
 let shared = null;
-const sharedEnv = () => shared ||= (async () => ({ browser: await chromium.launch({ executablePath: EDGE, headless: true }), ...(await startStaticServer()) }))();
+const env = () => shared ||= (async () => ({ browser: await chromium.launch({ executablePath: EDGE, headless: true }), ...(await startStaticServer()) }))();
 test.after(async () => { if (!shared) return; const { browser, server } = await shared; await browser.close(); server.close(); });
 
-async function open(size, { saved = '', query = '', failOverview = false } = {}) {
-    const { browser, origin } = await sharedEnv();
+async function open(size, { query = '', failOverview = false, data = true } = {}) {
+    const { browser, origin } = await env();
     const session = await newSession(browser, size);
     const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS' };
     const overview = { calls: 0 };
     await session.context.route(`${API_ORIGIN}/**`, route => {
         const req = route.request(), url = new URL(req.url());
         if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-        if (url.pathname === '/api/accommodation-rooms/overview') { overview.calls++; if (failOverview && overview.calls === 1) return route.fulfill({ status: 500, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ success: false, message: 'ทดสอบ: เชื่อมต่อชีตไม่ได้' }) }); if (failOverview) return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ success: true, rooms: ROOMS, counts: { employeesOnWork: 10, employeesWithoutRoom: 3, employeesMatched: 7 }, issues: [], unmatched: [], employeeDirectory: [] }) }); }
-        const json = body => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        const json = (body, status = 200) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
         if (url.pathname === '/api/session') return json({ success: true, user: { username: 'admin', name: 'ผู้ดูแล', role: 'ADMIN' }, permissions: Object.fromEntries(perms.map(p => [p, true])), csrfToken: 't' });
+        if (url.pathname === '/api/accommodation-rooms/overview') {
+            overview.calls++;
+            if (failOverview && overview.calls === 1) return json({ success: false, message: 'ทดสอบ: เชื่อมต่อชีตไม่ได้' }, 500);
+            if (failOverview) return json({ success: true, rooms: ROOMS, counts: { employeesOnWork: 10, employeesWithoutRoom: 3, employeesMatched: 7 }, issues: [], unmatched: [], employeeDirectory: [] });
+        }
         return json({ success: true });
     });
-    if (saved) await session.context.addInitScript(key => { try { localStorage.setItem('dxTab', key); } catch { /* ไม่เป็นไร */ } }, saved);
     await session.page.goto(origin + '/accommodation.html' + query);
-    await session.page.waitForSelector('.dx-tab', { timeout: 25000 });
-    if (failOverview) return { ...session, overview, close: () => session.context.close() };
-    await session.page.evaluate(rooms => {
+    await session.page.waitForSelector('.dx-hub-card', { state: 'attached', timeout: 25000 });
+    if (data && !failOverview) await session.page.evaluate(rooms => {
         window.dispatchEvent(new CustomEvent('ro-data', { detail: { rooms, counts: { employeesOnWork: 10, employeesWithoutRoom: 3, employeesMatched: 7 } } }));
         window.dispatchEvent(new CustomEvent('ro-expense-alerts', { detail: { count: 1, alerts: [], stats: { unpaid: 4, rentOver: 1, airOver: 0, noticeDue: 2, paid: 5, total: 9, monthLabel: 'ธ.ค. 2569', cats: [['ค่าน้ำ', 2, 3]] } } }));
     }, ROOMS);
-    await session.page.waitForSelector('.dx-todo-item', { state: 'attached' });   // หน้าภาพรวมอาจซ่อนอยู่ (เปิดหน้าอื่นอยู่)
-    return { ...session, close: () => session.context.close() };
+    return { ...session, origin, overview, close: () => session.context.close() };
 }
-const active = page => page.evaluate(() => [...document.querySelectorAll('.dx-pane')].filter(p => !p.hidden).map(p => p.dataset.pane));
 const wrap = (size, options, run) => async () => {
     const s = await open(size, options);
-    try { await run(s); assert.deepEqual(s.problems, [], 'ต้องไม่มี error ในคอนโซล'); } finally { await s.close(); }
+    try { await run(s); assert.deepEqual(s.problems.filter(p => !/status of 5\d\d/.test(p)), [], 'ต้องไม่มี error ในคอนโซล'); } finally { await s.close(); }
 };
 
 for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], ['มือถือ', { width: 390, height: 800 }]]) {
-    test(`เมนูหลัก 4 หน้า (${name}): เริ่มที่ภาพรวม · กดแล้วแสดงทีละหน้า · งานที่ต้องติดตามแสดงตัวเลขจริงและกดไปหน้าที่เกี่ยวข้อง · เลย์เอาต์ไม่ซ้อน`, { skip }, wrap(size, {}, async ({ page }) => {
-        assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.dx-tab')].map(b => b.dataset.tab)), PAGES);
-        assert.deepEqual(await active(page), ['overview'], 'เปิดครั้งแรกต้องเป็นหน้าภาพรวม');
-        // ตัวเลขในรายการงานต้องมาจากข้อมูลที่ป้อน (ค่าใช้จ่ายค้างจ่าย 4 · ยังไม่ระบุที่พัก 3 · ระหว่างจัดหา 2 · รอตรวจ 1)
-        const todo = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.dx-todo-item')].map(b => [b.querySelector('span').textContent.trim(), b.querySelector('b').textContent.trim()])));
-        assert.equal(todo['ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย'], '4');
-        assert.equal(todo['พนักงานที่ยังไม่ระบุที่พัก'], '3');
-        assert.equal(todo['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา'], '2');
-        assert.equal(todo['ยูนิตที่รอตรวจสอบข้อมูล'], '1');
+    test(`หน้าโถง (${name}): มีแค่ 4 กล่อง เรียงตามลำดับ · ยังไม่มีรายการ/ตารางใดแสดง · ปุ่มเครื่องมือด้านบนซ่อน · ป้ายสรุปบนกล่องตรงกับข้อมูล · เลย์เอาต์ไม่ซ้อน`, { skip }, wrap(size, {}, async ({ page }) => {
+        assert.deepEqual(await page.locator('#dxHub .dx-hub-card b').allTextContents(), TITLES);
+        assert.deepEqual(await page.locator('#dxHub [data-hub]').evaluateAll(els => els.map(e => e.dataset.hub)), HUB);
+        assert.deepEqual(await active(page), [], 'หน้าโถงต้องไม่แสดงรายการของกล่องใดเลย');
+        assert.equal(await page.locator('#dxBar').isVisible(), false);
+        assert.equal(await page.locator('.as-actions').isVisible(), false, 'หน้าโถงซ่อนปุ่มเครื่องมือด้านบนให้โล่ง');
+        assert.equal(await page.locator('table:visible').count(), 0, 'หน้าโถงต้องไม่มีตารางแสดงอยู่');
+        const badge = key => page.locator(`[data-hub="${key}"] .dx-hub-badges`).textContent();
+        assert.match(await badge('exp'), /ต้องดำเนินการ 7/);     // ค้างจ่าย 4 + เลยกำหนดเช่า 1 + แจ้งยกเลิก 2
+        assert.match(await badge('houses'), /ต้องตรวจ 4/);        // รอตรวจ 1 + พนักงานยังไม่ระบุที่พัก 3
+        assert.match(await badge('sourcing'), /2 ยูนิตระหว่างจัดหา/);
+        assert.match(await badge('overview'), /งานที่ต้องติดตาม \d+/);
         assert.deepEqual(await layoutProblems(page, { overflow: true }), []);
-        // กดงานค้าง → ไปหน้าที่เกี่ยวข้อง
-        for (const [label, target] of [['ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย', 'exp'], ['ยูนิตที่รอตรวจสอบข้อมูล', 'houses'], ['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา', 'sourcing'], ['พนักงานที่ยังไม่ระบุที่พัก', 'houses']]) {
-            await page.locator('.dx-tab[data-tab="overview"]').click();
-            await page.locator('.dx-todo-item', { hasText: label }).click();
-            assert.deepEqual(await active(page), [target], `${label} ต้องไปหน้า ${target}`);
+    }));
+
+    test(`เข้า-ออกทุกกล่อง (${name}): กดกล่อง → เห็นเฉพาะรายการของกล่องนั้น + ชื่อกล่อง + ปุ่มกลับ → กลับหน้าโถงได้ · เลย์เอาต์ไม่ซ้อน`, { skip }, wrap(size, {}, async ({ page }) => {
+        for (const key of HUB) {
+            await goto(page, key);
+            assert.deepEqual(await active(page), [key]);
+            assert.equal(await page.locator('#dxHub').isVisible(), false, 'เข้ากล่องแล้วหน้าโถงต้องซ่อน');
+            assert.equal(await page.locator('#dxBarTitle').textContent(), TITLES[HUB.indexOf(key)]);
+            assert.equal(await page.locator('.as-actions').isVisible(), true, 'ในหน้าของกล่องมีปุ่มเครื่องมือด้านบนให้ใช้');
+            assert.deepEqual(await layoutProblems(page, { overflow: true }), [], `หน้า ${key}`);
+            await page.locator('[data-back]').click();
+            assert.equal(await hubVisible(page), true, 'กดกลับแล้วต้องเห็นหน้าโถง');
+            assert.deepEqual(await active(page), []);
         }
-        // เมนูทุกหน้าเปิดได้ทีละหน้า · ป้ายตัวเลขบนเมนู
-        for (const key of PAGES) { await page.locator(`.dx-tab[data-tab="${key}"]`).click(); assert.deepEqual(await active(page), [key]); }
-        assert.equal(await page.locator('.dx-tab[data-tab="exp"] .dx-badge').textContent(), '7', 'ป้ายค่าใช้จ่าย = ค้างจ่าย 4 + เลยกำหนดเช่า 1 + แจ้งยกเลิก 2');
-        assert.equal(await page.locator('.dx-tab[data-tab="houses"] .dx-badge').textContent(), '4', 'ป้ายบ้านพัก = รอตรวจ 1 + พนักงานยังไม่ระบุที่พัก 3');
-        // กล่องสถานะในภาพรวม → ไปหน้า "บ้านพัก"
-        await page.locator('.dx-tab[data-tab="overview"]').click();
-        await page.locator('.dx-bar[data-status="รอทำสัญญา"]').click();
-        assert.deepEqual(await active(page), ['houses']);
     }));
 }
 
-test('จำหน้าที่ใช้ล่าสุด · แท็บรุ่นเก่าที่เคยบันทึกไว้ถูกย้ายไปหน้าใหม่ · ลิงก์ ?page=', { skip }, async () => {
-    // เปิดเบราว์เซอร์ครั้งเดียวแล้วโหลดหน้าซ้ำทีละกรณี (เร็วกว่าและไม่ล้มเมื่อเครื่องกำลังรันเทสต์อื่น)
-    const s = await open({ width: 1280, height: 800 });
-    try {
-        const { page } = s;
-        const origin = new URL(page.url()).origin;
-        for (const [saved, query, expected] of [['exp', '', 'exp'], ['units', '', 'houses'], ['ledger', '', 'sourcing'], ['checks', '', 'houses'], ['people', '', 'houses'], ['xyz', '', 'overview'], ['exp', '?page=people', 'houses']]) {
-            await page.evaluate(key => localStorage.setItem('dxTab', key), saved);
-            await page.goto(`${origin}/accommodation.html${query}`);
-            await page.waitForSelector('.dx-tab');
-            assert.deepEqual(await active(page), [expected], `saved=${saved} query=${query}`);
-        }
-        assert.deepEqual(s.problems, []);
-    } finally { await s.close(); }
+test('งานที่ต้องติดตามในหน้าภาพรวม → ไปกล่องที่เกี่ยวข้อง แล้วกลับหน้าโถงได้ · กล่องสถานะยูนิต → บ้านพัก', { skip }, wrap({ width: 1280, height: 800 }, {}, async ({ page }) => {
+    for (const [label, target] of [['ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย', 'exp'], ['ยูนิตที่รอตรวจสอบข้อมูล', 'houses'], ['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา', 'sourcing'], ['พนักงานที่ยังไม่ระบุที่พัก', 'houses']]) {
+        await goto(page, 'overview');
+        await page.locator('.dx-todo-item', { hasText: label }).click();
+        assert.deepEqual(await active(page), [target], `${label} ต้องไปกล่อง ${target}`);
+        await page.locator('[data-back]').click();
+        assert.equal(await hubVisible(page), true);
+    }
+    await goto(page, 'overview');
+    await page.locator('.dx-bar[data-status="รอทำสัญญา"]').click();
+    assert.deepEqual(await active(page), ['houses']);
+}));
+
+test('แป้นพิมพ์: Tab ไปที่กล่อง + Enter เข้ากล่อง (โฟกัสไปที่ชื่อกล่อง) · กดกลับด้วย Enter แล้วโฟกัสกลับมาที่กล่องเดิมบนหน้าโถง', { skip }, wrap({ width: 1280, height: 800 }, {}, async ({ page }) => {
+    await page.locator('[data-hub="houses"]').focus();
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await active(page), ['houses']);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'dxBarTitle', 'เข้ากล่องแล้วโฟกัสต้องอยู่ที่ชื่อกล่อง (ผู้ใช้เครื่องอ่านจอรู้ว่าเปลี่ยนหน้าแล้ว)');
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.hasAttribute('data-back')), true, 'ปุ่มกลับอยู่ก่อนชื่อกล่อง กด Shift+Tab ถึงได้');
+    await page.keyboard.press('Enter');
+    assert.equal(await hubVisible(page), true);
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.hub), 'houses', 'โฟกัสกลับมาที่กล่องที่เพิ่งเข้า');
+}));
+
+test('ปุ่มย้อนกลับของเบราว์เซอร์/มือถือ: กลับหน้าโถง · เดินหน้ากลับเข้ากล่องเดิม · ที่อยู่หน้าไม่เปลี่ยน · เข้ากล่องอื่นจากในกล่องแล้วย้อนครั้งเดียวถึงหน้าโถง', { skip }, wrap({ width: 1280, height: 800 }, {}, async ({ page }) => {
+    const url = page.url();
+    await goto(page, 'exp');
+    assert.equal(page.url(), url, 'ที่อยู่หน้าต้องไม่เปลี่ยน (ไม่ชนกับเส้นทางของพอร์ทัล)');
+    await page.goBack();
+    await page.locator('#dxHub').waitFor({ state: 'visible' });
+    assert.deepEqual(await active(page), []);
+    await page.goForward();
+    await page.locator('.dx-pane[data-pane="exp"]:not([hidden])').waitFor();
+    await page.locator('[data-back]').click(); await page.locator('#dxHub').waitFor({ state: 'visible' });
+    await goto(page, 'overview');
+    await page.locator('.dx-todo-item', { hasText: 'ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย' }).click();
+    assert.deepEqual(await active(page), ['exp']);
+    await page.goBack();
+    await page.locator('#dxHub').waitFor({ state: 'visible' });
+}));
+
+test('ลิงก์ ?page= เปิดตรงกล่อง (รวมชื่อรุ่นเก่า) และกลับหน้าโถงได้ · ค่าที่ไม่รู้จัก = หน้าโถง', { skip }, async () => {
+    for (const [query, expected] of [['?page=exp', 'exp'], ['?page=units', 'houses'], ['?page=ledger', 'sourcing'], ['?page=checks', 'houses'], ['?page=people', 'houses'], ['?page=overview', 'overview'], ['?page=xyz', null], ['', null]]) {
+        const s = await open({ width: 1280, height: 800 }, { query, data: false });
+        try {
+            assert.deepEqual(await active(s.page), expected ? [expected] : [], `query=${query}`);
+            if (expected) { await s.page.locator('[data-back]').click(); assert.equal(await hubVisible(s.page), true, `กลับจาก ${query}`); }
+            assert.deepEqual(s.problems.filter(p => !/status of 5\d\d/.test(p)), []);
+        } finally { await s.close(); }
+    }
 });
 
-test('โหลดข้อมูลล้มเหลว: หน้าภาพรวมแจ้งข้อผิดพลาดพร้อมปุ่มลองใหม่ (ไม่ค้างเป็นกำลังโหลด) · กดแล้วโหลดใหม่ได้', { skip }, async () => {
+test('โหลดข้อมูลล้มเหลว: หน้าโถงยังเปิดได้ · หน้าภาพรวมแจ้งข้อผิดพลาดพร้อมปุ่มลองใหม่ · ลองใหม่แล้วโหลดสำเร็จ', { skip }, async () => {
     const s = await open({ width: 1280, height: 800 }, { failOverview: true });
     try {
         const { page } = s;
-        await page.locator('.dx-fail').waitFor();
+        assert.equal(await hubVisible(page), true);
+        await goto(page, 'overview');
+        await page.locator('.dx-fail').waitFor({ timeout: 10000 });
         assert.match(await page.locator('.dx-fail').textContent(), /ทดสอบ: เชื่อมต่อชีตไม่ได้/);
         assert.equal(await page.locator('.dx-fail').getAttribute('role'), 'alert');
         assert.equal(await page.locator('#dash .sk').count(), 0, 'หน้าภาพรวมต้องไม่ค้างเป็น skeleton กำลังโหลด');
         await page.locator('[data-retry]').click();
-        await page.locator('.dx-todo-item').first().waitFor();
-        assert.equal(await page.locator('.dx-fail').count(), 0, 'โหลดสำเร็จแล้วต้องไม่เหลือข้อความผิดพลาด');
-        assert.equal(s.overview.calls >= 2, true, 'ปุ่มลองใหม่ต้องเรียกโหลดซ้ำจริง');
-        // ข้อผิดพลาดของคำขอที่ล้มเหลวเป็นเหตุการณ์ที่คาดไว้ (เบราว์เซอร์จดเป็น error ของคำขอ) — ไม่นับ
-        assert.deepEqual(s.problems.filter(p => !/status of 500/.test(p)), []);
+        await page.locator('.dx-todo-item').first().waitFor({ timeout: 10000 });
+        assert.equal(await page.locator('.dx-fail').count(), 0);
+        assert.ok(s.overview.calls >= 2, 'ปุ่มลองใหม่ต้องเรียกโหลดซ้ำจริง');
+        await page.locator('[data-back]').click();
+        assert.match(await page.locator('[data-hub="houses"] .dx-hub-badges').textContent(), /ต้องตรวจ|เรียบร้อย/, 'ข้อมูลมาแล้ว ป้ายบนกล่องหน้าโถงต้องขึ้นตาม');
+        assert.deepEqual(s.problems.filter(p => !/status of 5\d\d/.test(p)), []);
     } finally { await s.close(); }
 });
 
-test('แป้นพิมพ์และการช่วยการเข้าถึง: ลูกศร/Home/End สลับเมนู · aria เชื่อมเมนูกับหน้า · มีเมนูเดียวที่โฟกัสได้ · กดงานค้างแล้วโฟกัสย้ายมาที่เมนู', { skip }, wrap({ width: 1280, height: 800 }, {}, async ({ page }) => {
-    const tab = key => page.locator(`.dx-tab[data-tab="${key}"]`);
-    await tab('overview').focus();
-    await page.keyboard.press('ArrowRight'); assert.deepEqual(await active(page), ['exp']);
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.tab), 'exp', 'โฟกัสต้องตามหน้าที่เปิด');
-    await page.keyboard.press('End'); assert.deepEqual(await active(page), ['sourcing']);
-    await page.keyboard.press('ArrowRight'); assert.deepEqual(await active(page), ['overview'], 'ถึงท้ายสุดต้องวนกลับต้น');
-    await page.keyboard.press('ArrowLeft'); assert.deepEqual(await active(page), ['sourcing']);
-    await page.keyboard.press('Home'); assert.deepEqual(await active(page), ['overview']);
-    const aria = await page.evaluate(() => [...document.querySelectorAll('.dx-tab')].map(b => ({ selected: b.getAttribute('aria-selected'), tabindex: b.tabIndex, panel: document.getElementById(b.getAttribute('aria-controls'))?.getAttribute('aria-labelledby') === b.id })));
-    assert.equal(aria.filter(a => a.selected === 'true').length, 1);
-    assert.equal(aria.filter(a => a.tabindex === 0).length, 1, 'ต้องมีเมนูเดียวที่กด Tab เข้าถึงได้ (roving tabindex)');
-    assert.ok(aria.every(a => a.panel), 'ทุกเมนูต้องชี้ไปหน้าที่ติดป้ายกลับมาที่เมนูนั้น');
-    await page.locator('.dx-todo-item', { hasText: 'ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย' }).focus();
-    await page.keyboard.press('Enter');
-    assert.deepEqual(await active(page), ['exp']);
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.tab), 'exp', 'กดงานค้างด้วยแป้นพิมพ์แล้วโฟกัสต้องไปอยู่ที่เมนูหน้าที่เปิด ไม่ค้างที่ปุ่มที่ซ่อนไปแล้ว');
-}));
-
-test('สลับหน้าตอนเลื่อนลงลึกแล้วเริ่มที่ต้นหน้าใหม่ · ตอนอยู่ต้นหน้าไม่เลื่อนหน้าเอง', { skip }, wrap({ width: 1280, height: 420 }, {}, async ({ page }) => {
+test('เลื่อนหน้าลงลึกในกล่องแล้วกดกลับ: เห็นหน้าโถงตั้งแต่ต้น (ไม่ค้างกลางหน้า) · เข้ากล่องใหม่เริ่มที่ต้นหน้า', { skip }, wrap({ width: 1280, height: 420 }, {}, async ({ page }) => {
     const top = () => page.evaluate(() => document.querySelector('.dx-tabs-wrap').getBoundingClientRect().top);
-    const before = await top();
-    await page.locator('.dx-tab[data-tab="exp"]').click();
-    assert.ok(Math.abs((await top()) - before) < 2, 'อยู่ต้นหน้าอยู่แล้วต้องไม่เลื่อน');
-    await page.locator('.dx-tab[data-tab="overview"]').click();
-    await page.mouse.move(600, 300); await page.mouse.wheel(0, 700); await page.waitForTimeout(250);
-    assert.ok((await top()) < -1, 'เตรียมเงื่อนไข: ต้องเลื่อนลงจนพ้นต้นเมนู');
-    await page.locator('.dx-tab[data-tab="houses"]').click();
+    await goto(page, 'overview');
+    await page.mouse.move(600, 300); await page.mouse.wheel(0, 900); await page.waitForTimeout(250);
+    assert.ok((await top()) < -1, 'เตรียมเงื่อนไข: ต้องเลื่อนลงจนพ้นต้นหน้า');
+    await page.locator('[data-back]').click();
     await page.waitForTimeout(150);
-    const after = await top();
-    assert.ok(after >= -1, `สลับหน้าแล้วต้องเห็นต้นหน้าใหม่ ไม่ค้างกลางหน้า (ตำแหน่งต้นเมนู ${after})`);
-}));
-
-test('มือถือ: เมนูเป็นแถวเดียวเลื่อนซ้าย-ขวาได้ · หน้าที่เปิดอยู่ถูกเลื่อนให้เห็นเสมอ · หน้าไม่ล้นแนวนอน', { skip }, wrap({ width: 360, height: 760 }, { saved: 'sourcing' }, async ({ page }) => {
-    await page.waitForLoadState('load'); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(100);   // รอฟอนต์โหลดเสร็จก่อนวัดตำแหน่ง
-    const rows = await page.evaluate(() => new Set([...document.querySelectorAll('.dx-tab')].map(b => Math.round(b.getBoundingClientRect().top))).size);
-    assert.equal(rows, 1, 'เมนูต้องอยู่แถวเดียว');
-    const info = await page.evaluate(() => { const bar = document.querySelector('.dx-tabs'), on = document.querySelector('.dx-tab.is-on'), r = on.getBoundingClientRect(), b = bar.getBoundingClientRect(); return { scrollable: bar.scrollWidth > bar.clientWidth, visible: r.left >= b.left - 1 && r.right <= b.right + 1 }; });
-    assert.equal(info.scrollable, true, 'เมนู 5 หน้าบนจอ 360 ต้องเลื่อนได้');
-    assert.equal(info.visible, true, 'หน้าที่เปิดอยู่ (จัดหาบ้านพักใหม่) ต้องอยู่ในช่วงที่มองเห็น');
-    assert.deepEqual(await layoutProblems(page, { overflow: true }), []);
+    assert.ok((await top()) >= -1, `กลับหน้าโถงแล้วต้องเห็นหน้าโถงตั้งแต่ต้น (ตำแหน่ง ${await top()})`);
+    await page.locator('[data-hub="houses"]').click();
+    await page.waitForTimeout(150);
+    assert.ok((await top()) >= -1, 'เข้ากล่องแล้วต้องเริ่มที่ต้นหน้า');
 }));

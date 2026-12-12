@@ -1,5 +1,5 @@
-// หน้าสรุปภาพรวมห้องพัก (บนสุด) + จัดตาราง/รายงานเดิมเข้าแท็บ — ดูภาพรวมในจอเดียว กดแท็บหรือกล่องเพื่อดูรายละเอียด
-// ระดับ 1: แถบตัวเลข · ระดับ 2: กล่องสรุป 3 กล่อง · ระดับ 3: แท็บรายละเอียด
+// หน้า "ห้องพักพนักงาน" แบบหน้าโถง: เปิดมาเห็นกล่องโล่งๆ 4 กล่อง (ค่าใช้จ่าย · บ้านพัก · จัดหาบ้านพักใหม่ · ภาพรวม)
+// กดกล่องไหนค่อยเข้าไปเห็นรายการของกล่องนั้น (เป็นกล่องพับได้ย่อยๆ) · มีปุ่ม "กลับหน้าโถง" (และปุ่มย้อนกลับของเบราว์เซอร์/มือถือใช้ได้)
 (() => {
     const layout = document.querySelector('.accommodation-layout');
     const head = document.querySelector('.as-head');
@@ -13,19 +13,17 @@
     const bedsOf = r => Number((/(\d+)\s*ห้องนอน/.exec(r.type || '') || [])[1] || 0);
     const bathsOf = r => Number((/(\d+)\s*ห้องน้ำ/.exec(r.type || '') || [])[1] || 0);
     const parseDmy = text => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(text || '').trim()); if (!m) return null; const y = +m[3] > 2400 ? +m[3] - 543 : +m[3]; return new Date(Date.UTC(y, +m[2] - 1, +m[1])); };
-    const state = { ro: window.__roData || null, rx: window.__rxStats || null, tab: 'overview', error: '' };
+    const state = { ro: window.__roData || null, rx: window.__rxStats || null, tab: 'hub', error: '' };
 
-    // ---------------------------------------------------------------- โครงหน้า: หัวเรื่อง → สรุป → แท็บ
+    // ---------------------------------------------------------------- โครงหน้า: หัวเรื่อง → หน้าโถง (4 กล่อง) หรือหน้าของกล่องที่เลือก
     const slim = head; slim.classList.add('dx-slim');
     const dash = document.createElement('section');
     dash.id = 'dash'; dash.className = 'dx'; dash.setAttribute('aria-label', 'สรุปภาพรวมห้องพัก');
     slim.after(dash);
     const wrap = document.createElement('section');
     wrap.className = 'dx-tabs-wrap';
-    wrap.innerHTML = '<div class="dx-tabs" role="tablist"></div><div class="dx-panes"></div>';
+    wrap.innerHTML = '<div class="dx-hub" id="dxHub" aria-label="เลือกงาน"></div><div class="dx-pagebar" id="dxBar" hidden><button type="button" class="dx-back" data-back>← กลับหน้าโถง</button><h2 class="dx-bar-title" id="dxBarTitle" tabindex="-1"></h2></div><div class="dx-panes"></div>';
     dash.after(wrap);
-    // เมนูหลัก 4 หน้า (แยกตามงาน): ภาพรวม · ค่าใช้จ่าย · บ้านพัก · จัดหาบ้านพักใหม่ — ทุกหน้าเป็นกล่องพับได้ (AccBox)
-    // ส่วนเดิมทุกส่วนยังอยู่ (ย้ายเข้ากล่องที่เหมาะสม) ไม่เปลี่ยนวิธีเก็บข้อมูล
     const AB = window.AccBox;
     const housesBoxes = () => [
         // ภาพรวมห้องพักทั้งหมด + สัญญาเช่า (รายปี) อยู่กล่องเดียวกัน
@@ -33,13 +31,14 @@
         AB.wrap('houses-people', 'พนักงานและผู้พัก', [$('asStats'), head.querySelector('.as-filters'), head.querySelector('.as-toolbar'), $('asResults'), $('roomChecks')], { open: false }),
         buildingFold()
     ];
+    // ลำดับ = ลำดับกล่องบนหน้าโถง
     const TABS = [
-        { key: 'overview', label: '📊 ภาพรวม', nodes: () => [dash] },
-        { key: 'exp', label: '💳 ค่าใช้จ่าย', nodes: () => [$('roomExpenses')] },
-        { key: 'houses', label: '🏠 บ้านพัก', nodes: housesBoxes },
-        { key: 'sourcing', label: '🧭 จัดหาบ้านพักใหม่', nodes: () => [AB.wrap('sourcing-flow', 'จัดหาบ้านพักใหม่ — ติดตามขั้นตอน', [$('accommodationFlow')])] }
+        { key: 'exp', icon: '💳', label: 'ค่าใช้จ่าย', desc: 'น้ำ ไฟ แก๊ส ค่าอื่นๆ · ค่าเช่าล่วงหน้า · รอบล้างแอร์', nodes: () => [$('roomExpenses')] },
+        { key: 'houses', icon: '🏠', label: 'บ้านพัก', desc: 'ภาพรวมห้องพัก · สัญญาเช่ารายปี · พนักงานและผู้พัก', nodes: housesBoxes },
+        { key: 'sourcing', icon: '🧭', label: 'จัดหาบ้านพักใหม่', desc: 'ติดตามขั้นตอนที่พักใหม่', nodes: () => [AB.wrap('sourcing-flow', 'จัดหาบ้านพักใหม่ — ติดตามขั้นตอน', [$('accommodationFlow')])] },
+        { key: 'overview', icon: '📊', label: 'ภาพรวม', desc: 'ตัวเลขสำคัญ · งานที่ต้องติดตาม', nodes: () => [dash] }
     ];
-    // ชื่อแท็บรุ่นก่อนที่เคยบันทึกไว้ในเครื่อง → ไปยังหน้าใหม่ที่ตรงกัน (พนักงานและผู้พักเป็นกล่องในหน้าบ้านพัก)
+    // ชื่อหน้ารุ่นก่อน (ใช้กับลิงก์ ?page=) → ไปยังกล่องใหม่ที่ตรงกัน (พนักงานและผู้พักเป็นกล่องในหน้าบ้านพัก)
     const LEGACY_KEY = { units: 'houses', ledger: 'sourcing', checks: 'houses', people: 'houses' };
     // การ์ดสรุปรายตึก (ส่วนเดิม) → พับเก็บไว้ในหน้า "บ้านพัก" กดเพื่อเปิด
     function buildingFold() {
@@ -49,60 +48,52 @@
         fold.classList.add('dx-fold');
         return fold;
     }
-    const tabBar = wrap.querySelector('.dx-tabs'), panes = wrap.querySelector('.dx-panes');
-    tabBar.setAttribute('aria-label', 'เมนูงานที่พักพนักงาน');
+    const hub = $('dxHub'), bar = $('dxBar'), barTitle = $('dxBarTitle'), panes = wrap.querySelector('.dx-panes');
+    hub.innerHTML = TABS.map(t => `<button type="button" class="dx-hub-card" data-hub="${t.key}"><span class="dx-hub-ico" aria-hidden="true">${t.icon}</span><b>${esc(t.label)}</b><small>${esc(t.desc)}</small><span class="dx-hub-badges"></span></button>`).join('');
     for (const t of TABS) {
         const pane = document.createElement('div');
-        pane.className = 'dx-pane'; pane.dataset.pane = t.key; pane.hidden = true; pane.setAttribute('role', 'tabpanel');
-        pane.id = `dxPane-${t.key}`; pane.setAttribute('aria-labelledby', `dxTab-${t.key}`);
+        pane.className = 'dx-pane'; pane.dataset.pane = t.key; pane.hidden = true; pane.id = `dxPane-${t.key}`;
+        pane.setAttribute('role', 'region'); pane.setAttribute('aria-label', t.label);
         t.nodes().filter(Boolean).forEach(n => pane.appendChild(n));
         panes.appendChild(pane);
-        const btn = document.createElement('button');
-        btn.type = 'button'; btn.className = 'dx-tab'; btn.dataset.tab = t.key; btn.setAttribute('role', 'tab');
-        btn.id = `dxTab-${t.key}`; btn.setAttribute('aria-controls', pane.id);
-        btn.innerHTML = `<span>${esc(t.label)}</span><i class="dx-badge" hidden></i>`;
-        tabBar.appendChild(btn);
     }
-    // scroll: true = เริ่มที่ต้นหน้าใหม่ · focus: true = ย้ายโฟกัสมาที่เมนู (ใช้ตอนกดจากแป้นพิมพ์/ลิงก์ในหน้า)
+    // key: 'hub' = หน้าโถง · มิฉะนั้นคือหน้าของกล่องนั้น · scroll: เริ่มที่ต้นหน้า · focus: ย้ายโฟกัส (ตอนกดด้วยแป้นพิมพ์/ลิงก์ในหน้า/กลับ)
     function show(key, scroll, focus) {
         key = LEGACY_KEY[key] || key;
-        if (!TABS.some(t => t.key === key)) key = 'overview';
+        if (key !== 'hub' && !TABS.some(t => t.key === key)) key = 'hub';
+        const from = state.tab;
         state.tab = key;
-        tabBar.querySelectorAll('.dx-tab').forEach(b => { const on = b.dataset.tab === key; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+        layout.dataset.view = key === 'hub' ? 'hub' : 'page';   // หน้าโถงซ่อนแถบปุ่มเครื่องมือด้านบนให้โล่ง (CSS)
+        hub.hidden = key !== 'hub';
+        bar.hidden = key === 'hub';
         panes.querySelectorAll('.dx-pane').forEach(p => { p.hidden = p.dataset.pane !== key; });
-        try { localStorage.setItem('dxTab', key); } catch { /* ignore */ }
-        const on = tabBar.querySelector('.dx-tab.is-on');
-        if (focus) on.focus({ preventScroll: true });
-        on.scrollIntoView({ block: 'nearest', inline: 'center' });   // เมนูบนมือถือเลื่อนได้ → ให้หน้าที่เปิดอยู่เห็นเสมอ
+        if (key !== 'hub') barTitle.textContent = TABS.find(t => t.key === key).label;
         if (scroll) wrap.scrollIntoView({ block: 'start' });
+        if (focus) (key === 'hub' ? hub.querySelector(`[data-hub="${from}"]`) || hub.querySelector('[data-hub]') : barTitle)?.focus({ preventScroll: !scroll });
     }
-    // สลับหน้าตอนเลื่อนลงลึกแล้ว → เริ่มที่ต้นหน้าใหม่ (ไม่ค้างกลางหน้าหรือเห็นช่องว่าง)
-    const scrolledPast = () => wrap.getBoundingClientRect().top < -1;
-    tabBar.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab, scrolledPast()); });
-    // แป้นพิมพ์: ลูกศรซ้าย/ขวา วนเมนู · Home/End ไปหน้าแรก/สุดท้าย (เปิดหน้านั้นทันที)
-    tabBar.addEventListener('keydown', e => {
-        const keys = TABS.map(t => t.key), at = keys.indexOf(state.tab);
-        const to = e.key === 'ArrowRight' ? (at + 1) % keys.length : e.key === 'ArrowLeft' ? (at - 1 + keys.length) % keys.length : e.key === 'Home' ? 0 : e.key === 'End' ? keys.length - 1 : -1;
-        if (to < 0) return;
-        e.preventDefault();
-        show(keys[to], false, true);
-    });
-    // เปิดหน้าตามลิงก์ ?page=… ก่อน ไม่มีค่อยใช้หน้าที่ใช้ล่าสุด (ไม่แก้ที่อยู่หน้า เพื่อไม่ชนกับเส้นทางของพอร์ทัล)
-    let saved = 'overview';
-    try { saved = new URLSearchParams(location.search).get('page') || localStorage.getItem('dxTab') || 'overview'; } catch { /* ignore */ }
-    show(saved, false);
-    // ฟอนต์/ภาพโหลดเสร็จแล้วความกว้างปุ่มเปลี่ยน → จัดให้หน้าที่เปิดอยู่อยู่ในช่วงที่เห็นของเมนูที่เลื่อนได้ (มือถือ) อีกครั้ง
-    // (ป้ายตัวเลขบนเมนูที่โผล่ตอนข้อมูลมาถึงก็ทำให้ปุ่มกว้างขึ้นเช่นกัน — เลื่อนเฉพาะตอนหน้าที่เปิดอยู่หลุดจากช่วงที่เห็น ไม่แย่งการเลื่อนของผู้ใช้)
-    function keepTabVisible() {
-        const on = tabBar.querySelector('.dx-tab.is-on'); if (!on) return;
-        const a = on.getBoundingClientRect(), b = tabBar.getBoundingClientRect();
-        if (a.left < b.left - 1 || a.right > b.right + 1) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+    // ประวัติเบราว์เซอร์ (ไม่เปลี่ยนที่อยู่หน้า จึงไม่ชนกับเส้นทางของพอร์ทัล): เข้ากล่อง = เพิ่ม 1 รายการ · ปุ่มย้อนกลับของเบราว์เซอร์/มือถือ = กลับหน้าโถง
+    const stateOf = () => { try { return history.state && history.state.dx; } catch { return null; } };
+    function enter(key, focus = true) {
+        try { stateOf() && stateOf() !== 'hub' ? history.replaceState({ dx: key }, '') : history.pushState({ dx: key }, ''); } catch { /* ไม่มีประวัติก็ใช้ปุ่มในหน้าได้ */ }
+        show(key, true, focus);
     }
-    window.addEventListener('load', keepTabVisible, { once: true });
-    document.fonts?.ready.then(keepTabVisible).catch(() => {});
+    function back() {
+        if (stateOf() && stateOf() !== 'hub') { try { history.back(); return; } catch { /* ใช้ทางสำรอง */ } }
+        show('hub', true, true);
+    }
+    window.addEventListener('popstate', () => show(stateOf() && stateOf() !== 'hub' ? stateOf() : 'hub', true, true));
+    hub.addEventListener('click', e => { const card = e.target.closest('[data-hub]'); if (card) enter(card.dataset.hub); });
+    bar.addEventListener('click', e => { if (e.target.closest('[data-back]')) back(); });
+    // เปิดตรงกล่องตามลิงก์ ?page=… (ไม่มี = หน้าโถง) — ใส่หน้าโถงไว้ในประวัติก่อน ให้ปุ่มย้อนกลับกลับมาที่โถง
+    let first = 'hub';
+    try { first = new URLSearchParams(location.search).get('page') || 'hub'; } catch { /* ignore */ }
+    first = LEGACY_KEY[first] || first;
+    try { history.replaceState({ dx: 'hub' }, ''); } catch { /* ignore */ }
+    if (TABS.some(t => t.key === first)) enter(first, false); else show('hub', false);
 
     // ---------------------------------------------------------------- สรุปบนสุด
-    function badge(key, n) { const el = tabBar.querySelector(`[data-tab="${key}"] .dx-badge`); if (!el) return; el.hidden = !n; el.textContent = n || ''; }
+    // ป้ายสรุปบนการ์ดหน้าโถง: n > 0 = มีเรื่องค้าง (แดง) · 0 = เรียบร้อย (เขียว)
+    function badge(key, n, label) { const el = hub.querySelector(`[data-hub="${key}"] .dx-hub-badges`); if (el) el.innerHTML = n ? AB.badge(`${label} ${num(n)}`, 'bad') : AB.badge('✓ เรียบร้อย', 'ok'); }
     function render() {
         const d = state.ro;
         if (!d && state.error) { dash.innerHTML = `<article class="dx-panel dx-fail" role="alert"><h3>โหลดภาพรวมไม่สำเร็จ</h3><p>${esc(state.error)}</p><button type="button" class="dx-retry" data-retry>ลองใหม่</button></article>`; return; }
@@ -132,13 +123,13 @@
             n + (ck[k]?.issues || []).filter(i => i.severity === 'bad' || i.severity === 'warn').length, 0);
         const expenseAlerts = s ? (s.unpaid + s.rentOver + s.airOver + s.noticeDue) : 0;
         const peopleIssues = checkIssues + (c.employeesWithoutRoom || 0);
-        badge('exp', expenseAlerts);
-        badge('houses', reviews + peopleIssues);
-        badge('sourcing', rooms.length - contracted.length);
+        if (s) badge('exp', expenseAlerts, 'ต้องดำเนินการ');
+        badge('houses', reviews + peopleIssues, 'ต้องตรวจ');
+        const inProgress = rooms.length - contracted.length;
+        const hubSourcing = hub.querySelector('[data-hub="sourcing"] .dx-hub-badges'); if (hubSourcing) hubSourcing.innerHTML = inProgress ? AB.badge(`${num(inProgress)} ยูนิตระหว่างจัดหา`, 'warn') : AB.badge('✓ เรียบร้อย', 'ok');
         AB.setBadges('houses-all', reviews ? AB.badge(`รอตรวจ ${reviews}`, 'warn') : '');
         AB.setBadges('houses-people', peopleIssues ? AB.badge(`ต้องตรวจ ${peopleIssues}`, 'bad') : AB.badge('✓ เรียบร้อย', 'ok'));
         AB.setBadges('sourcing-flow', rooms.length - contracted.length ? AB.badge(`${rooms.length - contracted.length} ยูนิต`, 'warn') : '');
-        keepTabVisible();
 
         // กล่องย่อย 1: สถานะยูนิต 9 ขั้น
         const byStatus = STATUS_LIST.map(st => [st, rooms.filter(r => r.status === st).length]);
@@ -167,6 +158,7 @@
             ['พนักงานที่ยังไม่ระบุที่พัก', c.employeesWithoutRoom || 0, 'houses', 'houses-people']
         ].filter(Boolean);
         const open = todos.filter(t => t[1] > 0);
+        const hubOverview = hub.querySelector('[data-hub="overview"] .dx-hub-badges'); if (hubOverview) hubOverview.innerHTML = open.length ? AB.badge(`งานที่ต้องติดตาม ${num(open.length)}`, 'bad') : AB.badge('✓ ไม่มีงานค้าง', 'ok');
         const todoGrid = `<div class="dx-todo-grid">${todos.map(([label, n, page, boxId]) => `<button type="button" class="dx-todo-item ${n > 0 ? 'is-open' : 'is-clear'}" data-go="${page}"${boxId ? ` data-box="${boxId}"` : ''}><b>${num(n)}</b><span>${esc(label)}</span></button>`).join('')}</div>`;
         // หน้าภาพรวมเป็นกล่องพับได้: ตัวเลขสำคัญ · งานที่ต้องติดตาม · สถานะยูนิต/สัญญา/ค่าใช้จ่าย
         dash.innerHTML = AB.html({ id: 'ov-kpi', title: 'ตัวเลขสำคัญ', body: `<div class="dx-kpis">${kpis}</div>` })
@@ -175,11 +167,11 @@
     }
     dash.addEventListener('click', e => {
         const st = e.target.closest('[data-status]');
-        if (st) { show('houses', true); AB.open('houses-all', false); setTimeout(() => document.querySelector(`#roomOverview [data-ro-filter="st:${CSS.escape(st.dataset.status)}"]`)?.click(), 50); return; }
+        if (st) { enter('houses'); AB.open('houses-all', false); setTimeout(() => document.querySelector(`#roomOverview [data-ro-filter="st:${CSS.escape(st.dataset.status)}"]`)?.click(), 50); return; }
         const retry = e.target.closest('[data-retry]');
         if (retry) { state.error = ''; render(); document.querySelector('#roomOverview [data-ro-refresh]')?.click(); return; }   // ใช้ปุ่มรีเฟรชของทะเบียนห้อง = เส้นทางโหลดเดียวกัน
         const go = e.target.closest('[data-go]');
-        if (go) { show(go.dataset.go, true, true); if (go.dataset.box) setTimeout(() => AB.open(go.dataset.box), 30); }   // เปิดกล่องปลายทางให้ด้วย (ถ้าพับไว้)
+        if (go) { enter(go.dataset.go); if (go.dataset.box) setTimeout(() => AB.open(go.dataset.box), 30); }   // เปิดกล่องปลายทางให้ด้วย (ถ้าพับไว้)
     });
     window.addEventListener('ro-data', e => { state.ro = e.detail; state.error = ''; render(); });
     window.addEventListener('ro-error', e => { if (!state.ro) { state.error = e.detail?.message || 'โหลดไม่สำเร็จ'; render(); } });   // มีข้อมูลเดิมอยู่แล้ว = คงภาพเดิมไว้ ไม่ทับด้วยข้อผิดพลาด

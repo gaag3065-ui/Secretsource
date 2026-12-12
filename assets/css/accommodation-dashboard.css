@@ -48,18 +48,11 @@
 .dx-mini .is-bad { background: #fee4e2; color: #b42318; }
 .dx-empty { margin: 0; padding: 10px; color: var(--as-muted, #6b7785); text-align: center; font-size: 12.5px; }
 .dx-tabs-wrap { margin-bottom: 14px; }
-.dx-tabs { display: flex; flex-wrap: wrap; gap: 6px; position: sticky; top: 0; z-index: var(--z-sticky, 20); padding: 8px 0; background: var(--page-bg, #f4f7f8); }
-.dx-tab { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--as-line, #e1e7ea); border-radius: 10px; padding: 8px 14px; background: #fff; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
-.dx-tab:hover { border-color: var(--as-brand, #087f74); }
-.dx-tab.is-on { background: var(--as-brand, #087f74); border-color: var(--as-brand, #087f74); color: #fff; }
-.dx-badge { font-style: normal; min-width: 20px; padding: 0 6px; border-radius: 99px; background: #b42318; color: #fff; font-size: 11px; line-height: 20px; text-align: center; }
 .dx-pane[hidden] { display: none; }
 .dx-pane > .ro, .dx-pane > .rx { margin-top: 0; }
 @media (max-width: 1250px) { .dx-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dx-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .dx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dx-panels { grid-template-columns: 1fr; } }
 /* มือถือ: เมนูตรึงบนจอเป็นแถวเดียวเลื่อนซ้าย-ขวาได้ (เดิมพับ 3 แถวกินพื้นที่จอ) */
-@media (max-width: 760px) { .dx-tabs { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .dx-tabs::-webkit-scrollbar { display: none; } .dx-tab { flex: 0 0 auto; white-space: nowrap; padding: 8px 12px; } }
-.dx-tab:focus-visible, .dx-todo-item:focus-visible, .dx-retry:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
 
 .dx-fold { margin: 14px 0; background: #fff; border: 1px solid #e3e0d6; border-radius: 14px; }
 .dx-fold > summary { cursor: pointer; list-style: none; padding: 14px 18px; display: flex; align-items: baseline; gap: 12px; }
@@ -95,3 +88,22 @@
 .dx-fail { min-height: 0; border-color: #f3b7b2; background: #fff5f4; }
 .dx-fail p { margin: 0 0 10px; overflow-wrap: anywhere; color: #b42318; font-size: 13px; }
 .dx-retry { padding: 8px 18px; border: 0; border-radius: 10px; background: var(--as-brand, #087f74); color: #fff; font-weight: 700; cursor: pointer; white-space: nowrap; }
+
+/* ---- หน้าโถง: กล่องโล่งๆ 4 กล่อง · กดแล้วเข้าไปดูรายการของกล่องนั้น ---- */
+.accommodation-layout[data-view="hub"] .as-actions { display: none; }   /* หน้าโถงซ่อนปุ่มเครื่องมือด้านบน (ยังใช้ได้ในหน้าของแต่ละกล่อง) */
+.dx-hub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 4px 0 24px; }
+.dx-hub[hidden], .dx-pagebar[hidden] { display: none; }
+.dx-hub-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; min-height: 170px; padding: 22px; text-align: left; font: inherit; background: #fff; border: 1px solid var(--as-line, #e1e7ea); border-radius: 16px; cursor: pointer; }
+.dx-hub-card:hover { border-color: var(--as-brand, #087f74); box-shadow: 0 4px 14px rgba(8, 127, 116, .12); }
+.dx-hub-card:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.dx-hub-ico { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: #e5f7f4; font-size: 26px; }
+.dx-hub-card b { font-size: 20px; color: var(--as-ink, #18212f); overflow-wrap: anywhere; }
+.dx-hub-card small { color: var(--as-muted, #6b7785); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.dx-hub-badges { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+/* หน้าของแต่ละกล่อง: แถบบนตรึงไว้ มีปุ่มกลับหน้าโถง */
+.dx-pagebar { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: var(--z-sticky, 20); padding: 8px 0 10px; background: var(--page-bg, #f4f7f8); }
+.dx-back { flex: none; padding: 9px 16px; border: 1px solid var(--as-line, #e1e7ea); border-radius: 10px; background: #fff; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.dx-back:hover { border-color: var(--as-brand, #087f74); }
+.dx-back:focus-visible, .dx-bar-title:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.dx-bar-title { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .dx-hub { grid-template-columns: 1fr; gap: 12px; } .dx-hub-card { min-height: 0; padding: 16px; } }

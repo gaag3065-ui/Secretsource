@@ -2,6 +2,7 @@
 //   ข้อมูลเป็นข้อมูลจำลองที่ดักคำขอเท่านั้น · ตั้งเวลาหมดเวลาให้สั้นด้วย window.__ACC_NET_MS (ตัวจริง 45–60 วินาที)
 const test = require('node:test'), assert = require('node:assert/strict');
 const { chromium, startStaticServer, newSession, edgePath, API_ORIGIN } = require('./helpers');
+const { goto } = require('./acc-nav');
 
 const EDGE = edgePath();
 const skip = EDGE ? false : 'ไม่พบ Microsoft Edge (ตั้ง EDGE_PATH ได้) — ข้ามการทดสอบรันจริง';
@@ -30,7 +31,8 @@ test('คำขอค้าง: หน้าภาพรวมแจ้งหม
     });
     try {
         await s.page.goto(origin + '/accommodation.html');
-        await s.page.waitForSelector('.dx-tab');
+        await s.page.waitForSelector('.dx-hub-card');
+        await goto(s.page, 'overview');
         // 1) ภาพรวม: ครบเวลาแล้วต้องมีข้อความ + ปุ่มลองใหม่ (ไม่ค้าง skeleton)
         await s.page.locator('.dx-fail').waitFor({ timeout: 10000 });
         assert.match(await s.page.locator('.dx-fail').textContent(), /โหลดช้าเกิน/);
@@ -39,14 +41,14 @@ test('คำขอค้าง: หน้าภาพรวมแจ้งหม
         await s.page.waitForFunction(() => !document.getElementById('asRefresh').disabled, null, { timeout: 10000 });
         assert.match(await s.page.locator('#asUpdated').textContent(), /โหลดไม่สำเร็จ.*โหลดช้าเกิน|โหลดช้าเกิน/);
         // 3) แท็บค่าใช้จ่าย: ไม่ค้างเป็น skeleton ตลอดไป — ต้องมีข้อความผิดพลาด + ปุ่มลองใหม่
-        await s.page.locator('.dx-tab[data-tab="exp"]').click();
+        await goto(s.page, 'exp');
         await s.page.locator('#roomExpenses .rx-error').waitFor({ timeout: 10000 });
         assert.match(await s.page.locator('#roomExpenses .rx-error').textContent(), /โหลดช้าเกิน/);
         assert.ok(await s.page.locator('#roomExpenses [data-rx-reload]').count() >= 1);
         assert.ok(hung >= 3, 'ต้องเคยมีคำขอที่ค้างจริง ' + hung);
         // 4) หลังบ้านกลับมา: ลองใหม่ที่ภาพรวมแล้วโหลดสำเร็จ
         healthy = true;
-        await s.page.locator('.dx-tab[data-tab="overview"]').click();
+        await goto(s.page, 'overview');
         await s.page.locator('[data-retry]').click();
         await s.page.locator('.dx-todo-item').first().waitFor({ timeout: 10000 });
         assert.equal(await s.page.locator('.dx-fail').count(), 0);

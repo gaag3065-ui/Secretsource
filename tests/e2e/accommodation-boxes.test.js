@@ -2,6 +2,7 @@
 //   ข้อมูลทั้งหมดเป็นข้อมูลจำลองที่ดักคำขอไปหลังบ้านเท่านั้น — ไม่แตะข้อมูลจริง
 const test = require('node:test'), assert = require('node:assert/strict');
 const { chromium, startStaticServer, newSession, layoutProblems, edgePath, API_ORIGIN } = require('./helpers');
+const { goto } = require('./acc-nav');
 
 const EDGE = edgePath();
 const skip = EDGE ? false : 'ไม่พบ Microsoft Edge (ตั้ง EDGE_PATH ได้) — ข้ามการทดสอบรันจริง';
@@ -35,9 +36,9 @@ async function open(size, { count = 3, saved = '', boxes = null, flowRows = [] }
         if (url.pathname === '/api/accommodation-rooms/overview') return json({ success: true, rooms: Array.from({ length: count }, (_, i) => room(i + 1)), counts: { employeesOnWork: 3, employeesWithoutRoom: 1, employeesMatched: 2 }, issues: [], unmatched: [], employeeDirectory: [] });
         return json({ success: true });
     });
-    await session.context.addInitScript(([key, value]) => { try { if (key) localStorage.setItem('dxTab', key); if (value && !sessionStorage.getItem('boxesSeeded')) { localStorage.setItem('accBoxes', JSON.stringify(value)); sessionStorage.setItem('boxesSeeded', '1'); } } catch { /* ไม่เป็นไร */ } }, [saved, boxes]);
-    await session.page.goto(origin + '/accommodation.html');
-    await session.page.waitForSelector('.dx-tab');
+    await session.context.addInitScript(([key, value]) => { try { if (value && !sessionStorage.getItem('boxesSeeded')) { localStorage.setItem('accBoxes', JSON.stringify(value)); sessionStorage.setItem('boxesSeeded', '1'); } } catch { /* ไม่เป็นไร */ } }, [saved, boxes]);
+    await session.page.goto(origin + '/accommodation.html' + (saved ? `?page=${saved}` : ''));   // เปิดตรงกล่องที่ต้องการทดสอบ (หน้าโถง → ?page=)
+    await session.page.waitForSelector('.dx-hub-card', { state: 'attached' });
     return { ...session, origin, close: () => session.context.close() };
 }
 const page$ = s => s.page;
@@ -103,10 +104,10 @@ test('งานที่ต้องติดตาม → ไปหน้าแ
     await page.locator('.dx-pane[data-pane="houses"]:not([hidden])').waitFor();
     await page.waitForFunction(() => document.querySelector('details[data-box="houses-lease"]').open && document.querySelector('details[data-box="houses-all"]').open);
     assert.equal(await page.locator('details[data-box="houses-lease"]').isVisible(), true);
-    await page.locator('.dx-tab[data-tab="overview"]').click();
+    await goto(page, 'overview');
     await page.locator('.dx-todo-item', { hasText: 'ค่าเช่าล่วงหน้าเลยกำหนด' }).click();
     await page.waitForFunction(() => document.querySelector('details[data-box="rx-rent"]').open);
-    await page.locator('.dx-tab[data-tab="overview"]').click();
+    await goto(page, 'overview');
     await page.locator('.dx-todo-item', { hasText: 'พนักงานที่ยังไม่ระบุที่พัก' }).click();
     await page.waitForFunction(() => document.querySelector('details[data-box="houses-people"]').open);
     assert.equal(await open('houses-people'), true);
@@ -117,7 +118,7 @@ test('หน้าภาพรวมและจัดหาบ้านพั�
     assert.deepEqual(await boxIds(page, 'overview'), ['ov-kpi', 'ov-todo', 'ov-status']);
     assert.deepEqual(await boxIds(page, 'sourcing'), ['sourcing-flow']);
     assert.equal(await page.locator('details[data-box="sourcing-flow"] #accommodationFlow').count(), 1);
-    assert.equal(await page.locator('.dx-tab[data-tab="people"]').count(), 0);
+    assert.equal(await page.locator('[data-hub="people"]').count(), 0, 'ไม่มีกล่องแยกของพนักงานและผู้พักบนหน้าโถง');
     assert.equal(await page.locator('details[data-box="houses-people"] #asResults').count(), 1, 'ค้นหาพนักงาน/ที่พักอยู่ในกล่องพนักงานและผู้พัก');
     await page.locator('details[data-box="ov-kpi"] > summary').click();
     assert.equal(await page.locator('details[data-box="ov-kpi"]').evaluate(d => d.open), false);
