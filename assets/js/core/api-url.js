@@ -1,1 +1,1 @@
-window.GA_API_URL = 'https://lancaster-hence-album-establishing.trycloudflare.com';
+window.GA_API_URL = 'https://browsers-myers-deviation-facial.trycloudflare.com';
