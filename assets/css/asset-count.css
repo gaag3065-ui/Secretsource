@@ -1,0 +1,38 @@
+/* หน้าตรวจนับทรัพย์สิน — ออกแบบจอมือถือก่อน */
+* { box-sizing: border-box; }
+body { margin: 0; background: #f2f5f4; color: #13201d; font-family: "Segoe UI", "Leelawadee UI", Tahoma, sans-serif; }
+[hidden] { display: none !important; }
+.ac-page { display: flex; flex-direction: column; gap: 12px; max-width: 760px; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); margin: 0 auto; }
+.ac-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ac-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ac-header h1 { margin: 0; font-size: 1.35rem; }
+.ac-eyebrow { margin: 0; font-size: .7rem; font-weight: 700; color: #0f766e; }
+.ac-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; padding: 14px; background: #fff; border: 1px solid #dbe4e1; border-radius: 12px; overflow-wrap: anywhere; }
+.ac-card h2 { margin: 0; font-size: 1.05rem; }
+.ac-sub { margin: 0; color: #52645f; }
+.ac-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-weight: 600; }
+.ac-field input, .ac-field select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid #b9c9c4; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 16px; }
+.ac-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.ac-grow { flex: 1 1 180px; }
+.ac-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid #b9c9c4; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.ac-btn-primary { background: #0f766e; border-color: #0f766e; color: #fff; }
+.ac-btn-big { min-height: 56px; font-size: 1.1rem; }
+.ac-btn:disabled { opacity: .5; cursor: not-allowed; }
+.ac-btn.is-on { border-color: #0f766e; box-shadow: inset 0 0 0 1px #0f766e; }
+.ac-status { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ac-status.is-error { color: #b42318; }
+.ac-status.is-done { color: #0f766e; }
+.ac-status:empty { display: none; }
+.ac-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ac-video { width: 100%; max-height: 45vh; border-radius: 8px; background: #000; object-fit: cover; }
+.ac-last { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 2px solid #0f766e; border-radius: 10px; background: #f0faf6; overflow-wrap: anywhere; }
+.ac-last.is-warn { border-color: #b54708; background: #fff8eb; }
+.ac-last.is-bad { border-color: #b42318; background: #fef3f2; }
+.ac-last strong { font-size: 1.1rem; }
+.ac-warn { color: #7a2e0e; font-weight: 600; }
+.ac-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ac-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid #e1e9e6; border-radius: 8px; }
+.ac-list small { color: #52645f; }
+.ac-round { justify-content: flex-start; flex-direction: column; align-items: flex-start; white-space: normal; text-align: left; }
+.ac-round small { font-weight: 400; color: #52645f; }
+.ac-unsent li { border-color: #b42318; background: #fef3f2; }

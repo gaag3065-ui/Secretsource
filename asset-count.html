@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>ตรวจนับทรัพย์สิน | GA Operations</title>
+    <link rel="stylesheet" href="assets/css/asset-count.css?v=20261213-1">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+</head>
+<body>
+    <main class="ac-page">
+        <header class="ac-header">
+            <div>
+                <p class="ac-eyebrow">ASSET COUNT · ทะเบียนทรัพย์สิน</p>
+                <h1>ตรวจนับทรัพย์สิน</h1>
+            </div>
+            <a class="ac-btn" href="assets.html">← ทะเบียน</a>
+        </header>
+
+        <p id="acStatus" class="ac-status" role="status">กำลังตรวจสอบสิทธิ์...</p>
+
+        <div id="acHome" class="ac-stack" hidden>
+            <form id="acCreate" class="ac-card" hidden>
+                <h2>เปิดรอบใหม่</h2>
+                <label class="ac-field">ชื่อรอบ<input id="acName" maxlength="150" required></label>
+                <label class="ac-field">บริษัท<select id="acCompany" required></select></label>
+                <label class="ac-field">พื้นที่ที่จะนับ<select id="acScope"></select></label>
+                <button type="submit" class="ac-btn ac-btn-primary">เปิดรอบ</button>
+            </form>
+            <section class="ac-card">
+                <h2>รอบตรวจนับ</h2>
+                <div id="acRounds" class="ac-stack"></div>
+            </section>
+        </div>
+
+        <div id="acRound" class="ac-stack" hidden>
+            <section class="ac-card">
+                <button type="button" class="ac-btn" id="acBack">← รอบทั้งหมด</button>
+                <h2 id="acTitle"></h2>
+                <p id="acScopeText" class="ac-sub"></p>
+                <div id="acSummary" class="ac-chips"></div>
+            </section>
+
+            <section class="ac-card" id="acScanPanel">
+                <label class="ac-field">ห้องที่กำลังนับ<select id="acRoom"></select></label>
+                <video id="acVideo" class="ac-video" playsinline muted hidden></video>
+                <button type="button" class="ac-btn ac-btn-primary ac-btn-big" id="acCamera" data-ga-noguard>📷 เปิดกล้องสแกน</button>
+                <form id="acManual" class="ac-row">
+                    <label class="ac-field ac-grow">หรือพิมพ์เลขทรัพย์สิน<input id="acCode" maxlength="150" autocomplete="off" autocapitalize="characters" enterkeyhint="done"></label>
+                    <button type="submit" class="ac-btn">นับ</button>
+                </form>
+                <ul id="acUnsent" class="ac-list ac-unsent" aria-live="polite" hidden></ul>
+                <div id="acLast" class="ac-last" aria-live="polite" hidden></div>
+                <input type="file" id="acPhoto" accept="image/*" capture="environment" hidden>
+            </section>
+
+            <section class="ac-card">
+                <h2 id="acListTitle"></h2>
+                <ul id="acList" class="ac-list"></ul>
+                <button type="button" class="ac-btn" id="acMore" hidden>ดูเพิ่ม</button>
+                <div class="ac-row">
+                    <button type="button" class="ac-btn" id="acExport">⬇ ส่งออกผล (CSV)</button>
+                    <button type="button" class="ac-btn" id="acClose">ปิดรอบ</button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script src="assets/js/core/line-avatar.js?v=1"></script><script src="assets/js/core/api-url.js"></script><script src="assets/js/core/config.js"></script>
+    <script src="assets/js/pages/asset-count-scanner.js?v=20261213-1"></script>
+    <script src="assets/js/pages/asset-count.js?v=20261213-1"></script>
+</body>
+</html>
