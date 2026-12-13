@@ -129,6 +129,8 @@ test('หน้าภาพรวมและจัดหาบ้านพั�
     assert.equal(await page.locator('details[data-box="houses-people"] #asResults').count(), 1, 'ค้นหาพนักงาน/ที่พักอยู่ในกล่องพนักงานและผู้พัก');
     await page.locator('details[data-box="ov-kpi"] > summary').click();
     assert.equal(await page.locator('details[data-box="ov-kpi"]').evaluate(d => d.open), false);
+    // เหตุการณ์ toggle มาช้ากว่าการคลิก — รอให้จำสถานะก่อน ไม่งั้นเทสต์แข่งกับเบราว์เซอร์
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('accBoxes') || '{}')['ov-kpi'] === false);
     // วาดภาพรวมใหม่ (ข้อมูลมาใหม่) ต้องคงสถานะพับ
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('ro-expense-alerts', { detail: { count: 0, alerts: [], stats: { unpaid: 1, rentOver: 0, airOver: 0, noticeDue: 0, paid: 1, total: 2, monthLabel: 'ธ.ค. 2569', cats: [] } } })));
     assert.equal(await page.locator('details[data-box="ov-kpi"]').evaluate(d => d.open), false, 'วาดใหม่แล้วต้องไม่กางเอง');
