@@ -745,7 +745,25 @@ function setCategory(category) {
 }
 
 
+// รีเฟรชพอร์ทัลขณะอยู่หน้าห้องพัก → เปิดหน้าเดิมกลับมา (หน้าในกรอบอ่านธง __accRestore แล้วคืนกล่อง/หน้าย่อยที่ค้างไว้)
+function restoreAccommodationAfterReload() {
+    const state = window.history.state;
+    const type = performance.getEntriesByType('navigation')[0]?.type;
+    if (type !== 'reload' || state?.serviceId !== 'accommodation' || state.closed) return;
+    const service = services.find(item => item.id === state.serviceId);
+    const task = service?.tasks[state.taskIndex];
+    if (!task || task.planned || !canAccessPage(task.page)) return;
+    window.__accRestore = task.route === 'room-search';   // เฉพาะหน้าจัดการห้องพักเท่านั้นที่อ่านธงนี้
+    openSecondarySidebar(service.id);
+    renderTaskContent(service, task, state.taskIndex, false);
+    if (service.directOpen && !isMobileNavigationViewport()) {
+        document.body.classList.remove('second-sidebar-open');
+        elements.secondarySidebar.setAttribute('aria-hidden', 'true');
+    }
+}
+
 function openTask(service, task, taskIndex = 0) {
+    window.__accRestore = false;   // ผู้ใช้เปิดงานเอง = เริ่มที่หน้าแรกของงานนั้น
     if (service.fullPage && !task.planned) {
         window.location.href = task.page;
         return;
@@ -801,6 +819,8 @@ function renderTaskContent(
             '',
             `#/${service.id}/${task.route}`
         );
+    } else if (window.history.state?.closed) {
+        window.history.replaceState({ serviceId: service.id, taskIndex }, '');   // เปิดกลับด้วยปุ่มย้อนกลับ/เดินหน้า = ใช้งานอยู่อีกครั้ง
     }
 
     elements.catalogView.hidden = true;
@@ -958,6 +978,9 @@ function renderTaskContent(
 }
 
     function closeWorkspace() {
+        window.__accRestore = false;
+        // จำว่าผู้ใช้กลับหน้าหลักแล้ว: รีเฟรชหลังจากนี้ต้องอยู่หน้าหลัก ไม่ใช่ถูกพากลับเข้างานเดิม
+        if (window.history.state?.serviceId) window.history.replaceState({ ...window.history.state, closed: true }, '');
         if (elements.accommodationReportTopbarButton) {
             elements.accommodationReportTopbarButton.hidden = true;
         }
@@ -1257,6 +1280,7 @@ window.addEventListener('message', event => {
 
 updateAccountInformation();
 renderServiceCards();
+restoreAccommodationAfterReload();
 
 // แถบห้องสนทนา LINE OA ฝังอยู่ในหน้าแคตตาล็อกหลักตายตัว (ไม่ผ่าน canAccessPage ที่ใช้ตอนเปิด
 // การ์ดบริการ) เดิมจึงโชว์ให้ทุกบัญชีเห็นเสมอโดยไม่เช็คสิทธิ์เลย — ซ่อนถ้าไม่มี ViewMonitoring

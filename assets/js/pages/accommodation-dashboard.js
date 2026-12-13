@@ -58,6 +58,16 @@
         panes.appendChild(pane);
     }
     // key: 'hub' = หน้าโถง · มิฉะนั้นคือหน้าของกล่องนั้น · scroll: เริ่มที่ต้นหน้า · focus: ย้ายโฟกัส (ตอนกดด้วยแป้นพิมพ์/ลิงก์ในหน้า/กลับ)
+    const VIEW_KEY = 'accView';   // หน้าล่าสุด — ใช้เฉพาะตอนผู้ใช้กดรีเฟรช
+    // รีเฟรชหน้านี้เอง หรือพอร์ทัลบอกว่ากำลังคืนหน้าหลังรีเฟรช (__accRestore ใช้ได้ครั้งเดียว) · เข้าจากเมนูตามปกติ = ไม่ใช่
+    const reloaded = () => {
+        try {
+            if (window.parent === window) return performance.getEntriesByType('navigation')[0]?.type === 'reload';
+            const restore = window.parent.__accRestore === true;
+            window.parent.__accRestore = false;
+            return restore;
+        } catch { return false; }
+    };
     // sub: หน้าของรายการย่อยในหน้าค่าใช้จ่าย (rx-util / rx-rent / rx-air) · ไม่มี = หน้าการ์ด 3 ใบ
     const subTitle = (key, sub) => (key === 'exp' && sub && window.AccExpensePages?.[sub]) || '';
     function show(key, scroll, focus, sub) {
@@ -67,6 +77,7 @@
         state.tab = key;
         const title = subTitle(key, sub);
         state.sub = title ? sub : '';
+        try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ dx: key, sub: state.sub })); } catch { /* จำไม่ได้ก็แค่กลับหน้าโถงตอนรีเฟรช */ }
         if (state.sub) layout.dataset.sub = state.sub; else delete layout.dataset.sub;
         bar.querySelector('[data-back]').textContent = state.sub ? '← กลับค่าใช้จ่าย' : '← กลับหน้าโถง';
         layout.dataset.view = key === 'hub' ? 'hub' : 'page';   // หน้าโถงซ่อนแถบปุ่มเครื่องมือด้านบนให้โล่ง (CSS)
@@ -99,12 +110,18 @@
     panes.addEventListener('click', e => { const tile = e.target.closest('[data-sub-open]'); if (tile) openSub(tile.dataset.subOpen); });
     hub.addEventListener('click', e => { const card = e.target.closest('[data-hub]'); if (card) enter(card.dataset.hub); });
     bar.addEventListener('click', e => { if (e.target.closest('[data-back]')) back(); });
-    // เปิดตรงกล่องตามลิงก์ ?page=… (ไม่มี = หน้าโถง) — ใส่หน้าโถงไว้ในประวัติก่อน ให้ปุ่มย้อนกลับกลับมาที่โถง
-    let first = 'hub';
-    try { first = new URLSearchParams(location.search).get('page') || 'hub'; } catch { /* ignore */ }
-    first = LEGACY_KEY[first] || first;
-    try { history.replaceState({ dx: 'hub' }, ''); } catch { /* ignore */ }
-    if (TABS.some(t => t.key === first)) enter(first, false); else show('hub', false);
+    // หน้าแรกที่แสดง: รีเฟรช = อยู่หน้าเดิม · มิฉะนั้นตามลิงก์ ?page=… · ไม่มี = หน้าโถง (ใส่หน้าโถงไว้ในประวัติก่อน ให้ปุ่มย้อนกลับกลับมาที่โถง)
+    const kept = history.state;
+    if (kept?.dx) show(kept.dx, false, false, kept.sub);   // ประวัติของรายการนี้ยังอยู่ (รีเฟรช) — ไม่แตะประวัติ
+    else {
+        let first = 'hub', sub = '', saved = null;
+        try { saved = reloaded() ? JSON.parse(sessionStorage.getItem(VIEW_KEY)) : null; } catch { /* ignore */ }
+        if (saved?.dx) { first = saved.dx; sub = saved.sub || ''; }
+        else try { first = new URLSearchParams(location.search).get('page') || 'hub'; } catch { /* ignore */ }
+        first = LEGACY_KEY[first] || first;
+        try { history.replaceState({ dx: 'hub' }, ''); } catch { /* ignore */ }
+        if (TABS.some(t => t.key === first)) enter(first, false, sub); else show('hub', false);
+    }
 
     // ---------------------------------------------------------------- สรุปบนสุด
     // ป้ายสรุปบนการ์ดหน้าโถง: n > 0 = มีเรื่องค้าง (แดง) · 0 = เรียบร้อย (เขียว)

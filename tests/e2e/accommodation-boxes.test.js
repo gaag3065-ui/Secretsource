@@ -186,3 +186,52 @@ test('ความเร็ว: ตาราง 150 ยูนิตกับร�
         assert.ok(renders <= 2, `พิมพ์ต่อเนื่องควรวาดตารางไม่เกิน 2 รอบ (วาด ${renders} รอบ)`);
     } finally { await s.close(); }
 });
+
+test('การ์ดพอดีกับข้อความและข้อความอยู่กลาง · ชื่อที่พักในหน้ารายการตัวใหญ่ขึ้น', { skip }, wrapRun({ width: 1900, height: 900 }, {}, async ({ page }) => {
+    const check = async (selector, count) => {
+        const cards = await page.locator(selector).evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(), t = el.querySelector('b').getBoundingClientRect(); return { w: r.width, h: r.height, off: Math.abs((t.left + t.right) / 2 - (r.left + r.right) / 2), left: r.left, right: r.right }; }));
+        assert.equal(cards.length, count);
+        for (const c of cards) { assert.ok(c.w <= 370 && c.h <= 200, `การ์ดต้องไม่ใหญ่ (${Math.round(c.w)}x${Math.round(c.h)})`); assert.ok(c.off <= 2, 'หัวข้อต้องอยู่กลางการ์ด'); }
+        assert.ok(Math.abs(Math.min(...cards.map(c => c.left)) - (1900 - Math.max(...cards.map(c => c.right)))) <= 30, 'กลุ่มการ์ดต้องอยู่กลางจอ');
+    };
+    await check('.dx-hub-card', 4);
+    await goto(page, 'exp');
+    await check('.rx-tile', 3);
+    await page.locator('.rx-tile').first().click();
+    assert.equal(await page.locator('.rx-page[data-box="rx-util"] .rx-unit b').first().evaluate(el => getComputedStyle(el).fontSize), '16px');
+}));
+
+test('รีเฟรชแล้วอยู่หน้าเดิม (ทั้งหน้าเดี่ยวและในกรอบพอร์ทัล) · เข้าใหม่จากเมนูยังเจอหน้าโถง', { skip }, wrapRun({ width: 1280, height: 800 }, {}, async ({ page }) => {
+    const inUtil = f => f.locator('.rx-page[data-box="rx-util"]').waitFor();
+    const openUtil = async f => { await f.locator('[data-hub="exp"]').click(); await f.locator('.rx-tile').first().click(); await inUtil(f); };
+    const toHubTwice = async f => {   // ย้อนกลับ 2 ชั้นยังถูกต้องหลังรีเฟรช
+        await f.locator('[data-back]').click(); await f.locator('.rx-menu').waitFor();
+        await f.locator('[data-back]').click(); await f.locator('#dxHub').waitFor({ state: 'visible' });
+    };
+    const url = page.url();
+    await openUtil(page);
+    await page.reload(); await inUtil(page);
+    await toHubTwice(page);
+    await page.reload(); await page.locator('#dxHub').waitFor({ state: 'visible' });
+    // ผ่าน portal.html จริง: รีเฟรชแล้วพอร์ทัลเปิดหน้าเดิมกลับมา · กลับหน้าหลักแล้วเข้าใหม่จากการ์ดต้องเจอหน้าโถง (แม้เพิ่งรีเฟรช)
+    await page.goto(new URL('portal.html', url).href);
+    const frame = page.frameLocator('#workspaceFrame');
+    const card = page.locator('[data-service-id="accommodation"]:visible').first();
+    await card.click();
+    await frame.locator('#dxHub').waitFor({ state: 'visible' });
+    await openUtil(frame);
+    await page.reload(); await inUtil(frame);
+    await toHubTwice(frame);
+    await openUtil(frame);
+    await page.reload(); await inUtil(frame);
+    await page.locator('.fullpage-bar [data-fullpage-back]').click();
+    await card.click();
+    await frame.locator('#dxHub').waitFor({ state: 'visible' });
+    // กลับหน้าหลักแล้วรีเฟรช = อยู่หน้าหลัก ไม่ถูกพากลับเข้าห้องพัก
+    await openUtil(frame);
+    await page.locator('.fullpage-bar [data-fullpage-back]').click();
+    await page.reload(); await card.waitFor();
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('#workspaceView').isVisible(), false);
+    assert.doesNotMatch((await page.locator('#workspaceFrame').getAttribute('src')) || '', /accommodation\.html/);
+}));
