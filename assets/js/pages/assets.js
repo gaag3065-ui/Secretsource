@@ -831,6 +831,14 @@ function applyAssetPermissions() {
 
     // ปุ่มเดียวไปหน้าเอกสาร ขึ้นทะเบียน / ทำลายทรัพย์สิน (asset-docs.html สลับแบบได้ด้านใน)
     // มีสิทธิ์อย่างใดอย่างหนึ่งก็เห็นปุ่ม — มีแค่สิทธิ์ทำลายให้เปิดหน้าทำลายก่อน
+    const assetImportButton =
+        document.getElementById('assetImportButton');
+
+    if (assetImportButton) {
+        assetImportButton.hidden =
+            !hasPermission('CreateAssets') || !hasPermission('TransferAssets');
+    }
+
     const assetDocsButton =
         document.getElementById('assetDocsButton');
 

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>นำเข้าทรัพย์สินจาก Excel | GA Operations</title>
+    <link rel="stylesheet" href="assets/css/asset-import.css?v=20261213-1">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+</head>
+<body>
+    <main class="ai-page">
+        <header class="ai-header">
+            <div>
+                <p class="ai-eyebrow">ASSET IMPORT · ทะเบียนทรัพย์สิน</p>
+                <h1>นำเข้าจาก Excel</h1>
+                <p class="ai-sub">ระบบตรวจซ้ำให้ก่อนลงทุกครั้ง — ยังไม่เขียนอะไรจนกว่าจะกดบันทึก</p>
+            </div>
+            <a class="ai-btn" href="assets.html">← กลับทะเบียนทรัพย์สิน</a>
+        </header>
+
+        <section class="ai-card">
+            <div class="ai-form">
+                <label class="ai-file">ไฟล์ Excel (.xlsx)
+                    <input type="file" id="aiFile" accept=".xlsx" disabled>
+                </label>
+                <label class="ai-check"><input type="checkbox" id="aiCreateRooms"> สร้างห้องที่ยังไม่มีในระบบ</label>
+                <button type="button" class="ai-btn ai-btn-primary" id="aiPreview" disabled>ตรวจไฟล์</button>
+            </div>
+            <p id="aiStatus" class="ai-status" role="status">กำลังตรวจสอบสิทธิ์...</p>
+        </section>
+
+        <section class="ai-card" id="aiResult" hidden>
+            <div id="aiSummary" class="ai-summary"></div>
+            <div class="ai-table-wrap">
+                <table class="ai-table">
+                    <thead><tr><th>แถว</th><th>หมายเลขทรัพย์สิน</th><th>รายการ</th><th>ผลตรวจ</th><th>รายละเอียด</th></tr></thead>
+                    <tbody id="aiRows"></tbody>
+                </table>
+            </div>
+            <p id="aiMore" class="ai-sub"></p>
+            <div class="ai-actions">
+                <fieldset id="aiInclude" class="ai-include"><legend>สิ่งที่จะบันทึก</legend></fieldset>
+                <button type="button" class="ai-btn ai-btn-primary" id="aiCommit" disabled>บันทึกเข้าระบบ</button>
+            </div>
+        </section>
+    </main>
+
+    <script src="assets/js/core/line-avatar.js?v=1"></script><script src="assets/js/core/api-url.js"></script><script src="assets/js/core/config.js"></script>
+    <script src="assets/js/pages/asset-import.js?v=20261213-1"></script>
+</body>
+</html>
