@@ -1,0 +1,41 @@
+/* หน้าผังพิกัดทรัพย์สิน — ใช้ได้ทั้งมือถือและคอม */
+* { box-sizing: border-box; }
+body { margin: 0; background: #f2f5f4; color: #13201d; font-family: "Segoe UI", "Leelawadee UI", Tahoma, sans-serif; }
+[hidden] { display: none !important; }
+.am-page { display: flex; flex-direction: column; gap: 12px; max-width: 1200px; padding: 12px; margin: 0 auto; }
+.am-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.am-header h1 { margin: 0; font-size: 1.35rem; }
+.am-eyebrow { margin: 0; font-size: .7rem; font-weight: 700; color: #0f766e; }
+.am-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; background: #fff; border: 1px solid #dbe4e1; border-radius: 12px; overflow-wrap: anywhere; }
+.am-card h2 { margin: 0; font-size: 1.05rem; }
+.am-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-weight: 600; }
+.am-field input, .am-field select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid #b9c9c4; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 16px; }
+.am-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.am-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid #b9c9c4; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.am-btn-primary { background: #0f766e; border-color: #0f766e; color: #fff; }
+.am-btn.is-on { border-color: #0f766e; box-shadow: inset 0 0 0 2px #0f766e; }
+.am-status { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.am-status.is-error { color: #b42318; }
+.am-status.is-done { color: #0f766e; }
+.am-status:empty { display: none; }
+/* รูปกับชั้นหมุดอยู่ช่อง grid เดียวกัน จึงซ้อนกันได้โดยไม่ต้องจัดตำแหน่งแบบ absolute */
+.am-plan { display: grid; align-self: center; width: 100%; max-width: 720px; min-width: 0; }
+.am-plan > * { grid-area: 1 / 1; width: 100%; }
+.am-plan img { display: block; height: auto; border-radius: 8px; }
+.am-plan svg { height: 100%; overflow: visible; }
+.am-plan.is-pinning { cursor: crosshair; }
+.am-pin { cursor: pointer; }
+.am-pin circle { fill: #0f766e; stroke: #fff; stroke-width: 2; }
+.am-pin text { fill: #13201d; stroke: #fff; stroke-width: 3; paint-order: stroke; font-size: 13px; font-weight: 700; text-anchor: middle; }
+.am-spots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.am-spot.is-drop { border-color: #0f766e; box-shadow: inset 0 0 0 2px #0f766e; }
+/* ปุ่มหัวการ์ดกว้างเท่ากันทุกสถานะ หัวการ์ดจึงสูงเท่าเดิม ของที่เพิ่งแตะไม่เลื่อนหนีนิ้ว */
+.am-spot header { display: grid; grid-template-columns: minmax(0, 1fr) 9rem; align-items: center; gap: 8px; }
+.am-spot header .am-btn { width: 100%; }
+.am-list { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.am-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 10px; border: 1px solid #e1e9e6; border-radius: 8px; background: #fff; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.am-item small { color: #52645f; }
+.am-item.is-on { border-color: #0f766e; background: #e6f4f1; }
+.am-dock { position: sticky; bottom: 0; z-index: 20; display: flex; flex-direction: column; gap: 6px; padding-bottom: env(safe-area-inset-bottom); }
+.am-dock .am-status:not(:empty) { padding: 10px 14px; border: 1px solid #dbe4e1; border-radius: 10px; background: #fff; }
+.am-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border: 2px solid #0f766e; border-radius: 12px; background: #fff; }

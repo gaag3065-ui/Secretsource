@@ -35,3 +35,14 @@ body { margin: 0; background: #f2f5f4; color: #13201d; font-family: "Segoe UI", 
 .ai-include { display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .ai-include legend { padding: 0 0 4px; font-weight: 700; }
 .ai-include label { display: flex; align-items: center; gap: 6px; }
+/* จอมือถือ: แสดงเป็นการ์ดต่อแถว ผลตรวจต้องเห็นโดยไม่ต้องเลื่อนข้าง */
+@media (max-width: 640px) {
+    .ai-table { display: block; min-width: 0; }
+    .ai-table thead { display: none; }
+    .ai-table tbody, .ai-table tr, .ai-table td { display: block; }
+    .ai-table tr { padding: 10px 12px; border-bottom: 1px solid #dbe4e1; }
+    .ai-table td { padding: 2px 0; border: 0; }
+    .ai-table td:first-child { color: #52645f; font-size: .8rem; }
+    .ai-table td:first-child::before { content: "แถว "; }
+    .ai-table td:nth-child(2) { font-weight: 700; }
+}
