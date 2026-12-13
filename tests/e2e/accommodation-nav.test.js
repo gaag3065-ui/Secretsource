@@ -2,7 +2,7 @@
 //   ข้อมูลในเทสต์นี้เป็นข้อมูลจำลองที่ดักคำขอไปหลังบ้านเท่านั้น — ไม่แตะข้อมูลจริง
 const test = require('node:test'), assert = require('node:assert/strict');
 const { chromium, startStaticServer, newSession, layoutProblems, edgePath, API_ORIGIN } = require('./helpers');
-const { goto, active, hubVisible, HUB } = require('./acc-nav');
+const { goto, toHub, active, hubVisible, HUB } = require('./acc-nav');
 
 const EDGE = edgePath();
 const skip = EDGE ? false : 'ไม่พบ Microsoft Edge (ตั้ง EDGE_PATH ได้) — ข้ามการทดสอบรันจริง';
@@ -82,7 +82,8 @@ test('งานที่ต้องติดตามในหน้าภา�
         await goto(page, 'overview');
         await page.locator('.dx-todo-item', { hasText: label }).click();
         assert.deepEqual(await active(page), [target], `${label} ต้องไปกล่อง ${target}`);
-        await page.locator('[data-back]').click();
+        if (target === 'exp') assert.match(await page.locator('#dxBarTitle').textContent(), /สาธารณูปโภค/, 'ไปหน้าของรายการนั้นเลย');   // ชุดจำลองนี้ไม่มีข้อมูลตาราง จึงตรวจจากชื่อหน้า
+        await toHub(page);
         assert.equal(await hubVisible(page), true);
     }
     await goto(page, 'overview');
@@ -115,6 +116,8 @@ test('ปุ่มย้อนกลับของเบราว์เซอ�
     await goto(page, 'overview');
     await page.locator('.dx-todo-item', { hasText: 'ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย' }).click();
     assert.deepEqual(await active(page), ['exp']);
+    await page.goBack();
+    await page.waitForFunction(() => document.getElementById('dxBarTitle').textContent === 'ค่าใช้จ่าย');   // ย้อนจากหน้ารายการ = หน้าค่าใช้จ่าย (การ์ด 3 ใบ)
     await page.goBack();
     await page.locator('#dxHub').waitFor({ state: 'visible' });
 }));

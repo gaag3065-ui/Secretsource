@@ -203,3 +203,19 @@ button[data-rx-confirm]:disabled { opacity: .45; cursor: not-allowed; }
 .rx-table.rx-t-util { min-width: 760px; }
 .rx-table.rx-t-cycle { min-width: 480px; }
 #roomLease { margin: 0; }
+
+/* ---- หน้าค่าใช้จ่าย: การ์ด 3 ใบ · กดแล้วเป็นหน้าของรายการนั้นเต็มจอ ---- */
+.rx-menu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.rx-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; min-height: 190px; padding: 22px; text-align: left; font: inherit; background: #fff; border: 1px solid var(--as-line, #e1e7ea); border-radius: 16px; cursor: pointer; }
+.rx-tile:hover { border-color: var(--as-brand, #087f74); box-shadow: 0 4px 14px rgba(8, 127, 116, .12); }
+.rx-tile:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.rx-tile-ico { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: #e5f7f4; font-size: 26px; }
+.rx-tile b { font-size: 19px; color: var(--as-ink, #18212f); overflow-wrap: anywhere; }
+.rx-tile small { color: var(--as-muted, #6b7785); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.rx-tile-badges { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.rx-page { display: none; min-width: 0; min-height: calc(100vh - 110px); }
+.accommodation-layout[data-sub] .rx-menu { display: none; }
+.accommodation-layout[data-sub="rx-util"] .rx-page[data-box="rx-util"],
+.accommodation-layout[data-sub="rx-rent"] .rx-page[data-box="rx-rent"],
+.accommodation-layout[data-sub="rx-air"] .rx-page[data-box="rx-air"] { display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 760px) { .rx-menu { grid-template-columns: 1fr; gap: 12px; } .rx-tile { min-height: 0; padding: 16px; } }

@@ -13,7 +13,7 @@
     const bedsOf = r => Number((/(\d+)\s*ห้องนอน/.exec(r.type || '') || [])[1] || 0);
     const bathsOf = r => Number((/(\d+)\s*ห้องน้ำ/.exec(r.type || '') || [])[1] || 0);
     const parseDmy = text => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(text || '').trim()); if (!m) return null; const y = +m[3] > 2400 ? +m[3] - 543 : +m[3]; return new Date(Date.UTC(y, +m[2] - 1, +m[1])); };
-    const state = { ro: window.__roData || null, rx: window.__rxStats || null, tab: 'hub', error: '' };
+    const state = { ro: window.__roData || null, rx: window.__rxStats || null, tab: 'hub', sub: '', error: '' };
 
     // ---------------------------------------------------------------- โครงหน้า: หัวเรื่อง → หน้าโถง (4 กล่อง) หรือหน้าของกล่องที่เลือก
     const slim = head; slim.classList.add('dx-slim');
@@ -58,30 +58,45 @@
         panes.appendChild(pane);
     }
     // key: 'hub' = หน้าโถง · มิฉะนั้นคือหน้าของกล่องนั้น · scroll: เริ่มที่ต้นหน้า · focus: ย้ายโฟกัส (ตอนกดด้วยแป้นพิมพ์/ลิงก์ในหน้า/กลับ)
-    function show(key, scroll, focus) {
+    // sub: หน้าของรายการย่อยในหน้าค่าใช้จ่าย (rx-util / rx-rent / rx-air) · ไม่มี = หน้าการ์ด 3 ใบ
+    const subTitle = (key, sub) => (key === 'exp' && sub && window.AccExpensePages?.[sub]) || '';
+    function show(key, scroll, focus, sub) {
         key = LEGACY_KEY[key] || key;
         if (key !== 'hub' && !TABS.some(t => t.key === key)) key = 'hub';
-        const from = state.tab;
+        const from = state.tab, fromSub = state.sub;
         state.tab = key;
+        const title = subTitle(key, sub);
+        state.sub = title ? sub : '';
+        if (state.sub) layout.dataset.sub = state.sub; else delete layout.dataset.sub;
+        bar.querySelector('[data-back]').textContent = state.sub ? '← กลับค่าใช้จ่าย' : '← กลับหน้าโถง';
         layout.dataset.view = key === 'hub' ? 'hub' : 'page';   // หน้าโถงซ่อนแถบปุ่มเครื่องมือด้านบนให้โล่ง (CSS)
         hub.hidden = key !== 'hub';
         bar.hidden = key === 'hub';
         panes.querySelectorAll('.dx-pane').forEach(p => { p.hidden = p.dataset.pane !== key; });
-        if (key !== 'hub') barTitle.textContent = TABS.find(t => t.key === key).label;
+        if (key !== 'hub') barTitle.textContent = title || TABS.find(t => t.key === key).label;
         if (scroll) wrap.scrollIntoView({ block: 'start' });
-        if (focus) (key === 'hub' ? hub.querySelector(`[data-hub="${from}"]`) || hub.querySelector('[data-hub]') : barTitle)?.focus({ preventScroll: !scroll });
+        const tile = !state.sub && fromSub && key === 'exp' ? panes.querySelector(`[data-sub-open="${fromSub}"]`) : null;   // กลับจากหน้าย่อย → โฟกัสการ์ดเดิม
+        if (focus) (key === 'hub' ? hub.querySelector(`[data-hub="${from}"]`) || hub.querySelector('[data-hub]') : tile || barTitle)?.focus({ preventScroll: !scroll });
     }
     // ประวัติเบราว์เซอร์ (ไม่เปลี่ยนที่อยู่หน้า จึงไม่ชนกับเส้นทางของพอร์ทัล): เข้ากล่อง = เพิ่ม 1 รายการ · ปุ่มย้อนกลับของเบราว์เซอร์/มือถือ = กลับหน้าโถง
     const stateOf = () => { try { return history.state && history.state.dx; } catch { return null; } };
-    function enter(key, focus = true) {
-        try { stateOf() && stateOf() !== 'hub' ? history.replaceState({ dx: key }, '') : history.pushState({ dx: key }, ''); } catch { /* ไม่มีประวัติก็ใช้ปุ่มในหน้าได้ */ }
-        show(key, true, focus);
+    function enter(key, focus = true, sub = '') {
+        try {
+            stateOf() && stateOf() !== 'hub' ? history.replaceState({ dx: key }, '') : history.pushState({ dx: key }, '');
+            if (sub) history.pushState({ dx: key, sub }, '');   // ย้อนกลับจากหน้าย่อยจะเจอหน้าการ์ดก่อน แล้วค่อยถึงหน้าโถง
+        } catch { /* ไม่มีประวัติก็ใช้ปุ่มในหน้าได้ */ }
+        show(key, true, focus, sub);
+    }
+    function openSub(sub) {
+        try { history.pushState({ dx: 'exp', sub }, ''); } catch { /* ไม่มีประวัติก็ใช้ปุ่มในหน้าได้ */ }
+        show('exp', true, true, sub);
     }
     function back() {
         if (stateOf() && stateOf() !== 'hub') { try { history.back(); return; } catch { /* ใช้ทางสำรอง */ } }
-        show('hub', true, true);
+        show(state.sub ? 'exp' : 'hub', true, true);
     }
-    window.addEventListener('popstate', () => show(stateOf() && stateOf() !== 'hub' ? stateOf() : 'hub', true, true));
+    window.addEventListener('popstate', () => show(stateOf() && stateOf() !== 'hub' ? stateOf() : 'hub', true, true, history.state?.sub));
+    panes.addEventListener('click', e => { const tile = e.target.closest('[data-sub-open]'); if (tile) openSub(tile.dataset.subOpen); });
     hub.addEventListener('click', e => { const card = e.target.closest('[data-hub]'); if (card) enter(card.dataset.hub); });
     bar.addEventListener('click', e => { if (e.target.closest('[data-back]')) back(); });
     // เปิดตรงกล่องตามลิงก์ ?page=… (ไม่มี = หน้าโถง) — ใส่หน้าโถงไว้ในประวัติก่อน ให้ปุ่มย้อนกลับกลับมาที่โถง
@@ -171,7 +186,9 @@
         const retry = e.target.closest('[data-retry]');
         if (retry) { state.error = ''; render(); document.querySelector('#roomOverview [data-ro-refresh]')?.click(); return; }   // ใช้ปุ่มรีเฟรชของทะเบียนห้อง = เส้นทางโหลดเดียวกัน
         const go = e.target.closest('[data-go]');
-        if (go) { enter(go.dataset.go); if (go.dataset.box) setTimeout(() => AB.open(go.dataset.box), 30); }   // เปิดกล่องปลายทางให้ด้วย (ถ้าพับไว้)
+        if (!go) return;
+        if (go.dataset.go === 'exp') return enter('exp', true, go.dataset.box);   // ค่าใช้จ่าย: ไปหน้าของรายการนั้นเลย
+        enter(go.dataset.go); if (go.dataset.box) setTimeout(() => AB.open(go.dataset.box), 30);   // เปิดกล่องปลายทางให้ด้วย (ถ้าพับไว้)
     });
     window.addEventListener('ro-data', e => { state.ro = e.detail; state.error = ''; render(); });
     window.addEventListener('ro-error', e => { if (!state.ro) { state.error = e.detail?.message || 'โหลดไม่สำเร็จ'; render(); } });   // มีข้อมูลเดิมอยู่แล้ว = คงภาพเดิมไว้ ไม่ทับด้วยข้อผิดพลาด

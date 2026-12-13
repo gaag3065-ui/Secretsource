@@ -223,6 +223,10 @@
         return { tone: 'na', text: sub, sub: `แจ้งยกเลิกภายใน ${dmy(deadline)}`, edit };
     }
 
+    // ชื่อหน้าของแต่ละรายการ (การ์ดบนหน้าค่าใช้จ่าย + หัวหน้าเมื่อกดเข้าไป)
+    const PAGES = { 'rx-util': 'ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', 'rx-rent': 'ค่าเช่าล่วงหน้า', 'rx-air': 'รอบล้างแอร์' };
+    window.AccExpensePages = PAGES;
+
     // ---------------------------------------------------------------- แสดงผล
     function render() {
         const d = state.data;
@@ -286,11 +290,14 @@
         const airBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>รอบล้างแอร์</th></tr></thead>
                 <tbody>${airShown.map(r => `<tr class="${r.cells.aircon.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${chipHtml(r.cells.aircon)}</td></tr>`).join('') || emptyRow(2, rows.length ? done : none)}</tbody></table></div>`;
         const cycleBadges = cat => { const over = rows.filter(r => r.cells[cat].alert === cat + ':over').length, soon = rows.filter(r => r.cells[cat].alert === cat + ':soon').length; return (over ? AB.badge(`เลยกำหนด ${over}`, 'bad') : '') + (soon ? AB.badge(`ใกล้ถึง ${soon}`, 'warn') : '') + (!over && !soon ? AB.badge('✓ เรียบร้อย', 'ok') : ''); };
-        // หน้าค่าใช้จ่ายมีแค่ 3 กล่อง (สาธารณูปโภค / ค่าเช่าล่วงหน้า / รอบล้างแอร์) — เรื่องค้างดูได้จากป้ายบนหัวกล่อง
-        root.innerHTML = `
-            ${AB.html({ id: 'rx-util', title: 'ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', body: utilBody })}
-            ${AB.html({ id: 'rx-rent', title: 'ค่าเช่าล่วงหน้า', sub: 'รอบจ่ายตามที่ตั้งไว้ในทะเบียน', badges: cycleBadges('rent_adv'), body: rentBody })}
-            ${AB.html({ id: 'rx-air', title: 'รอบล้างแอร์', sub: 'รอบตามที่ตั้งไว้ในทะเบียน', badges: cycleBadges('aircon'), body: airBody })}`;
+        // หน้าค่าใช้จ่าย = การ์ด 3 ใบ กดแล้วเปิดเป็นหน้าของรายการนั้นเต็มจอ (accommodation-dashboard.js สลับหน้าให้ด้วย data-sub)
+        const pages = [
+            ['rx-util', '💧', 'น้ำ ไฟ แก๊ส ค่าอื่นๆ ที่ต้องจ่ายรายเดือน', '', utilBody],
+            ['rx-rent', '🏷️', 'รอบจ่ายตามที่ตั้งไว้ในทะเบียน', cycleBadges('rent_adv'), rentBody],
+            ['rx-air', '❄️', 'รอบตามที่ตั้งไว้ในทะเบียน', cycleBadges('aircon'), airBody]
+        ];
+        root.innerHTML = `<div class="rx-menu" aria-label="เลือกรายการค่าใช้จ่าย">${pages.map(([id, icon, desc, badges]) => `<button type="button" class="rx-tile" data-sub-open="${id}"><span class="rx-tile-ico" aria-hidden="true">${icon}</span><b>${esc(PAGES[id])}</b><small>${esc(desc)}</small><span class="rx-tile-badges">${badges}</span></button>`).join('')}</div>`
+            + pages.map(([id, , , , body]) => `<section class="rx-page" data-box="${id}" aria-label="${esc(PAGES[id])}">${body}</section>`).join('');
         // สัญญาเช่า (รายปี): ตารางอยู่ในกล่องของหน้า "บ้านพัก" (ใช้ข้อมูลและกล่องบันทึกชุดเดียวกับหน้านี้ ไม่ดึงซ้ำ)
         if (leaseHost) {
             leaseHost.innerHTML = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>หมดสัญญา</th><th>แจ้งยกเลิกเช่าล่วงหน้า 3 เดือน</th></tr></thead>
