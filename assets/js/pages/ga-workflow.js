@@ -113,62 +113,43 @@
         $('wfClosed').hidden = !closed.length;
         $('wfClosed').innerHTML = closed.length ? `<summary>งานที่ปิดแล้ว (${closed.length})</summary><div class="wf-cards">${closed.map(cardHtml).join('')}</div>` : '';
         $('wfCount').textContent = String(active.length);
+        fitBoards();
     }
 
+    // ผังบนบอร์ดที่กว้างกว่ากล่อง → ย่อลงให้พอดี (ต่ำสุด 70% เพื่อให้ยังอ่านออก แคบกว่านั้นจึงเลื่อนแนวนอน)
+    function fitBoards() {
+        document.querySelectorAll('#wfCards .wf-diagram-board').forEach(box => {
+            const canvas = box.firstElementChild;
+            if (!canvas || !box.clientWidth) return;
+            const scale = Math.min(1, Math.floor(box.clientWidth / parseFloat(canvas.style.width) * 1000) / 1000);
+            canvas.style.zoom = String(Math.max(0.7, scale));
+        });
+    }
+    new ResizeObserver(() => requestAnimationFrame(fitBoards)).observe($('wfCards'));
+
     // ---------------------------------------------------------------- ผังขั้นตอน (คอลัมน์ตามลำดับที่ต้องทำ เส้นเชื่อม = ต้องทำหลังจาก)
-    function layout(steps) {
-        const level = new Map();
-        const levelOf = s => {
-            if (level.has(s.id)) return level.get(s.id);
-            level.set(s.id, 0);
-            const v = s.after.length ? 1 + Math.max(...s.after.map(a => levelOf(steps.find(x => x.id === a) || { id: a, after: [] }))) : 0;
-            level.set(s.id, v);
-            return v;
-        };
-        steps.forEach(levelOf);
-        const cols = [];
-        steps.forEach(s => { const l = level.get(s.id); (cols[l] ||= []).push(s); });
-        const W = 210, H = 92, GX = 64, GY = 22;
-        const pos = new Map();
-        cols.forEach((col, c) => col.forEach((s, r) => pos.set(s.id, { x: 16 + c * (W + GX), y: 16 + r * (H + GY) })));
-        const width = 32 + cols.length * (W + GX) - GX, height = 32 + Math.max(...cols.map(c => c.length)) * (H + GY) - GY;
-        return { pos, W, H, width, height };
-    }
-    // เส้นที่ข้ามคอลัมน์/ย้อนกลับ: วิ่งตามช่องว่างระหว่างแถวและช่องว่างระหว่างคอลัมน์ (มุมโค้ง) ไม่ตัดผ่านหรือลอดใต้กล่องใดๆ
-    function elbowPath(a, b, size) {
-        const { W, H, GX, GY } = size, r = 6;
-        const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2;
-        const xs = x1 + GX / 2, xt = x2 - GX / 2;
-        const gy = (b.y < a.y ? b.y : a.y) + H + GY / 2;
-        const d1 = gy > y1 ? 1 : -1, d2 = y2 > gy ? 1 : -1, h = xt >= xs ? 1 : -1;
-        return `M${x1},${y1} L${xs - r},${y1} Q${xs},${y1} ${xs},${y1 + d1 * r} L${xs},${gy - d1 * r} Q${xs},${gy} ${xs + h * r},${gy} L${xt - h * r},${gy} Q${xt},${gy} ${xt},${gy + d2 * r} L${xt},${y2 - d2 * r} Q${xt},${y2} ${xt + r},${y2} L${x2 - 6},${y2}`;
-    }
     function diagramHtml(p, selected = state.step) {
-        const { pos, W, H, width, height } = layout(p.steps);
-        const edges = p.steps.flatMap(s => s.after.map(a => {
-            const from = pos.get(a), to = pos.get(s.id);
-            if (!from || !to) return '';
-            const x1 = from.x + W, y1 = from.y + H / 2, x2 = to.x, y2 = to.y + H / 2, mx = (x1 + x2) / 2;
-            const src = p.steps.find(x => x.id === a);
-            const skip = to.x - from.x > W + 64 + 1 || to.x <= from.x;
-            const d = skip ? elbowPath(from, to, { W, H, GX: 64, GY: 22 }) : `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 6},${y2}`;
-            return `<path d="${d}" class="${isDone(src) ? 'is-done' : ''}" marker-end="url(#wfArrow${isDone(src) ? 'Done' : ''})"/>`;
-        })).join('');
+        const { pos, W, H, width, height, paths } = window.WfLines.layout(p.steps);
+        const doneIds = new Set(p.steps.filter(isDone).map(s => s.id));
+        // ช่วงที่ใช้ร่วมกัน: วาดเส้นที่เสร็จก่อน เส้นค้างทับบน → ลำต้นเป็นสีเขียวเมื่อทุกขั้นก่อนหน้าเสร็จครบ
+        const edges = [...paths].sort((x, y) => doneIds.has(y.a) - doneIds.has(x.a))
+            .map(e => `<path d="${e.d}" class="${doneIds.has(e.a) ? 'is-done' : ''}" marker-end="url(#wfArrow${doneIds.has(e.a) ? 'Done' : ''})"/>`).join('');
         const nodes = p.steps.map((s, i) => {
             const { x, y } = pos.get(s.id);
             const st = isDone(s) ? s.status : s.status === 'doing' ? 'doing' : s.ready ? 'ready' : 'lock';
             const label = { done: '✓ เสร็จแล้ว', skip: 'ข้าม', doing: '● กำลังทำ', ready: 'พร้อมเริ่ม', lock: '🔒 รอขั้นก่อนหน้า' }[st];
-            const prog = s.progress ? ` · ส่งแล้ว ${s.progress.submitted}/${s.progress.total}` : '';
-            return `<button type="button" class="wf-node st-${st}${selected === s.id ? ' is-on' : ''}" style="left:${x}px;top:${y}px;width:${W}px;height:${H}px" data-wf-step="${esc(s.id)}">
-                <span class="wf-node-top"><span>${i + 1}. ${TYPE_ICON[s.type] || ''}</span><em>${label}${prog}</em></span>
+            const prog = s.progress ? `ส่งแล้ว ${s.progress.submitted}/${s.progress.total}` : '';
+            const foot = [prog, asg(s).length ? `👤 ${asgNames(s)}` : ''].filter(Boolean).join(' · ');
+            return `<button type="button" class="wf-node st-${st}${selected === s.id ? ' is-on' : ''}" style="left:${x}px;top:${y}px;width:${W}px;height:${H}px" data-wf-step="${esc(s.id)}" title="${esc([s.title, asgNames(s), label, prog].filter(Boolean).join(' · '))}">
+                <span class="wf-node-top"><span>${i + 1}. ${TYPE_ICON[s.type] || ''}</span><em>${label}</em></span>
                 <b>${esc(s.title)}</b>
-                <small>${esc(asg(s).length ? `👤 ${asgNames(s)}` : '')}</small>
+                <small>${esc(foot)}</small>
             </button>`;
         }).join('');
         return `<div class="wf-canvas" style="width:${width}px;height:${height}px">
             <svg width="${width}" height="${height}" aria-hidden="true"><defs>
-                <marker id="wfArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9aa8bb"/></marker>
-                <marker id="wfArrowDone" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+                <marker id="wfArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9aa8bb"/></marker>
+                <marker id="wfArrowDone" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
             </defs>${edges}</svg>${nodes}</div>`;
     }
 
