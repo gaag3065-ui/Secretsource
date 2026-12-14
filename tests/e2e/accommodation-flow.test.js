@@ -8,7 +8,7 @@ const skip = EDGE ? false : 'ไม่พบ Microsoft Edge (ตั้ง EDGE_P
 const perms = ['SearchData', 'ManageAccommodation', 'EditAccommodation', 'AccommodationFlow', 'AccommodationExpenses', 'AccommodationStatusNote', 'AccommodationPayments'];
 const LONG = 'The Residences at Very-Long-Condominium-Name-Without-Spaces-For-Overflow-Testing-Colombo-03 อาคารชื่อยาวมากสำหรับทดสอบข้อความทะลุกรอบ';
 const NOTE = 'หมายเหตุยาวมากสำหรับทดสอบการตัดบรรทัด ส่งให้ทนายส่วนกลางทางอีเมลและรอผู้รับเรื่องตอบกลับพร้อมแนบเอกสารประกอบหลายฉบับ https://example.com/a/very/long/path/that/never/breaks/by/itself/0123456789';
-const room = (no, extra = {}) => ({ no, project: LONG, unit: `Unit ${no}-A`, status: 'วางจองแล้ว', rent: 250000, type: '3 ห้องนอน 2 ห้องน้ำ', dH: '1/9/2569', dI: '5/9/2569', dJ: '10/9/2569', dK: '', dL: '', dM: '', dN: '', dO: '', dP: '', dQ: '', ...extra });
+const room = (no, extra = {}) => ({ no, project: LONG, unit: `Unit ${no}-A`, status: 'ไม่มีการวางจอง', rent: 250000, type: '3 ห้องนอน 2 ห้องน้ำ', dH: '1/9/2569', dI: '5/9/2569', dJ: '10/9/2569', dK: '', dL: '', dM: '', dN: '', dO: '', dP: '', dQ: '', ...extra });
 const ROOMS = [
     room(1, { dK: '20/9/2569', dL: '1/10/2569' }),
     room(2),
@@ -45,6 +45,7 @@ async function open(browser, size, view = 'list') {
     await session.page.waitForSelector('.dx-hub-card', { timeout: 25000 });
     await session.page.evaluate(rooms => window.dispatchEvent(new CustomEvent('ro-data', { detail: { rooms, counts: {} } })), ROOMS);
     await require('./acc-nav').goto(session.page, 'sourcing');
+    await session.page.locator('[data-sub-open="sf-contract"]').click();
     await session.page.waitForSelector('#accommodationFlow .fl-card', { timeout: 10000 });
     if (view === 'list') await session.page.locator('[data-fl-view="list"]').click();
     await session.page.waitForTimeout(800);

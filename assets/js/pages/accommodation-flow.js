@@ -13,7 +13,16 @@
     const FALLBACK = ['วันตรวจสอบ', 'วันที่ตั้งเบิกค่ามัดจำ', 'วันที่จ่ายค่ามัดจำ', 'วันที่ได้รับสัญญา', 'วันที่ส่งสัญญาไปตรวจสอบ', 'วันที่ตรวจสอบเสร็จ', 'วันที่ตั้งเบิกค่าเช่าล่วงหน้า', 'วันที่ได้รับเงินตั้งเบิก', 'วันที่ตรวจสอบก่อนเซ็นสัญญา', 'วันที่เซ็นสัญญา'];
     const DEFAULT_SIDE = { dP: 'dL' };   // ตรวจบ้านก่อนเซ็นสัญญา ทำไปพร้อมกับส่งสัญญาให้ส่วนกลางตรวจ (ปรับได้ในหน้าต่างขั้นตอน)
     const DONE = 'ทำสัญญาแล้ว', DAY = 86400000;
-    const state = { data: null, flow: new Map(), filter: 'all', query: '', error: '', view: 'chart' };
+    const state = { data: null, flow: new Map(), filter: 'all', query: '', error: '', view: 'chart', stage: '' };
+    // ช่วงงานของการจัดหาบ้านพัก (การ์ดย่อย 3 ใบ) — ช่วงสุดท้ายรับสถานะที่เหลือทั้งหมด ยูนิตจึงไม่หายจากหน้าจอ
+    const STAGES = [
+        { id: 'sf-check', icon: '🔍', label: 'ตรวจสอบและตั้งเบิกมัดจำ', desc: 'รอตรวจก่อนวางมัดจำ · รอตั้งเบิกค่ามัดจำ', statuses: ['รอเข้าตรวจสอบก่อนวางมัดจำ', 'จัดทำรายการ รอตั้งเบิกค่ามัดจำ'] },
+        { id: 'sf-deposit', icon: '💰', label: 'จ่ายมัดจำและวางจอง', desc: 'รอรับเงิน · รอวางจอง · วางจองแล้ว', statuses: ['ตั้งเบิกแล้ว รอรับเงินวางจอง', 'ได้รับเงินแล้ว รอวางจอง', 'วางจองแล้ว'] },
+        { id: 'sf-contract', icon: '✍️', label: 'สัญญาและการเซ็น', desc: 'รอตรวจก่อนเซ็น · รอทำสัญญา · สถานะอื่นๆ', statuses: [] }
+    ];
+    const stageOf = status => (STAGES.find(s => s.statuses.includes(String(status || '').trim())) || STAGES[STAGES.length - 1]).id;
+    window.AccFlowStages = { list: STAGES, of: stageOf };
+    const openRoomsOf = () => (state.data?.rooms || []).filter(r => r.status !== DONE && (!state.stage || stageOf(r.status) === state.stage));
 
     const parseDmy = text => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(text || '').trim()); if (!m) return null; const y = +m[3] > 2400 ? +m[3] - 543 : +m[3]; return new Date(Date.UTC(y, +m[2] - 1, +m[1])); };
     const todayUtc = () => { const n = new Date(); return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); };
@@ -52,7 +61,7 @@
         if (!room || !old) return render();
         const t = document.createElement('div'); t.innerHTML = card(build(room)); old.replaceWith(t.firstElementChild);
         const kpi = host.querySelector('.fl-kpis');   // ตัวเลข KPI ด้านบนคำนวณใหม่จากข้อมูลล่าสุดทันที
-        if (kpi) { const open = (state.data.rooms || []).filter(r => r.status !== DONE); kpi.innerHTML = kpiHtml(open, open.map(build)); }
+        if (kpi) { const open = openRoomsOf(); kpi.innerHTML = kpiHtml(open, open.map(build)); }
     }
     async function loadFlow() { try { setFlow((await call('/flow')).steps); state.error = ''; } catch (error) { state.error = error.message; } render(); }
     const rec = (no, id) => state.flow.get(`${no}|${id}`) || null;
@@ -151,7 +160,7 @@
     }
     function render() {
         if (!state.data) { host.innerHTML = window.AccSkeleton ? window.AccSkeleton.html(6, 'กำลังโหลดข้อมูลทะเบียนห้องพัก') : '<p class="fl-empty">กำลังโหลดข้อมูลทะเบียนห้องพัก…</p>'; return; }
-        const openRooms = (state.data.rooms || []).filter(r => r.status !== DONE);
+        const openRooms = openRoomsOf();
         const builds = openRooms.map(build);
         const statuses = [...new Set(openRooms.map(r => r.status))];
         const q = state.query.trim().toLowerCase();
@@ -340,6 +349,8 @@
     });
     host.addEventListener('input', e => { if (e.target.matches('[data-fl-q]')) { state.query = e.target.value; render(); } });
     window.addEventListener('ro-data', e => { state.data = e.detail; render(); });
+    // เปลี่ยนช่วงงาน = ล้างตัวกรอง/คำค้นของช่วงเดิม · กลับเข้าช่วงเดิมคงไว้ตามเดิม
+    window.addEventListener('fl-stage', e => { if (e.detail === state.stage) return; state.stage = e.detail; state.filter = 'all'; state.query = ''; render(); });
     state.data = window.__roData || null;
     render();
     loadFlow();

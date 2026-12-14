@@ -1,30 +1,5 @@
-/* กล่องพับได้ของหน้า "จัดการห้องพักพนักงาน" (accommodation-box.js) — โล่ง เรียบ: พื้นขาว ขอบบาง หัวกล่องกดพับ/กางได้ */
-.bx { background: #fff; border: 1px solid var(--as-line, #e1e7ea); border-radius: 14px; margin: 0 0 12px; min-width: 0; }
-.bx > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 16px; cursor: pointer; list-style: none; min-height: 48px; }
-.bx > summary::-webkit-details-marker { display: none; }
-.bx > summary::before { content: '▸'; flex: none; color: #6c7280; transition: transform .15s; }
-.bx[open] > summary::before { transform: rotate(90deg); }
-.bx > summary:hover { background: #f8fafb; border-radius: 14px; }
-.bx > summary:focus-visible { outline: 3px solid #1d4ed8; outline-offset: -3px; }
-.bx-title { font-size: 16px; font-weight: 700; color: var(--as-ink, #18212f); overflow-wrap: anywhere; }
-.bx-badges { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+/* ป้ายสรุปบนการ์ดของหน้า "จัดการห้องพักพนักงาน" (accommodation-box.js) */
 .bx-badge { font-style: normal; padding: 1px 10px; border-radius: 99px; background: #f2f4f7; color: #475467; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .bx-badge.is-bad { background: #fee4e2; color: #b42318; }
 .bx-badge.is-warn { background: #fff4d6; color: #9a5b00; }
 .bx-badge.is-ok { background: #e5f7f4; color: #087f74; }
-.bx-sub { flex: 1 1 220px; min-width: 0; color: var(--as-muted, #6b7785); font-size: 12px; overflow-wrap: anywhere; }
-.bx-body { padding: 4px 16px 16px; min-width: 0; }
-.bx-nested { margin: 12px 0 0; background: #fcfdfd; }
-.bx-nested > summary .bx-title { font-size: 14.5px; }
-/* ชื่อกล่องอยู่ที่หัวกล่องแล้ว — ซ่อนหัวเรื่องซ้ำของส่วนเดิมที่ถูกย้ายมาไว้ในกล่อง */
-.bx-body > .ro > .ro-head h2, .bx-body > .fl > .fl-head h2, .bx-body > .rx > .rx-head h2 { display: none; }
-@media (max-width: 640px) { .bx > summary { padding: 12px; } .bx-body { padding: 4px 10px 12px; } }
-
-/* กล่องของผังติดตาม/ทะเบียนห้อง: เนื้อหากว้างอยู่แล้ว ลดขอบในกล่องให้พื้นที่เหลือมากที่สุด (กล่องที่ห่อส่วนเดิมที่มีกรอบของตัวเองอยู่แล้ว) */
-.bx-body > .fl, .bx-body > .ro { margin: 0; border: 0; box-shadow: none; padding: 0; }
-.bx[data-box="sourcing-flow"] > .bx-body { padding-left: 6px; padding-right: 6px; }
-/* มือถือ: ผังติดตามกว้างกว่าจอ ใช้พื้นที่เต็มความกว้างของหน้า (ไม่ล้อมกรอบซ้อน) — หัวกล่องยังพับ/กางได้ */
-@media (max-width: 640px) {
-    .bx[data-box="sourcing-flow"], .bx[data-box="houses-all"] { border-width: 0; background: transparent; }
-    .bx[data-box="sourcing-flow"] > .bx-body, .bx[data-box="houses-all"] > .bx-body { padding-left: 0; padding-right: 0; }
-}

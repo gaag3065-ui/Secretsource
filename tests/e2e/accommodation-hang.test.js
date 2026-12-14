@@ -50,7 +50,7 @@ test('คำขอค้าง: หน้าภาพรวมแจ้งหม
         healthy = true;
         await goto(s.page, 'overview');
         await s.page.locator('[data-retry]').click();
-        await s.page.locator('.dx-todo-item').first().waitFor({ timeout: 10000 });
+        await s.page.locator('.dx-todo-item').first().waitFor({ state: 'attached', timeout: 10000 });
         assert.equal(await s.page.locator('.dx-fail').count(), 0);
         // คำขอที่ถูกยกเลิกตามเวลาเป็นเหตุการณ์ที่คาดไว้ — ไม่ใช่ error ของโค้ดหน้าเว็บ
         assert.deepEqual(s.problems.filter(p => !/net::ERR_ABORTED|aborted|TimeoutError|status of 4\d\d|status of 5\d\d/i.test(p)), []);

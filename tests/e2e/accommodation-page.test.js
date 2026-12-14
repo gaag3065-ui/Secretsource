@@ -33,26 +33,27 @@ test('จัดการห้องพักพนักงาน: ไม่ม
             folds: document.querySelectorAll('.lg-fold, .lg-sec, .lg-rule, details[data-sec]').length,
             lgDialog: !!document.querySelector('dialog.lg-dialog'),
             tabs: [...document.querySelectorAll('.dx-hub-card b')].map(b => b.textContent.trim()),
-            summaryFold: !!document.querySelector('details.dx-fold'),
+            summaryPage: !!document.querySelector('.dx-subpage[data-box="houses-buildings"] .accommodation-shell'),
             flowHost: !!document.getElementById('accommodationFlow')
         }));
         assert.equal(dom.ledgerHost, false, 'ต้องไม่มี #accommodationLedger');
         assert.equal(dom.folds, 0, 'ต้องไม่มีกล่องพับ 00–05');
         assert.equal(dom.lgDialog, false, 'ต้องไม่มีหน้าต่าง ดูห้องพัก ของโมดูลเดิม');
         assert.deepEqual(dom.tabs, ['ค่าใช้จ่าย', 'บ้านพัก', 'จัดหาบ้านพักใหม่', 'ภาพรวม'], 'หน้าโถงต้องมี 4 กล่องตามลำดับ');
-        assert.ok(dom.summaryFold && dom.flowHost, 'ส่วนสรุปรายตึกและขั้นตอนที่พักใหม่ต้องยังอยู่');
+        assert.ok(dom.summaryPage && dom.flowHost, 'ส่วนสรุปรายตึกและขั้นตอนที่พักใหม่ต้องยังอยู่');
         assert.ok(!paths.includes('/api/accommodation-ledger'), 'ต้องไม่เรียก /api/accommodation-ledger อีก');
         assert.deepEqual(notFound, [], 'ไม่ควรมีไฟล์ของหน้าเว็บที่โหลดไม่เจอ');
 
-        // แท็บทุกแท็บเปิดได้ (รวมแท็บ "ติดตามขั้นตอนการดำเนินงานที่พักใหม่") และเปิด/พับสรุปรายตึกได้
+        // แท็บทุกแท็บเปิดได้ (รวมแท็บ "ติดตามขั้นตอนการดำเนินงานที่พักใหม่") และเปิดหน้าสรุปรายตึกได้
         for (const [i, key] of HUB.entries()) {
             await goto(page, key);
             const visible = await page.evaluate(() => [...document.querySelectorAll('.dx-pane')].filter(p => !p.hidden).length);
             assert.equal(visible, 1, `กล่องที่ ${i + 1} ต้องแสดงเนื้อหา 1 ส่วน`);
         }
         await goto(page, 'houses');   // สรุปรายตึกอยู่ในหน้า "บ้านพัก"
-        await page.locator('details.dx-fold > summary').click();
-        assert.equal(await page.evaluate(() => document.querySelector('details.dx-fold').open), true);
+        await page.locator('[data-sub-open="houses-buildings"]').click();
+        await page.locator('#accommodationDataGrid').waitFor({ state: 'attached' });
+        assert.equal(await page.locator('.dx-subpage[data-box="houses-buildings"]').isVisible(), true);
         // จอเตี้ยเพื่อให้ทุกหน้ายาวกว่าจอ (ข้อมูลจำลองมีน้อย) — ตรวจว่าเลื่อนได้จริงทุกหน้า
         await page.setViewportSize({ width: 1440, height: 240 });
         // เลื่อนหน้าจอได้จริง (ทุกแท็บ): ตัวเลื่อนคือ .page-main (fixed) หรือ window ก็ได้ ขอแค่ scroll แล้วตำแหน่งขยับ

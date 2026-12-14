@@ -80,6 +80,7 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
 test('งานที่ต้องติดตามในหน้าภาพรวม → ไปกล่องที่เกี่ยวข้อง แล้วกลับหน้าโถงได้ · กล่องสถานะยูนิต → บ้านพัก', { skip }, wrap({ width: 1280, height: 800 }, {}, async ({ page }) => {
     for (const [label, target] of [['ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย', 'exp'], ['ยูนิตที่รอตรวจสอบข้อมูล', 'houses'], ['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา', 'sourcing'], ['พนักงานที่ยังไม่ระบุที่พัก', 'houses']]) {
         await goto(page, 'overview');
+        await page.locator('[data-sub-open="ov-todo"]').click();
         await page.locator('.dx-todo-item', { hasText: label }).click();
         assert.deepEqual(await active(page), [target], `${label} ต้องไปกล่อง ${target}`);
         if (target === 'exp') assert.match(await page.locator('#dxBarTitle').textContent(), /สาธารณูปโภค/, 'ไปหน้าของรายการนั้นเลย');   // ชุดจำลองนี้ไม่มีข้อมูลตาราง จึงตรวจจากชื่อหน้า
@@ -87,6 +88,7 @@ test('งานที่ต้องติดตามในหน้าภา�
         assert.equal(await hubVisible(page), true);
     }
     await goto(page, 'overview');
+    await page.locator('[data-sub-open="ov-status"]').click();
     await page.locator('.dx-bar[data-status="รอทำสัญญา"]').click();
     assert.deepEqual(await active(page), ['houses']);
 }));
@@ -114,7 +116,9 @@ test('ปุ่มย้อนกลับของเบราว์เซอ�
     await page.locator('.dx-pane[data-pane="exp"]:not([hidden])').waitFor();
     await page.locator('[data-back]').click(); await page.locator('#dxHub').waitFor({ state: 'visible' });
     await goto(page, 'overview');
+    await page.locator('[data-sub-open="ov-todo"]').click();
     await page.locator('.dx-todo-item', { hasText: 'ค่าใช้จ่ายเดือนนี้ที่ยังไม่จ่าย' }).click();
+    await page.waitForFunction(() => /สาธารณูปโภค/.test(document.getElementById('dxBarTitle').textContent));
     assert.deepEqual(await active(page), ['exp']);
     await page.goBack();
     await page.waitForFunction(() => document.getElementById('dxBarTitle').textContent === 'ค่าใช้จ่าย');   // ย้อนจากหน้ารายการ = หน้าค่าใช้จ่าย (การ์ด 3 ใบ)
@@ -144,7 +148,7 @@ test('โหลดข้อมูลล้มเหลว: หน้าโถง
         assert.equal(await page.locator('.dx-fail').getAttribute('role'), 'alert');
         assert.equal(await page.locator('#dash .sk').count(), 0, 'หน้าภาพรวมต้องไม่ค้างเป็น skeleton กำลังโหลด');
         await page.locator('[data-retry]').click();
-        await page.locator('.dx-todo-item').first().waitFor({ timeout: 10000 });
+        await page.locator('.dx-todo-item').first().waitFor({ state: 'attached', timeout: 10000 });
         assert.equal(await page.locator('.dx-fail').count(), 0);
         assert.ok(s.overview.calls >= 2, 'ปุ่มลองใหม่ต้องเรียกโหลดซ้ำจริง');
         await page.locator('[data-back]').click();
@@ -153,11 +157,14 @@ test('โหลดข้อมูลล้มเหลว: หน้าโถง
     } finally { await s.close(); }
 });
 
-test('เลื่อนหน้าลงลึกในกล่องแล้วกดกลับ: เห็นหน้าโถงตั้งแต่ต้น (ไม่ค้างกลางหน้า) · เข้ากล่องใหม่เริ่มที่ต้นหน้า', { skip }, wrap({ width: 1280, height: 420 }, {}, async ({ page }) => {
+test('เลื่อนหน้าลงลึกในกล่องแล้วกดกลับ: เห็นหน้าโถงตั้งแต่ต้น (ไม่ค้างกลางหน้า) · เข้ากล่องใหม่เริ่มที่ต้นหน้า', { skip }, wrap({ width: 600, height: 420 }, {}, async ({ page }) => {
     const top = () => page.evaluate(() => document.querySelector('.dx-tabs-wrap').getBoundingClientRect().top);
-    await goto(page, 'overview');
-    await page.mouse.move(600, 300); await page.mouse.wheel(0, 900); await page.waitForTimeout(250);
+    // กดด้วย dispatchEvent เพื่อไม่ให้เทสต์เลื่อนหน้าโถงเอง (เบราว์เซอร์จะคืนตำแหน่งเลื่อนเดิมของหน้าโถงตอนย้อนกลับ)
+    await page.locator('[data-hub="overview"]').dispatchEvent('click');
+    await page.locator('[data-sub-open="ov-status"]').dispatchEvent('click');
+    await page.mouse.move(300, 300); await page.mouse.wheel(0, 900); await page.waitForTimeout(250);
     assert.ok((await top()) < -1, 'เตรียมเงื่อนไข: ต้องเลื่อนลงจนพ้นต้นหน้า');
+    await page.locator('[data-back]').click(); await page.waitForTimeout(150);
     await page.locator('[data-back]').click();
     await page.waitForTimeout(150);
     assert.ok((await top()) >= -1, `กลับหน้าโถงแล้วต้องเห็นหน้าโถงตั้งแต่ต้น (ตำแหน่ง ${await top()})`);

@@ -93,14 +93,44 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         assert.deepEqual(await shownPages(), ['rx-util']);
     }));
 
-    test(`หน้าบ้านพัก (${name}): กล่อง "ภาพรวมห้องพักทั้งหมด" มี "สัญญาเช่า (รายปี)" อยู่ข้างใน · "พนักงานและผู้พัก" พับไว้ก่อน · กดช่องในสัญญาเช่าแล้วเปิดกล่องบันทึกได้`, { skip }, wrapRun(size, { saved: 'houses' }, async ({ page }) => {
-        await page.locator('#roomLease table').waitFor();
-        assert.deepEqual(await boxIds(page, 'houses'), ['houses-all', 'houses-lease', 'houses-people', 'houses-buildings']);
-        assert.equal(await page.locator('details[data-box="houses-all"] details[data-box="houses-lease"] #roomLease').count(), 1, 'สัญญาเช่า (รายปี) ต้องอยู่ในกล่องภาพรวมห้องพักทั้งหมด');
-        assert.equal(await page.locator('details[data-box="houses-all"] > .bx-body > #roomOverview').count(), 1);
-        assert.equal(await page.locator('details[data-box="houses-all"]').evaluate(d => d.open), true);
-        assert.equal(await page.locator('details[data-box="houses-people"]').evaluate(d => d.open), false, 'พนักงานและผู้พักเริ่มต้นพับไว้');
-        assert.match(await page.locator('details[data-box="houses-lease"] > summary').textContent(), /ถึงกำหนดแจ้ง 3/);
+    test(`การ์ดย่อยของบ้านพัก / จัดหาบ้านพักใหม่ / ภาพรวม (${name}): กดการ์ดแล้วเป็นหน้าของรายการนั้น · ปุ่มกลับคืนหน้าการ์ดและโฟกัสการ์ดเดิม · เลย์เอาต์ไม่ซ้อน`, { skip }, wrapRun(size, {}, async ({ page }) => {
+        const expected = {
+            houses: ['houses-all', 'houses-lease', 'houses-people', 'houses-buildings'],
+            sourcing: ['sf-check', 'sf-deposit', 'sf-contract'],
+            overview: ['ov-kpi', 'ov-todo', 'ov-status']
+        };
+        for (const [key, ids] of Object.entries(expected)) {
+            await goto(page, key);
+            const pane = page.locator(`.dx-pane[data-pane="${key}"]`);
+            const tiles = pane.locator('.rx-tile');
+            assert.deepEqual(await tiles.evaluateAll(list => list.map(el => el.dataset.subOpen)), ids);
+            assert.equal(await pane.locator('.dx-subpage:visible').count(), 0, 'หน้าการ์ดยังไม่แสดงหน้าย่อย');
+            assert.deepEqual(await layoutProblems(page, { overflow: true }), [], key);
+            const back = await page.locator('#dxBarTitle').textContent();
+            for (const id of ids) {
+                const tile = pane.locator(`[data-sub-open="${id}"]`);
+                const label = await tile.locator('b').textContent();
+                await tile.click();
+                const sub = id.startsWith('sf-') ? 'sf' : id;
+                await pane.locator(`.dx-subpage[data-box="${sub}"]`).waitFor();
+                assert.equal(await pane.locator('.dx-subpage:visible').count(), 1, id);
+                assert.equal(await pane.locator('.dx-menubox').isVisible(), false);
+                assert.equal(await page.locator('#dxBarTitle').textContent(), label);
+                assert.equal((await page.locator('[data-back]').textContent()).trim(), `← กลับ${back}`);
+                assert.deepEqual(await layoutProblems(page, { overflow: true }), [], id);
+                await page.locator('[data-back]').click();
+                await pane.locator('.dx-menubox').waitFor();
+                assert.equal(await page.locator('#dxBarTitle').textContent(), back);
+                assert.equal(await page.evaluate(() => document.activeElement.dataset.subOpen), id, 'กลับมาแล้วโฟกัสการ์ดเดิม');
+            }
+        }
+    }));
+
+    test(`หน้าบ้านพัก (${name}): สัญญาเช่าเป็นการ์ดแยก มีป้ายแจ้งเตือน · กดช่องในสัญญาเช่าแล้วเปิดกล่องบันทึกได้`, { skip }, wrapRun(size, { saved: 'houses' }, async ({ page }) => {
+        const lease = page.locator('[data-sub-open="houses-lease"]');
+        await page.locator('#roomLease table').waitFor({ state: 'attached' });
+        assert.match(await lease.textContent(), /ถึงกำหนดแจ้ง 3/);
+        await lease.click();
         assert.deepEqual(await page.locator('#roomLease thead th').allTextContents(), ['ที่พัก / ยูนิต', 'หมดสัญญา', 'แจ้งยกเลิกเช่าล่วงหน้า 3 เดือน']);
         await page.locator('#roomLease [data-rx-cell]').first().click();
         await page.locator('dialog.rx-dialog[open]').waitFor();
@@ -109,56 +139,39 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
     }));
 }
 
-test('จำสถานะพับ/กางของแต่ละกล่อง: พับแล้วโหลดหน้าใหม่ยังพับอยู่ · กางกลับได้ · กล่องอื่นไม่ถูกกระทบ', { skip }, wrapRun({ width: 1280, height: 800 }, { saved: 'houses' }, async ({ page }) => {
-    const open = id => page.locator(`details[data-box="${id}"]`).evaluate(d => d.open);
-    const summary = id => page.locator(`details[data-box="${id}"] > summary`);
-    const all = async () => [await open('houses-all'), await open('houses-lease'), await open('houses-people')];
+test('งานที่ต้องติดตาม → ไปหน้าของรายการนั้นเลย · กลับหนึ่งชั้นเจอการ์ดของกล่องปลายทาง กลับอีกชั้นถึงหน้าโถง', { skip }, wrapRun({ width: 1280, height: 800 }, { saved: 'overview' }, async ({ page }) => {
+    const openTodo = async label => { await goto(page, 'overview'); await page.locator('[data-sub-open="ov-todo"]').click(); await page.locator('.dx-todo-item', { hasText: label }).click(); };
+    for (const [label, sub, menu] of [['ใกล้ถึงกำหนดแจ้งยกเลิกเช่า', 'houses-lease', 'บ้านพัก'], ['พนักงานที่ยังไม่ระบุที่พัก', 'houses-people', 'บ้านพัก'], ['ค่าเช่าล่วงหน้าเลยกำหนด', 'rx-rent', 'ค่าใช้จ่าย']]) {
+        await openTodo(label);
+        await page.locator(`.dx-subpage[data-box="${sub}"], .rx-page[data-box="${sub}"]`).waitFor();
+        assert.equal((await page.locator('[data-back]').textContent()).trim(), `← กลับ${menu}`);
+        await page.locator('[data-back]').click();
+        await page.waitForFunction(t => document.getElementById('dxBarTitle').textContent === t, menu);
+        await page.locator('[data-back]').click();
+        await page.locator('#dxHub').waitFor({ state: 'visible' });
+    }
+}));
+
+test('รีเฟรชในหน้าย่อยของบ้านพักแล้วอยู่หน้าเดิม · จัดหาบ้านพักใหม่แยกยูนิตตามช่วงงาน', { skip }, wrapRun({ width: 1280, height: 800 }, {}, async ({ page }) => {
+    await goto(page, 'houses');
+    await page.locator('[data-sub-open="houses-lease"]').click();
+    await page.reload();
     await page.locator('#roomLease table').waitFor();
-    assert.deepEqual(await all(), [true, true, false]);
-    await summary('houses-lease').click();
-    // กดหัวกล่องด้วยแป้นพิมพ์ (Enter) ก็พับ/กางได้
-    await summary('houses-people').focus(); await page.keyboard.press('Enter');
-    assert.deepEqual(await all(), [true, false, true]);
-    await page.waitForFunction(() => /"houses-people":true/.test(localStorage.getItem('accBoxes') || ''));
-    await page.reload(); await page.locator('details[data-box="houses-lease"]').waitFor();
-    assert.deepEqual(await all(), [true, false, true], 'โหลดหน้าใหม่แล้วต้องจำสถานะ');
-    await summary('houses-lease').click();
-    assert.equal(await open('houses-lease'), true);
-}));
-
-test('งานที่ต้องติดตาม → ไปหน้าและเปิดกล่องปลายทางให้ แม้กล่องนั้นพับไว้', { skip }, wrapRun({ width: 1280, height: 800 }, { saved: 'overview', boxes: { 'houses-lease': false, 'houses-people': false, 'rx-rent': false } }, async ({ page }) => {
-    await page.locator('.dx-todo-item').first().waitFor();
-    const open = id => page.locator(`details[data-box="${id}"]`).evaluate(d => d.open);
-    assert.equal(await open('houses-lease'), false);
-    await page.locator('.dx-todo-item', { hasText: 'ใกล้ถึงกำหนดแจ้งยกเลิกเช่า' }).click();
-    await page.locator('.dx-pane[data-pane="houses"]:not([hidden])').waitFor();
-    await page.waitForFunction(() => document.querySelector('details[data-box="houses-lease"]').open && document.querySelector('details[data-box="houses-all"]').open);
-    assert.equal(await page.locator('details[data-box="houses-lease"]').isVisible(), true);
-    await goto(page, 'overview');
-    await page.locator('.dx-todo-item', { hasText: 'ค่าเช่าล่วงหน้าเลยกำหนด' }).click();
-    await page.locator('.rx-page[data-box="rx-rent"]').waitFor();
-    await page.locator('[data-back]').click();
-    await page.locator('.rx-menu').waitFor();   // กลับหนึ่งชั้น = การ์ดค่าใช้จ่าย
-    await goto(page, 'overview');
-    await page.locator('.dx-todo-item', { hasText: 'พนักงานที่ยังไม่ระบุที่พัก' }).click();
-    await page.waitForFunction(() => document.querySelector('details[data-box="houses-people"]').open);
-    assert.equal(await open('houses-people'), true);
-}));
-
-test('หน้าภาพรวมและจัดหาบ้านพักใหม่เป็นกล่องพับได้ · พนักงานและผู้พักเป็นกล่องในหน้าบ้านพัก (ไม่มีเมนูแยกแล้ว)', { skip }, wrapRun({ width: 1280, height: 800 }, { saved: 'overview' }, async ({ page }) => {
-    await page.locator('.dx-todo-item').first().waitFor();
-    assert.deepEqual(await boxIds(page, 'overview'), ['ov-kpi', 'ov-todo', 'ov-status']);
-    assert.deepEqual(await boxIds(page, 'sourcing'), ['sourcing-flow']);
-    assert.equal(await page.locator('details[data-box="sourcing-flow"] #accommodationFlow').count(), 1);
-    assert.equal(await page.locator('[data-hub="people"]').count(), 0, 'ไม่มีกล่องแยกของพนักงานและผู้พักบนหน้าโถง');
-    assert.equal(await page.locator('details[data-box="houses-people"] #asResults').count(), 1, 'ค้นหาพนักงาน/ที่พักอยู่ในกล่องพนักงานและผู้พัก');
-    await page.locator('details[data-box="ov-kpi"] > summary').click();
-    assert.equal(await page.locator('details[data-box="ov-kpi"]').evaluate(d => d.open), false);
-    // เหตุการณ์ toggle มาช้ากว่าการคลิก — รอให้จำสถานะก่อน ไม่งั้นเทสต์แข่งกับเบราว์เซอร์
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('accBoxes') || '{}')['ov-kpi'] === false);
-    // วาดภาพรวมใหม่ (ข้อมูลมาใหม่) ต้องคงสถานะพับ
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('ro-expense-alerts', { detail: { count: 0, alerts: [], stats: { unpaid: 1, rentOver: 0, airOver: 0, noticeDue: 0, paid: 1, total: 2, monthLabel: 'ธ.ค. 2569', cats: [] } } })));
-    assert.equal(await page.locator('details[data-box="ov-kpi"]').evaluate(d => d.open), false, 'วาดใหม่แล้วต้องไม่กางเอง');
+    assert.equal(await page.locator('#dxBarTitle').textContent(), 'สัญญาเช่า (รายปี)');
+    await page.evaluate(() => {
+        const rooms = ['รอเข้าตรวจสอบก่อนวางมัดจำ', 'วางจองแล้ว', 'รอทำสัญญา', 'สถานะที่ไม่รู้จัก', 'ทำสัญญาแล้ว'].map((status, i) => ({ no: i + 1, project: 'อาคาร', unit: 'U' + i, status }));
+        window.dispatchEvent(new CustomEvent('ro-data', { detail: { rooms, counts: {} } }));
+    });
+    await goto(page, 'sourcing');
+    for (const [id, count] of [['sf-check', 1], ['sf-deposit', 1], ['sf-contract', 2]]) {
+        const tile = page.locator(`[data-sub-open="${id}"]`);
+        assert.match(await tile.textContent(), new RegExp(`${count} ยูนิต`));
+        await tile.click();
+        await page.locator('#accommodationFlow .fl-card').first().waitFor();
+        assert.equal(await page.locator('#accommodationFlow .fl-card').count(), count, id);
+        await page.locator('[data-back]').click();
+        await tile.waitFor();
+    }
 }));
 
 test('ความเร็ว: ตาราง 150 ยูนิตกับรายการ 2,250 รายการ วาดใหม่ (เปลี่ยนตัวกรอง/พิมพ์ค้นหา) เร็วพอ · พิมพ์ค้นหาถูกหน่วงไม่วาดทุกตัวอักษร', { skip }, async () => {
@@ -196,7 +209,7 @@ test('การ์ดพอดีกับข้อความและข้�
     };
     await check('.dx-hub-card', 4);
     await goto(page, 'exp');
-    await check('.rx-tile', 3);
+    await check('#roomExpenses .rx-tile', 3);
     await page.locator('.rx-tile').first().click();
     assert.equal(await page.locator('.rx-page[data-box="rx-util"] .rx-unit b').first().evaluate(el => getComputedStyle(el).fontSize), '16px');
 }));

@@ -1,5 +1,5 @@
 // หน้า "ห้องพักพนักงาน" แบบหน้าโถง: เปิดมาเห็นกล่องโล่งๆ 4 กล่อง (ค่าใช้จ่าย · บ้านพัก · จัดหาบ้านพักใหม่ · ภาพรวม)
-// กดกล่องไหนค่อยเข้าไปเห็นรายการของกล่องนั้น (เป็นกล่องพับได้ย่อยๆ) · มีปุ่ม "กลับหน้าโถง" (และปุ่มย้อนกลับของเบราว์เซอร์/มือถือใช้ได้)
+// กดกล่องไหนจะเจอการ์ดรายการย่อยของกล่องนั้น กดการ์ดแล้วเปิดเป็นหน้าเต็ม · มีปุ่มกลับ (และปุ่มย้อนกลับของเบราว์เซอร์/มือถือใช้ได้)
 (() => {
     const layout = document.querySelector('.accommodation-layout');
     const head = document.querySelector('.as-head');
@@ -25,29 +25,51 @@
     wrap.innerHTML = '<div class="dx-hub" id="dxHub" aria-label="เลือกงาน"></div><div class="dx-pagebar" id="dxBar" hidden><button type="button" class="dx-back" data-back>← กลับหน้าโถง</button><h2 class="dx-bar-title" id="dxBarTitle" tabindex="-1"></h2></div><div class="dx-panes"></div>';
     dash.after(wrap);
     const AB = window.AccBox;
-    const housesBoxes = () => [
-        // ภาพรวมห้องพักทั้งหมด + สัญญาเช่า (รายปี) อยู่กล่องเดียวกัน
-        AB.wrap('houses-all', 'ภาพรวมห้องพักทั้งหมด', [$('roomOverview'), AB.wrap('houses-lease', 'สัญญาเช่า (รายปี) — แจ้งยกเลิกล่วงหน้า 3 เดือน', [$('roomLease')], { nested: true })]),
-        AB.wrap('houses-people', 'พนักงานและผู้พัก', [$('asStats'), head.querySelector('.as-filters'), head.querySelector('.as-toolbar'), $('asResults'), $('roomChecks')], { open: false }),
-        buildingFold()
+    const stages = window.AccFlowStages;   // ช่วงงานของการจัดหาบ้านพัก (accommodation-flow.js)
+    // การ์ดรายการย่อยของแต่ละกล่อง: [id, ไอคอน, ชื่อ, คำอธิบาย] · ค่าใช้จ่ายสร้างการ์ดเองใน accommodation-expenses.js
+    const SUBS = {
+        houses: [
+            ['houses-all', '🏘️', 'ภาพรวมห้องพักทั้งหมด', 'ทะเบียนห้องและผู้พักของทุกยูนิต'],
+            ['houses-lease', '📄', 'สัญญาเช่า (รายปี)', 'วันหมดสัญญา · แจ้งยกเลิกล่วงหน้า 3 เดือน'],
+            ['houses-people', '👥', 'พนักงานและผู้พัก', 'ค้นหาพนักงาน · ตรวจกับส่วนกลางและอินเทอร์เน็ต'],
+            ['houses-buildings', '🏢', 'สรุปรายตึก', 'จำนวนชั้น / ห้อง / พนักงานของแต่ละตึก']
+        ],
+        sourcing: stages.list.map(s => [s.id, s.icon, s.label, s.desc]),
+        overview: [
+            ['ov-kpi', '🔢', 'ตัวเลขสำคัญ', 'ยูนิต · ห้อง · ค่าเช่า · ผู้พัก'],
+            ['ov-todo', '📝', 'งานที่ต้องติดตาม', 'รายการค้าง กดเพื่อไปจัดการ'],
+            ['ov-status', '📈', 'สถานะและค่าใช้จ่าย', 'สถานะยูนิต · สัญญาใกล้หมด · ค่าใช้จ่ายเดือนนี้']
+        ]
+    };
+    const menuOf = key => {
+        const box = document.createElement('section');
+        box.className = 'rx dx-menubox';
+        box.innerHTML = `<div class="dx-menu" data-count="${SUBS[key].length}" aria-label="เลือกรายการ">${SUBS[key].map(([id, icon, label, desc]) => `<button type="button" class="rx-tile" data-sub-open="${id}"><span class="rx-tile-ico" aria-hidden="true">${icon}</span><b>${esc(label)}</b><small>${esc(desc)}</small><span class="rx-tile-badges"></span></button>`).join('')}</div>`;
+        return box;
+    };
+    const subPage = (id, label, nodes, sheet = false) => {
+        const page = document.createElement('section');
+        page.className = `dx-subpage${sheet ? ' dx-sheet' : ''}`;
+        page.dataset.box = id; page.setAttribute('aria-label', label);
+        page.append(...nodes.filter(Boolean));
+        return page;
+    };
+    const housesNodes = () => [
+        menuOf('houses'),
+        subPage('houses-all', 'ภาพรวมห้องพักทั้งหมด', [$('roomOverview')]),
+        subPage('houses-lease', 'สัญญาเช่า (รายปี)', [$('roomLease')]),
+        subPage('houses-people', 'พนักงานและผู้พัก', [$('asStats'), head.querySelector('.as-filters'), head.querySelector('.as-toolbar'), $('asResults'), $('roomChecks')], true),
+        subPage('houses-buildings', 'สรุปรายตึก', [document.querySelector('.accommodation-shell')], true)
     ];
     // ลำดับ = ลำดับกล่องบนหน้าโถง
     const TABS = [
         { key: 'exp', icon: '💳', label: 'ค่าใช้จ่าย', desc: 'น้ำ ไฟ แก๊ส ค่าอื่นๆ · ค่าเช่าล่วงหน้า · รอบล้างแอร์', nodes: () => [$('roomExpenses')] },
-        { key: 'houses', icon: '🏠', label: 'บ้านพัก', desc: 'ภาพรวมห้องพัก · สัญญาเช่ารายปี · พนักงานและผู้พัก', nodes: housesBoxes },
-        { key: 'sourcing', icon: '🧭', label: 'จัดหาบ้านพักใหม่', desc: 'ติดตามขั้นตอนที่พักใหม่', nodes: () => [AB.wrap('sourcing-flow', 'จัดหาบ้านพักใหม่ — ติดตามขั้นตอน', [$('accommodationFlow')])] },
-        { key: 'overview', icon: '📊', label: 'ภาพรวม', desc: 'ตัวเลขสำคัญ · งานที่ต้องติดตาม', nodes: () => [dash] }
+        { key: 'houses', icon: '🏠', label: 'บ้านพัก', desc: 'ภาพรวมห้องพัก · สัญญาเช่ารายปี · พนักงานและผู้พัก', nodes: housesNodes },
+        { key: 'sourcing', icon: '🧭', label: 'จัดหาบ้านพักใหม่', desc: 'ติดตามขั้นตอนที่พักใหม่', nodes: () => [menuOf('sourcing'), subPage('sf', 'ติดตามขั้นตอน', [$('accommodationFlow')])] },
+        { key: 'overview', icon: '📊', label: 'ภาพรวม', desc: 'ตัวเลขสำคัญ · งานที่ต้องติดตาม', nodes: () => [menuOf('overview'), dash] }
     ];
     // ชื่อหน้ารุ่นก่อน (ใช้กับลิงก์ ?page=) → ไปยังกล่องใหม่ที่ตรงกัน (พนักงานและผู้พักเป็นกล่องในหน้าบ้านพัก)
     const LEGACY_KEY = { units: 'houses', ledger: 'sourcing', checks: 'houses', people: 'houses' };
-    // การ์ดสรุปรายตึก (ส่วนเดิม) → พับเก็บไว้ในหน้า "บ้านพัก" กดเพื่อเปิด
-    function buildingFold() {
-        const shell = document.querySelector('.accommodation-shell');
-        if (!shell) return null;
-        const fold = AB.wrap('houses-buildings', 'สรุปรายตึก', [shell], { sub: 'การ์ดจำนวนชั้น / ห้อง / พนักงานของแต่ละตึก', open: false });
-        fold.classList.add('dx-fold');
-        return fold;
-    }
     const hub = $('dxHub'), bar = $('dxBar'), barTitle = $('dxBarTitle'), panes = wrap.querySelector('.dx-panes');
     hub.innerHTML = TABS.map(t => `<button type="button" class="dx-hub-card" data-hub="${t.key}"><span class="dx-hub-ico" aria-hidden="true">${t.icon}</span><b>${esc(t.label)}</b><small>${esc(t.desc)}</small><span class="dx-hub-badges"></span></button>`).join('');
     for (const t of TABS) {
@@ -68,8 +90,13 @@
             return restore;
         } catch { return false; }
     };
-    // sub: หน้าของรายการย่อยในหน้าค่าใช้จ่าย (rx-util / rx-rent / rx-air) · ไม่มี = หน้าการ์ด 3 ใบ
-    const subTitle = (key, sub) => (key === 'exp' && sub && window.AccExpensePages?.[sub]) || '';
+    // sub: หน้าของรายการย่อย (การ์ดที่กด) · ไม่มี = หน้าการ์ดของกล่องนั้น
+    const subTitle = (key, sub) => {
+        if (!sub) return '';
+        if (key === 'exp') return window.AccExpensePages?.[sub] || '';
+        return SUBS[key]?.find(s => s[0] === sub)?.[2] || '';
+    };
+    const labelOf = key => TABS.find(t => t.key === key).label;
     function show(key, scroll, focus, sub) {
         key = LEGACY_KEY[key] || key;
         if (key !== 'hub' && !TABS.some(t => t.key === key)) key = 'hub';
@@ -79,19 +106,25 @@
         state.sub = title ? sub : '';
         try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ dx: key, sub: state.sub })); } catch { /* จำไม่ได้ก็แค่กลับหน้าโถงตอนรีเฟรช */ }
         if (state.sub) layout.dataset.sub = state.sub; else delete layout.dataset.sub;
-        bar.querySelector('[data-back]').textContent = state.sub ? '← กลับค่าใช้จ่าย' : '← กลับหน้าโถง';
+        bar.querySelector('[data-back]').textContent = state.sub ? `← กลับ${labelOf(key)}` : '← กลับหน้าโถง';
+        if (key === 'sourcing' && state.sub) window.dispatchEvent(new CustomEvent('fl-stage', { detail: state.sub }));
         layout.dataset.view = key === 'hub' ? 'hub' : 'page';   // หน้าโถงซ่อนแถบปุ่มเครื่องมือด้านบนให้โล่ง (CSS)
         hub.hidden = key !== 'hub';
         bar.hidden = key === 'hub';
         panes.querySelectorAll('.dx-pane').forEach(p => { p.hidden = p.dataset.pane !== key; });
-        if (key !== 'hub') barTitle.textContent = title || TABS.find(t => t.key === key).label;
+        if (key !== 'hub') barTitle.textContent = title || labelOf(key);
         if (scroll) wrap.scrollIntoView({ block: 'start' });
-        const tile = !state.sub && fromSub && key === 'exp' ? panes.querySelector(`[data-sub-open="${fromSub}"]`) : null;   // กลับจากหน้าย่อย → โฟกัสการ์ดเดิม
+        const tile = !state.sub && fromSub && from === key ? panes.querySelector(`[data-sub-open="${fromSub}"]`) : null;   // กลับจากหน้าย่อย → โฟกัสการ์ดเดิม
         if (focus) (key === 'hub' ? hub.querySelector(`[data-hub="${from}"]`) || hub.querySelector('[data-hub]') : tile || barTitle)?.focus({ preventScroll: !scroll });
     }
     // ประวัติเบราว์เซอร์ (ไม่เปลี่ยนที่อยู่หน้า จึงไม่ชนกับเส้นทางของพอร์ทัล): เข้ากล่อง = เพิ่ม 1 รายการ · ปุ่มย้อนกลับของเบราว์เซอร์/มือถือ = กลับหน้าโถง
     const stateOf = () => { try { return history.state && history.state.dx; } catch { return null; } };
+    let pending = null;   // ปลายทางที่รอไปต่อ หลังถอยออกจากหน้าย่อยเดิม
     function enter(key, focus = true, sub = '') {
+        // ข้ามจากหน้าย่อยไปที่อื่น: ถอยกลับไปหน้าการ์ดก่อน แล้วค่อยแทนที่ — ปุ่มกลับจะได้ตรงกับข้อความบนปุ่มเสมอ
+        try {
+            if (history.state?.sub) { const waiting = pending; pending = [key, focus, sub]; if (!waiting) history.back(); return; }
+        } catch { pending = null; }
         try {
             stateOf() && stateOf() !== 'hub' ? history.replaceState({ dx: key }, '') : history.pushState({ dx: key }, '');
             if (sub) history.pushState({ dx: key, sub }, '');   // ย้อนกลับจากหน้าย่อยจะเจอหน้าการ์ดก่อน แล้วค่อยถึงหน้าโถง
@@ -99,14 +132,18 @@
         show(key, true, focus, sub);
     }
     function openSub(sub) {
-        try { history.pushState({ dx: 'exp', sub }, ''); } catch { /* ไม่มีประวัติก็ใช้ปุ่มในหน้าได้ */ }
-        show('exp', true, true, sub);
+        const key = state.tab;
+        try { history.pushState({ dx: key, sub }, ''); } catch { /* ไม่มีประวัติก็ใช้ปุ่มในหน้าได้ */ }
+        show(key, true, true, sub);
     }
     function back() {
         if (stateOf() && stateOf() !== 'hub') { try { history.back(); return; } catch { /* ใช้ทางสำรอง */ } }
-        show(state.sub ? 'exp' : 'hub', true, true);
+        show(state.sub ? state.tab : 'hub', true, true);
     }
-    window.addEventListener('popstate', () => show(stateOf() && stateOf() !== 'hub' ? stateOf() : 'hub', true, true, history.state?.sub));
+    window.addEventListener('popstate', () => {
+        if (pending) { const next = pending; pending = null; enter(...next); return; }
+        show(stateOf() && stateOf() !== 'hub' ? stateOf() : 'hub', true, true, history.state?.sub);
+    });
     panes.addEventListener('click', e => { const tile = e.target.closest('[data-sub-open]'); if (tile) openSub(tile.dataset.subOpen); });
     hub.addEventListener('click', e => { const card = e.target.closest('[data-hub]'); if (card) enter(card.dataset.hub); });
     bar.addEventListener('click', e => { if (e.target.closest('[data-back]')) back(); });
@@ -161,7 +198,10 @@
         const hubSourcing = hub.querySelector('[data-hub="sourcing"] .dx-hub-badges'); if (hubSourcing) hubSourcing.innerHTML = inProgress ? AB.badge(`${num(inProgress)} ยูนิตระหว่างจัดหา`, 'warn') : AB.badge('✓ เรียบร้อย', 'ok');
         AB.setBadges('houses-all', reviews ? AB.badge(`รอตรวจ ${reviews}`, 'warn') : '');
         AB.setBadges('houses-people', peopleIssues ? AB.badge(`ต้องตรวจ ${peopleIssues}`, 'bad') : AB.badge('✓ เรียบร้อย', 'ok'));
-        AB.setBadges('sourcing-flow', rooms.length - contracted.length ? AB.badge(`${rooms.length - contracted.length} ยูนิต`, 'warn') : '');
+        for (const stage of stages.list) {
+            const n = rooms.filter(r => r.status !== STATUS_LIST[0] && stages.of(r.status) === stage.id).length;
+            AB.setBadges(stage.id, n ? AB.badge(`${num(n)} ยูนิต`, 'warn') : AB.badge('✓ ไม่มียูนิตค้าง', 'ok'));
+        }
 
         // กล่องย่อย 1: สถานะยูนิต 9 ขั้น
         const byStatus = STATUS_LIST.map(st => [st, rooms.filter(r => r.status === st).length]);
@@ -185,27 +225,28 @@
             s && ['ใกล้ถึงกำหนดแจ้งยกเลิกเช่า', s.noticeDue, 'houses', 'houses-lease'],
             ['สัญญาจะหมดภายใน 90 วัน', expiringSoon, 'houses', 'houses-lease'],
             ['ยูนิตที่รอตรวจสอบข้อมูล', reviews, 'houses', 'houses-all'],
-            ['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา', rooms.length - contracted.length, 'sourcing', 'sourcing-flow'],
+            ['ยูนิตที่ยังอยู่ระหว่างจัดหา/ทำสัญญา', rooms.length - contracted.length, 'sourcing', ''],
             ['ข้อมูลไม่ตรงกับส่วนกลาง/อินเทอร์เน็ต', checkIssues, 'houses', 'houses-people'],
             ['พนักงานที่ยังไม่ระบุที่พัก', c.employeesWithoutRoom || 0, 'houses', 'houses-people']
         ].filter(Boolean);
         const open = todos.filter(t => t[1] > 0);
         const hubOverview = hub.querySelector('[data-hub="overview"] .dx-hub-badges'); if (hubOverview) hubOverview.innerHTML = open.length ? AB.badge(`งานที่ต้องติดตาม ${num(open.length)}`, 'bad') : AB.badge('✓ ไม่มีงานค้าง', 'ok');
         const todoGrid = `<div class="dx-todo-grid">${todos.map(([label, n, page, boxId]) => `<button type="button" class="dx-todo-item ${n > 0 ? 'is-open' : 'is-clear'}" data-go="${page}"${boxId ? ` data-box="${boxId}"` : ''}><b>${num(n)}</b><span>${esc(label)}</span></button>`).join('')}</div>`;
-        // หน้าภาพรวมเป็นกล่องพับได้: ตัวเลขสำคัญ · งานที่ต้องติดตาม · สถานะยูนิต/สัญญา/ค่าใช้จ่าย
-        dash.innerHTML = AB.html({ id: 'ov-kpi', title: 'ตัวเลขสำคัญ', body: `<div class="dx-kpis">${kpis}</div>` })
-            + AB.html({ id: 'ov-todo', title: 'งานที่ต้องติดตาม', sub: open.length ? 'กดรายการเพื่อไปที่หน้าและกล่องที่เกี่ยวข้อง' : '', badges: open.length ? AB.badge(`${num(open.length)} เรื่อง`, 'bad') : AB.badge('✓ ไม่มีงานค้าง', 'ok'), body: todoGrid })
-            + AB.html({ id: 'ov-status', title: 'สถานะยูนิต · สัญญา · ค่าใช้จ่ายเดือนนี้', body: `<div class="dx-panels"><article class="dx-panel">${p1}</article><article class="dx-panel">${p3}</article><article class="dx-panel" data-go="exp" data-box="rx-util" title="ดูรายละเอียดค่าใช้จ่าย">${p4}</article></div>` });
+        // หน้าย่อยของภาพรวม: ตัวเลขสำคัญ · งานที่ต้องติดตาม · สถานะยูนิต/สัญญา/ค่าใช้จ่าย
+        AB.setBadges('ov-todo', open.length ? AB.badge(`${num(open.length)} เรื่อง`, 'bad') : AB.badge('✓ ไม่มีงานค้าง', 'ok'));
+        const part = (id, label, body) => `<section class="dx-subpage" data-box="${id}" aria-label="${label}">${body}</section>`;
+        dash.innerHTML = part('ov-kpi', 'ตัวเลขสำคัญ', `<div class="dx-kpis">${kpis}</div>`)
+            + part('ov-todo', 'งานที่ต้องติดตาม', todoGrid)
+            + part('ov-status', 'สถานะและค่าใช้จ่าย', `<div class="dx-panels"><article class="dx-panel">${p1}</article><article class="dx-panel">${p3}</article><article class="dx-panel" data-go="exp" data-box="rx-util" title="ดูรายละเอียดค่าใช้จ่าย">${p4}</article></div>`);
     }
     dash.addEventListener('click', e => {
         const st = e.target.closest('[data-status]');
-        if (st) { enter('houses'); AB.open('houses-all', false); setTimeout(() => document.querySelector(`#roomOverview [data-ro-filter="st:${CSS.escape(st.dataset.status)}"]`)?.click(), 50); return; }
+        if (st) { enter('houses', true, 'houses-all'); setTimeout(() => document.querySelector(`#roomOverview [data-ro-filter="st:${CSS.escape(st.dataset.status)}"]`)?.click(), 50); return; }
         const retry = e.target.closest('[data-retry]');
         if (retry) { state.error = ''; render(); document.querySelector('#roomOverview [data-ro-refresh]')?.click(); return; }   // ใช้ปุ่มรีเฟรชของทะเบียนห้อง = เส้นทางโหลดเดียวกัน
         const go = e.target.closest('[data-go]');
         if (!go) return;
-        if (go.dataset.go === 'exp') return enter('exp', true, go.dataset.box);   // ค่าใช้จ่าย: ไปหน้าของรายการนั้นเลย
-        enter(go.dataset.go); if (go.dataset.box) setTimeout(() => AB.open(go.dataset.box), 30);   // เปิดกล่องปลายทางให้ด้วย (ถ้าพับไว้)
+        enter(go.dataset.go, true, go.dataset.box || '');   // ไปหน้าของรายการนั้นเลย (ไม่ระบุ = หน้าการ์ดของกล่อง)
     });
     window.addEventListener('ro-data', e => { state.ro = e.detail; state.error = ''; render(); });
     window.addEventListener('ro-error', e => { if (!state.ro) { state.error = e.detail?.message || 'โหลดไม่สำเร็จ'; render(); } });   // มีข้อมูลเดิมอยู่แล้ว = คงภาพเดิมไว้ ไม่ทับด้วยข้อผิดพลาด

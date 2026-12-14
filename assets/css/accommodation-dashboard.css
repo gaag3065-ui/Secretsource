@@ -54,14 +54,27 @@
 @media (max-width: 640px) { .dx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dx-panels { grid-template-columns: 1fr; } }
 /* มือถือ: เมนูตรึงบนจอเป็นแถวเดียวเลื่อนซ้าย-ขวาได้ (เดิมพับ 3 แถวกินพื้นที่จอ) */
 
-.dx-fold { margin: 14px 0; background: #fff; border: 1px solid #e3e0d6; border-radius: 14px; }
-.dx-fold > summary { cursor: pointer; list-style: none; padding: 14px 18px; display: flex; align-items: baseline; gap: 12px; }
-.dx-fold > summary::-webkit-details-marker { display: none; }
-.dx-fold > summary::before { content: '▸'; color: #6c7280; }
-.dx-fold[open] > summary::before { content: '▾'; }
-.dx-fold > summary b { font-size: 16px; }
-.dx-fold > summary span { font-size: 12px; color: #6c7280; }
-.dx-fold > .accommodation-shell { padding: 0 12px 12px; }
+/* การ์ดรายการย่อยของแต่ละกล่อง (หน้าตาเดียวกับหน้าค่าใช้จ่าย) */
+.dx-menu { display: grid; grid-template-columns: repeat(3, minmax(0, 340px)); justify-content: center; gap: 14px; }
+.dx-menu[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 340px)); }
+.accommodation-layout[data-sub] .dx-menubox { display: none; }
+@media (max-width: 1250px) { .dx-menu[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 340px)); } }
+@media (max-width: 1000px) { .dx-menu, .dx-menu[data-count="4"] { grid-template-columns: minmax(0, 360px); gap: 12px; } }
+
+/* หน้าย่อย: แสดงเฉพาะหน้าที่ตรงกับการ์ดที่กด */
+.dx-subpage { display: none; min-width: 0; overflow-wrap: anywhere; }
+.accommodation-layout[data-sub="houses-all"] .dx-subpage[data-box="houses-all"],
+.accommodation-layout[data-sub="houses-lease"] .dx-subpage[data-box="houses-lease"],
+.accommodation-layout[data-sub="houses-people"] .dx-subpage[data-box="houses-people"],
+.accommodation-layout[data-sub="houses-buildings"] .dx-subpage[data-box="houses-buildings"],
+.accommodation-layout[data-sub="ov-kpi"] .dx-subpage[data-box="ov-kpi"],
+.accommodation-layout[data-sub="ov-todo"] .dx-subpage[data-box="ov-todo"],
+.accommodation-layout[data-sub="ov-status"] .dx-subpage[data-box="ov-status"],
+.accommodation-layout[data-sub^="sf-"] .dx-subpage[data-box="sf"] { display: flex; flex-direction: column; gap: 12px; min-height: calc(100vh - 110px); }
+.dx-subpage > .ro, .dx-subpage > .rx, .dx-subpage > .fl { margin: 0; }
+.dx-subpage > .ro > .ro-head h2 { display: none; }   /* ชื่อหน้าอยู่ที่แถบบนแล้ว */
+.dx-sheet { padding: 16px; background: #fff; border: 1px solid var(--as-line, #e1e7ea); border-radius: 16px; }
+@media (max-width: 640px) { .dx-sheet { padding: 10px; } }
 
 /* ---- Skeleton (สถานะกำลังโหลด) ใช้ร่วมกันทุกแท็บ — ขนาดคงที่ ไม่ทำให้หน้ากระโดด ---- */
 .sk { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: #fff; border: 1px solid #e3e0d6; border-radius: 12px; min-width: 0; overflow: hidden; }
