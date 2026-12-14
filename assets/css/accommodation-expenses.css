@@ -223,3 +223,17 @@ button[data-rx-confirm]:disabled { opacity: .45; cursor: not-allowed; }
 /* ชื่อที่พักในหน้ารายการค่าใช้จ่าย: ใหญ่ขึ้นให้อ่านง่าย */
 .rx-page .rx-unit b { font-size: 16px; line-height: 1.4; }
 .rx-page .rx-unit small { font-size: 12.5px; }
+.rx-diff { display: block; color: #9a3412; font-size: 11px; line-height: 1.35; }
+.rx-t-cycle button.rx-chip small { overflow-wrap: anywhere; }
+.rx-chip small.rx-why { display: block; overflow-wrap: anywhere; }
+span.rx-chip b { font-weight: inherit; }
+/* มือถือ: ตารางรอบจ่าย/ล้างแอร์/สัญญาเช่า ต้องเห็นสถานะโดยไม่ต้องเลื่อนข้าง — ชื่อที่พักตัดบรรทัดได้ */
+@media (max-width: 600px) {
+  .rx-table.rx-t-cycle { min-width: 0; width: 100%; table-layout: fixed; }
+  .rx-t-cycle th, .rx-t-cycle td { padding-left: 6px; padding-right: 6px; overflow-wrap: anywhere; white-space: normal; }
+  .rx-t-cycle .rx-unit { display: block; }
+  .rx-t-cycle .rx-unit b, .rx-t-cycle .rx-unit small { display: block; white-space: normal; overflow-wrap: anywhere; }
+  .rx-page .rx-t-cycle .rx-unit b { font-size: 13.5px; }
+  .rx-t-cycle button.rx-chip, .rx-t-cycle span.rx-chip { min-width: 0; white-space: normal; }
+  .rx-t-cycle .rx-chip b, .rx-t-cycle .rx-chip small { white-space: normal; overflow-wrap: anywhere; }
+}

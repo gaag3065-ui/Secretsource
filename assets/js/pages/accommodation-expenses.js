@@ -184,10 +184,39 @@
         return { tone: rec.status === 'ไม่มีรายการ' ? 'na' : done ? 'ok' : (cat === 'gas_recv' ? 'warn' : 'bad'), text: rec.status === 'ไม่มีรายการ' ? '–' : (done ? '✓ ' : '') + rec.status, sub: [cat === 'other' ? otherKind(rec) : '', money, rec.date].filter(Boolean).join(' · '), alert: done || rec.status === 'ไม่มีรายการ' ? '' : cat, edit: { u, cat, period: state.month, rec } };
     }
     // รอบ (ค่าเช่าล่วงหน้า / ล้างแอร์): ครบกำหนดทุก N เดือนนับจากวันเริ่ม — ดูรอบล่าสุดที่ถึง (หรือใกล้ถึงภายใน 30 วัน)
-    function cycleCell(u, cat, cycle) {
+    // งวดจริงจากแท็บ "สัญญาเช่า" / "ตารางล้างแอร์" ของไฟล์ทะเบียน — จ่าย/ทำแล้วเมื่อไฟล์ระบุ หรือบันทึกไว้จากหน้าเว็บ
+    const SHEET_TAB = { rent_adv: 'สัญญาเช่า', aircon: 'ตารางล้างแอร์' };
+    const sortKey = d => { const x = parseDmy(d); return x ? iso(x) : ''; };
+    function scheduleCell(u, cat, sched) {
+        const today = parseIso(state.data.today);
+        const [doneWord, openWord] = state.data.cats[cat].states;
+        const items = sched.items.map(x => {
+            const due = parseDmy(x.date), rec = recsOf(u.no, cat, iso(due));
+            return { n: x.n, due, rec, done: rec ? rec.status === doneWord : x.done };
+        }).sort((a, b) => a.due - b.due);
+        const open = items.filter(x => !x.done), next = open[0], paid = items.filter(x => x.done && (!next || x.due < next.due)).pop();
+        const old = sched.end && sortKey(u.end) > sortKey(sched.end) ? ' · ตารางยังเป็นสัญญาเก่า (หมด ' + sched.end + ')' : '';
+        const editOf = x => ({ u, cat, period: iso(x.due), rec: x.rec, due: x.due });
+        // มีช่องวันที่ที่อ่านไม่ได้ → ห้ามสรุปว่าจ่าย/ทำครบ
+        const bad = sched.unreadable ? ` · มีวันที่งวดอ่านไม่ได้ ${sched.unreadable} ช่อง` : '';
+        const unsure = x => ({ tone: 'warn', text: 'ตรวจวันที่งวด', sub: `แท็บ "${SHEET_TAB[cat]}" มีวันที่งวดอ่านไม่ได้ ${sched.unreadable} ช่อง`, edit: x ? editOf(x) : null, alert: cat + ':check', noData: true });
+        if (bad && (!next || daysBetween(today, next.due) > 30)) return unsure(next || items[items.length - 1]);
+        if (!next) { const last = items[items.length - 1]; return { tone: 'ok', text: `✓ ${doneWord}ครบทุกงวด`, sub: `งวดที่ ${last.n} · ${dmy(last.due)}${old}`, edit: editOf(last) }; }
+        const days = daysBetween(today, next.due), head = `งวดที่ ${next.n} · ${dmy(next.due)}`;
+        const late = open.filter(x => x.due < today).length;
+        if (days < 0) return { tone: 'bad', text: `เลยกำหนด ${-days} วัน`, sub: `${head} · ${openWord}${late > 1 ? ` · ค้าง ${late} งวด` : ''}${old}${bad}`, alert: cat + ':over', edit: editOf(next) };
+        if (days <= 30) return { tone: 'warn', text: days === 0 ? 'ครบกำหนดวันนี้' : `อีก ${days} วัน`, sub: `${head} · ${openWord}${old}${bad}`, alert: cat + ':soon', edit: editOf(next) };
+        if (paid) return { tone: 'ok', text: `✓ ${doneWord}`, sub: `งวดที่ ${paid.n} · ถัดไป ${dmy(next.due)}${old}`, edit: editOf(paid) };
+        return { tone: 'na', text: `ถัดไป ${dmy(next.due)}`, sub: `งวดที่ ${next.n}${old}`, edit: editOf(next) };
+    }
+    function cycleCell(u, cat, cycle, sched) {
+        if (sched?.items?.length) return scheduleCell(u, cat, sched);
+        if (sched?.unreadable) return { tone: 'warn', text: 'ตรวจวันที่งวด', sub: `แท็บ "${SHEET_TAB[cat]}" มีวันที่งวดอ่านไม่ได้ ${sched.unreadable} ช่อง`, edit: null, alert: cat + ':check', noData: true };
+        if (sched === null) return { tone: 'na', text: 'อ่านตารางงวดไม่ได้', sub: `ตรวจแท็บ "${SHEET_TAB[cat]}" ในไฟล์ทะเบียน`, edit: null, noData: true };
+        if (sched && !cycle.months) return { tone: 'na', text: 'ไม่มีข้อมูลงวด', sub: sched.found ? `ยังไม่ลงวันที่งวดในแท็บ "${SHEET_TAB[cat]}"` : `ยังไม่มียูนิตนี้ในแท็บ "${SHEET_TAB[cat]}"`, edit: null, noData: true };
         const today = parseIso(state.data.today);
         const start = parseDmy(cycle.start);
-        if (cat === 'rent_adv' && !parseDmy(u.end)) return { tone: 'na', text: 'ยังไม่มีข้อมูลสัญญา', sub: 'ระบุวันสัญญาในทะเบียนก่อน', edit: null };
+        if (cat === 'rent_adv' && !parseDmy(u.end)) return { tone: 'na', text: 'ยังไม่มีข้อมูลสัญญา', sub: 'ระบุวันสัญญาในทะเบียนก่อน', edit: null, noData: true };
         if (!start || !cycle.months) return { tone: 'na', text: 'ยังไม่ตั้งรอบ', edit: null };
         let k = 0;
         while (addMonths(start, (k + 1) * cycle.months) <= new Date(today.getTime() + 30 * DAY)) k++;
@@ -235,8 +264,8 @@
         const rows = units.map(u => {
             const cells = {};
             for (const cat of MONTH_CATS) cells[cat] = monthCell(u, cat);
-            cells.rent_adv = cycleCell(u, 'rent_adv', u.rentCycle);
-            cells.aircon = cycleCell(u, 'aircon', u.airCycle);
+            cells.rent_adv = cycleCell(u, 'rent_adv', u.rentCycle, u.rentSched);
+            cells.aircon = cycleCell(u, 'aircon', u.airCycle, u.airSched);
             cells.notice = noticeCell(u);
             const flagged = Object.values(cells).some(c => c.alert);
             return { u, cells, flagged };
@@ -272,7 +301,7 @@
             return `<button type="button" class="rx-mstep${m === state.month ? ' is-selected' : ''}${m === current ? ' is-current' : ''}" data-rx-goto="${m}"><small>${tag}</small><b>${esc(monthLabel(m))}</b><span class="rx-bar"><i style="width:${pct}%"></i></span><em>${esc(text)}</em></button>`;
         }).join('');
         const chipHtml = (c, key) => {
-            if (!c.edit) return `<span class="rx-chip is-${c.tone}">${esc(c.text)}</span>`;
+            if (!c.edit) return `<span class="rx-chip is-${c.tone}"><b>${esc(c.text)}</b>${c.sub ? `<small class="rx-why">${esc(c.sub)}</small>` : ''}</span>`;
             state.cells.push(c.edit);
             return `<button type="button" class="rx-chip is-${c.tone}" data-rx-cell="${state.cells.length - 1}" title="กดเพื่อบันทึก/แก้ไข"><b>${esc(c.text)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}${c.edit.rec?.files?.length ? `<small class="rx-clip">📎 ${c.edit.rec.files.length}</small>` : ''}</button>`;
         };
@@ -286,15 +315,15 @@
                 <tbody>${shown.map(r => { const open = state.open.has(r.u.no); return `<tr class="${utilFlag(r) ? 'is-flag' : ''}${open ? ' is-open' : ''}">${unitCell(r, true)}${MONTH_CATS.map(c => `<td>${chipHtml(r.cells[c])}</td>`).join('')}</tr>${open ? flowDetail(r, units) : ''}`; }).join('') || emptyRow(6, rows.length ? done : none)}</tbody>
             </table></div>`;
         const rentBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>ค่าเช่า/เดือน</th><th>รอบจ่ายค่าเช่าล่วงหน้า</th></tr></thead>
-                <tbody>${rentShown.map(r => `<tr class="${r.cells.rent_adv.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${r.u.rent ? num(r.u.rent) : '-'}</td><td>${chipHtml(r.cells.rent_adv)}</td></tr>`).join('') || emptyRow(3, rows.length ? done : none)}</tbody></table></div>`;
+                <tbody>${rentShown.map(r => `<tr class="${r.cells.rent_adv.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${r.u.rent ? num(r.u.rent) : '-'}${r.u.rentSched?.rent && r.u.rentSched.rent !== r.u.rent ? `<small class="rx-diff">⚠ แท็บสัญญาเช่า ${num(r.u.rentSched.rent)}</small>` : ''}</td><td>${chipHtml(r.cells.rent_adv)}</td></tr>`).join('') || emptyRow(3, rows.length ? done : none)}</tbody></table></div>`;
         const airBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>รอบล้างแอร์</th></tr></thead>
                 <tbody>${airShown.map(r => `<tr class="${r.cells.aircon.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${chipHtml(r.cells.aircon)}</td></tr>`).join('') || emptyRow(2, rows.length ? done : none)}</tbody></table></div>`;
-        const cycleBadges = cat => { const over = rows.filter(r => r.cells[cat].alert === cat + ':over').length, soon = rows.filter(r => r.cells[cat].alert === cat + ':soon').length; return (over ? AB.badge(`เลยกำหนด ${over}`, 'bad') : '') + (soon ? AB.badge(`ใกล้ถึง ${soon}`, 'warn') : '') + (!over && !soon ? AB.badge('✓ เรียบร้อย', 'ok') : ''); };
+        const cycleBadges = cat => { const over = rows.filter(r => r.cells[cat].alert === cat + ':over').length, soon = rows.filter(r => r.cells[cat].alert === cat + ':soon').length; const unknown = rows.filter(r => r.cells[cat].noData).length; return (over ? AB.badge(`เลยกำหนด ${over}`, 'bad') : '') + (soon ? AB.badge(`ใกล้ถึง ${soon}`, 'warn') : '') + (unknown ? AB.badge(`ไม่มีข้อมูล/ต้องตรวจงวด ${unknown}`) : '') + (!over && !soon && !unknown ? AB.badge('✓ เรียบร้อย', 'ok') : ''); };
         // หน้าค่าใช้จ่าย = การ์ด 3 ใบ กดแล้วเปิดเป็นหน้าของรายการนั้นเต็มจอ (accommodation-dashboard.js สลับหน้าให้ด้วย data-sub)
         const pages = [
             ['rx-util', '💧', 'น้ำ ไฟ แก๊ส ค่าอื่นๆ ที่ต้องจ่ายรายเดือน', '', utilBody],
-            ['rx-rent', '🏷️', 'รอบจ่ายตามที่ตั้งไว้ในทะเบียน', cycleBadges('rent_adv'), rentBody],
-            ['rx-air', '❄️', 'รอบตามที่ตั้งไว้ในทะเบียน', cycleBadges('aircon'), airBody]
+            ['rx-rent', '🏷️', 'งวดตามแท็บ "สัญญาเช่า" ในไฟล์ทะเบียน', cycleBadges('rent_adv'), rentBody],
+            ['rx-air', '❄️', 'งวดตาม "ตารางล้างแอร์" ในไฟล์ทะเบียน', cycleBadges('aircon'), airBody]
         ];
         root.innerHTML = `<div class="rx-menu" aria-label="เลือกรายการค่าใช้จ่าย">${pages.map(([id, icon, desc, badges]) => `<button type="button" class="rx-tile" data-sub-open="${id}"><span class="rx-tile-ico" aria-hidden="true">${icon}</span><b>${esc(PAGES[id])}</b><small>${esc(desc)}</small><span class="rx-tile-badges">${badges}</span></button>`).join('')}</div>`
             + pages.map(([id, , , , body]) => `<section class="rx-page" data-box="${id}" aria-label="${esc(PAGES[id])}">${body}</section>`).join('');
