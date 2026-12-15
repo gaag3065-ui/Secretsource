@@ -1,9 +1,9 @@
-// หน้า HR: พนักงานพักที่ไหน + แก้ที่พัก (เขียนกลับไฟล์ HR ต้นทางของบริษัท) — ไม่มีข้อมูลค่าน้ำ/ไฟ/การเงิน
+// หน้า HR: บ้านทั้งหมด/สัญญาเช่า (ค่าเช่า+ระยะทาง) + พนักงานพักที่ไหน + แก้ที่พัก (เขียนกลับไฟล์ HR ต้นทางของบริษัท) — ไม่มีข้อมูลค่าน้ำ/ไฟ
 (async () => {
     const API = `${window.APP_CONFIG.API_BASE_URL}/api/accommodation-hr`;
     const $ = id => document.getElementById(id);
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const state = { data: null, filter: 'all', query: '', canEdit: false, view: 'people' };
+    const state = { data: null, filter: 'all', hFilter: 'all', sort: 'no', query: '', canEdit: false, view: 'houses' };
     const norm = v => String(v ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 
     // เข้าได้ 2 ทาง: (1) ใส่รหัสเข้าชมที่ GA ให้ HR → บัตรผ่าน 12 ชม. เก็บในแท็บนี้ (2) ล็อกอินบัญชีที่มีสิทธิ์ AccommodationHr อยู่แล้ว
@@ -53,38 +53,16 @@
         try { const r = await http(`/file/${encodeURIComponent(id)}`, { headers: {} }); if (!r.ok) throw new Error('เปิดไม่ได้'); window.open(URL.createObjectURL(await r.blob()), '_blank'); }
         catch { window.alert('เปิดไฟล์ไม่ได้ — ลองใหม่อีกครั้ง'); }
     }
-    const peopleOf = no => state.data.people.filter(p => p.roomNo === no);
+    // มุมมองบ้าน: สรุปจำนวนด้านบน + การ์ดรายหลัง — สร้าง HTML ใน hr-houses.js
     function renderHouses() {
-        const d = state.data, q = norm(state.query);
-        const list = d.units.filter(u => !q || norm([u.project, u.unit, u.status].join(' ')).includes(q));
-        const signed = d.units.filter(u => u.status === 'ทำสัญญาแล้ว').length, withPdf = d.units.filter(u => u.inspections.length).length;
-        $('hrChips').innerHTML = `<span class="hr-count">บ้านทั้งหมด <b>${d.units.length}</b> หลัง · ทำสัญญาแล้ว <b>${signed}</b> · มี PDF รูปตรวจห้อง <b>${withPdf}</b></span>`;
-        $('hrStatus').textContent = `แสดง ${list.length} จาก ${d.units.length} หลัง · อัปเดต ${new Date(d.at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}`;
-        $('hrHouseBody').innerHTML = list.map(u => {
-            const ins = u.inspections, ppl = peopleOf(u.no);
-            // ไฟล์ที่เปิดสิทธิ์ดูแบบผู้มีลิงก์แล้ว (url) เปิดตรงได้ · ไม่มี url ใช้ปุ่มเปิดผ่านระบบ (ต้องล็อกอิน)
-            const link = (f, cls, label, title) => /^https:\/\//.test(f.url || '')
-                ? `<a class="${cls}" href="${esc(f.url)}" target="_blank" rel="noopener" title="${esc(title)}">${label}</a>`
-                : `<button type="button" class="${cls}" data-open="${esc(f.id)}" title="${esc(title)}">${label}</button>`;
-            const name = ins.length
-                ? `${link(ins[0], 'hr-link', esc(u.project), 'เปิด PDF รูปตรวจห้อง: ' + ins[0].name)}${ins.slice(1).map((f, i) => link(f, 'hr-link hr-link-sm', 'ไฟล์ ' + (i + 2), f.name)).join('')}`
-                : `<b>${esc(u.project)}</b>`;
-            const chips = [...u.signedLeases.map((f, i, a) => `<button type="button" class="hr-chip hr-chip-ok" data-open="${esc(f.id)}" title="สัญญาที่เซ็นแล้ว: ${esc(f.name)}">✅ สัญญาเซ็นแล้ว${a.length > 1 ? ' ' + (i + 1) : ''}</button>`),
-                ...u.contracts.map((c, i, a) => `<a class="hr-chip" href="${esc(c.url)}" target="_blank" rel="noopener" title="เปิดไฟล์สัญญาเช่า: ${esc(c.name)}">📄 สัญญา${a.length > 1 ? ' ' + (i + 1) : ''}</a>`)].join('');
-            const companies = [...new Set(ppl.map(p => p.company).filter(Boolean))].join(', ');
-            const pill = u.status === 'ทำสัญญาแล้ว' ? 'is-ok' : 'is-process';
-            return `<tr><td>${esc(u.no)}</td>
-                <td>${name}<small>${esc(u.unit)}${ins.length ? '' : ' · <span class="hr-warn">ยังไม่แนบ PDF รูปตรวจห้อง</span>'}</small></td>
-                <td class="hr-files-cell">${chips || '<span class="hr-none">–</span>'}</td>
-                <td><span class="hr-pill ${pill}">${esc(u.status || '-')}</span></td>
-                <td>${ppl.length ? `${ppl.length} คน<small>${esc(companies)}</small>` : '<span class="hr-pill is-empty">ไม่มีพนักงาน</span>'}</td>
-                <td>${esc(u.type || '-')}</td>
-                <td>${u.start || u.end ? `${esc(u.start)} – ${esc(u.end)}` : '-'}${u.remaining ? `<small>${esc(u.remaining)}</small>` : ''}${u.noticeBy ? `<small>แจ้งยกเลิกก่อน ${esc(u.noticeBy)}</small>` : ''}</td></tr>`;
-        }).join('') || '<tr><td colspan="7" class="hr-empty">ไม่พบบ้านตามเงื่อนไข</td></tr>';
+        const d = state.data, r = window.HrHouses.build(d.units, d.people, { filter: state.hFilter, query: state.query, sort: state.sort });
+        $('hrSummary').innerHTML = r.summary; $('hrCards').innerHTML = r.cards;
+        $('hrStatus').textContent = `แสดง ${r.shown} จาก ${d.units.length} หลัง · อัปเดต ${new Date(d.at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}`;
     }
     function render() {
         $('hrTabs').querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.view === state.view));
         $('hrPeopleWrap').hidden = state.view !== 'people'; $('hrHouseWrap').hidden = state.view !== 'houses';
+        $('hrChips').hidden = state.view === 'houses';
         if (state.view === 'houses') return renderHouses();
         const d = state.data, list = visible();
         const placed = d.people.filter(p => p.roomNo).length, none = d.people.length - placed;
@@ -131,7 +109,22 @@
         } catch (error) { msg.textContent = error.message; msg.className = 'hr-msg is-bad'; btn.disabled = false; }
     });
     $('hrTabs').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { state.view = b.dataset.view; render(); } });
-    $('hrHouseBody').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openFile(b.dataset.open); });
+    $('hrHouseWrap').addEventListener('click', e => {
+        const f = e.target.closest('[data-hf]');
+        if (f) { state.hFilter = state.hFilter === f.dataset.hf ? 'all' : f.dataset.hf; renderHouses(); return; }   // กดตัวเลขสรุปซ้ำ = ยกเลิกตัวกรอง
+        const g = e.target.closest('[data-go]');
+        if (g) {   // กดเลขในผังย่อ → เลื่อนไปการ์ดหลังนั้น (ถ้าการ์ดถูกตัวกรอง/ค้นหาซ่อนอยู่ ล้างให้เห็นก่อน)
+            let card = $('hrCards').querySelector(`[data-no="${CSS.escape(g.dataset.go)}"]`);
+            if (!card) { state.hFilter = 'all'; state.query = ''; $('hrQ').value = ''; renderHouses(); card = $('hrCards').querySelector(`[data-no="${CSS.escape(g.dataset.go)}"]`); }
+            if (!card) return;
+            card.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            card.classList.add('is-flash'); setTimeout(() => card.classList.remove('is-flash'), 1800);
+            return;
+        }
+        const b = e.target.closest('[data-open]'); if (b) openFile(b.dataset.open);
+    });
+    $('hrSort').innerHTML = Object.entries(window.HrHouses.SORTS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
+    $('hrSort').addEventListener('change', () => { state.sort = $('hrSort').value; renderHouses(); });
     $('hrChips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { state.filter = b.dataset.f; render(); } });
     $('hrBody').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) openEdit(b.dataset.edit); });
     $('hrQ').addEventListener('input', () => { state.query = $('hrQ').value; render(); });

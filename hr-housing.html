@@ -7,6 +7,7 @@
     <meta name="referrer" content="no-referrer">
     <title>HR ที่พักพนักงาน | GA</title>
     <link rel="stylesheet" href="assets/css/hr-housing.css?v=20261118-4">
+    <link rel="stylesheet" href="assets/css/hr-houses.css?v=20261215-2">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
 <body class="is-locked">
@@ -31,22 +32,22 @@
             <button type="button" id="hrLogout" class="hr-btn" title="ออกจากหน้านี้">ออก</button>
         </div>
     </div>
-    <nav class="hr-tabs" id="hrTabs" aria-label="มุมมอง"><button type="button" data-view="people" class="is-on">👥 พนักงานพักที่ไหน</button><button type="button" data-view="houses">🏠 บ้านทั้งหมด / สัญญาเช่า</button></nav>
+    <nav class="hr-tabs" id="hrTabs" aria-label="มุมมอง"><button type="button" data-view="houses" class="is-on">🏠 บ้านทั้งหมด / สัญญาเช่า</button><button type="button" data-view="people">👥 พนักงานพักที่ไหน</button></nav>
     <nav class="hr-chips" id="hrChips" aria-label="ตัวกรอง"></nav>
 </header>
 <main class="hr-main">
     <p id="hrStatus" class="hr-status" role="status">กำลังโหลด…</p>
-    <div class="hr-wrap" id="hrHouseWrap" hidden><table class="hr-table">
-        <thead><tr><th>#</th><th>ที่พัก / ยูนิต <small>กดชื่อที่พักเพื่อเปิด PDF รูปตรวจห้อง</small></th><th>ไฟล์สัญญาเช่า</th><th>สถานะสัญญา</th><th>พนักงาน</th><th>ประเภทห้อง</th><th>สัญญา</th></tr></thead>
-        <tbody id="hrHouseBody"></tbody>
-    </table></div>
-    <div class="hr-wrap" id="hrPeopleWrap"><table class="hr-table" id="hrTable" hidden>
+    <div class="hr-wrap hh-wrap" id="hrHouseWrap"><div id="hrSummary"></div>
+        <div class="hh-toolbar"><label for="hrSort">เรียงการ์ดตาม</label><select id="hrSort" class="hh-sort"></select></div>
+        <div id="hrCards" class="hh-cards"></div></div>
+    <div class="hr-wrap" id="hrPeopleWrap" hidden><table class="hr-table" id="hrTable" hidden>
         <thead><tr><th>พนักงาน</th><th>บริษัท</th><th>ที่พักตามไฟล์ HR</th><th>ห้องในทะเบียน</th><th>สัญญาเช่า</th><th></th></tr></thead>
         <tbody id="hrBody"></tbody>
     </table></div>
 </main>
 <dialog id="hrDialog" class="hr-dialog"></dialog>
 <script src="assets/js/core/line-avatar.js?v=1"></script><script src="assets/js/core/api-url.js"></script><script src="assets/js/core/config.js"></script>
-<script src="assets/js/pages/hr-housing.js?v=20261118-4"></script>
+<script src="assets/js/pages/hr-houses.js?v=20261215-2"></script>
+<script src="assets/js/pages/hr-housing.js?v=20261215-2"></script>
 </body>
 </html>
