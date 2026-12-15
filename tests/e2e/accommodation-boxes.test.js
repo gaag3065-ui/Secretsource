@@ -46,10 +46,10 @@ const boxIds = (page, pane) => page.evaluate(p => [...document.querySelectorAll(
 const wrapRun = (size, options, run) => async () => { const s = await open(size, options); try { await run(s); assert.deepEqual(s.problems.filter(p => !/status of 4\d\d|status of 5\d\d/.test(p)), [], 'ต้องไม่มี error ในคอนโซล'); } finally { await s.close(); } };
 
 for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], ['มือถือ', { width: 390, height: 800 }]]) {
-    test(`หน้าค่าใช้จ่าย (${name}): การ์ด 3 ใบ → กดแล้วเป็นหน้าของรายการนั้น · ปุ่มกลับและปุ่มย้อนกลับของเบราว์เซอร์ใช้ได้ · เลย์เอาต์ไม่ซ้อน`, { skip }, wrapRun(size, { saved: 'exp' }, async ({ page }) => {
+    test(`หน้าค่าใช้จ่าย (${name}): การ์ด 4 ใบ → กดแล้วเป็นหน้าของรายการนั้น · ปุ่มกลับและปุ่มย้อนกลับของเบราว์เซอร์ใช้ได้ · เลย์เอาต์ไม่ซ้อน`, { skip }, wrapRun(size, { saved: 'exp' }, async ({ page }) => {
         const tiles = page.locator('#roomExpenses .rx-tile');
         await tiles.first().waitFor();
-        assert.deepEqual(await tiles.locator('b').allTextContents(), ['ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', 'ค่าเช่าล่วงหน้า', 'รอบล้างแอร์']);
+        assert.deepEqual(await tiles.locator('b').allTextContents(), ['ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', 'ค่าเช่าล่วงหน้า', 'รอบล้างแอร์', 'ประวัติค่าน้ำ ค่าไฟ (รายเดือน)']);
         assert.equal(await page.locator('#roomExpenses table:visible').count(), 0, 'หน้าการ์ดยังไม่แสดงตาราง');
         assert.match(await tiles.nth(1).textContent(), /เลยกำหนด 3/);
         assert.match(await tiles.nth(2).textContent(), /เลยกำหนด 3/);
@@ -209,7 +209,7 @@ test('การ์ดพอดีกับข้อความและข้�
     };
     await check('.dx-hub-card', 4);
     await goto(page, 'exp');
-    await check('#roomExpenses .rx-tile', 3);
+    await check('#roomExpenses .rx-tile', 4);
     await page.locator('.rx-tile').first().click();
     assert.equal(await page.locator('.rx-page[data-box="rx-util"] .rx-unit b').first().evaluate(el => getComputedStyle(el).fontSize), '16px');
 }));

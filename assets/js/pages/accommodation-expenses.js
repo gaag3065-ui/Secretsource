@@ -253,7 +253,7 @@
     }
 
     // ชื่อหน้าของแต่ละรายการ (การ์ดบนหน้าค่าใช้จ่าย + หัวหน้าเมื่อกดเข้าไป)
-    const PAGES = { 'rx-util': 'ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', 'rx-rent': 'ค่าเช่าล่วงหน้า', 'rx-air': 'รอบล้างแอร์' };
+    const PAGES = { 'rx-util': 'ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', 'rx-rent': 'ค่าเช่าล่วงหน้า', 'rx-air': 'รอบล้างแอร์', 'rx-hist': 'ประวัติค่าน้ำ ค่าไฟ (รายเดือน)' };
     window.AccExpensePages = PAGES;
 
     // ---------------------------------------------------------------- แสดงผล
@@ -319,14 +319,18 @@
         const airBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>รอบล้างแอร์</th></tr></thead>
                 <tbody>${airShown.map(r => `<tr class="${r.cells.aircon.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${chipHtml(r.cells.aircon)}</td></tr>`).join('') || emptyRow(2, rows.length ? done : none)}</tbody></table></div>`;
         const cycleBadges = cat => { const over = rows.filter(r => r.cells[cat].alert === cat + ':over').length, soon = rows.filter(r => r.cells[cat].alert === cat + ':soon').length; const unknown = rows.filter(r => r.cells[cat].noData).length; return (over ? AB.badge(`เลยกำหนด ${over}`, 'bad') : '') + (soon ? AB.badge(`ใกล้ถึง ${soon}`, 'warn') : '') + (unknown ? AB.badge(`ไม่มีข้อมูล/ต้องตรวจงวด ${unknown}`) : '') + (!over && !soon && !unknown ? AB.badge('✓ เรียบร้อย', 'ok') : ''); };
-        // หน้าค่าใช้จ่าย = การ์ด 3 ใบ กดแล้วเปิดเป็นหน้าของรายการนั้นเต็มจอ (accommodation-dashboard.js สลับหน้าให้ด้วย data-sub)
+        // หน้าค่าใช้จ่าย = การ์ด 4 ใบ กดแล้วเปิดเป็นหน้าของรายการนั้นเต็มจอ (accommodation-dashboard.js สลับหน้าให้ด้วย data-sub)
         const pages = [
             ['rx-util', '💧', 'น้ำ ไฟ แก๊ส ค่าอื่นๆ ที่ต้องจ่ายรายเดือน', '', utilBody],
             ['rx-rent', '🏷️', 'งวดตามแท็บ "สัญญาเช่า" ในไฟล์ทะเบียน', cycleBadges('rent_adv'), rentBody],
-            ['rx-air', '❄️', 'งวดตาม "ตารางล้างแอร์" ในไฟล์ทะเบียน', cycleBadges('aircon'), airBody]
+            ['rx-air', '❄️', 'งวดตาม "ตารางล้างแอร์" ในไฟล์ทะเบียน', cycleBadges('aircon'), airBody],
+            ['rx-hist', '📊', 'ยอดรายยูนิตตามแท็บ "บันทึกค่าน้ำค่าไฟ" ในไฟล์ทะเบียน', window.AccUtilityHistory.latest(d.history) ? AB.badge(window.AccUtilityHistory.latest(d.history)) : '', window.AccUtilityHistory.html(d.history)]
         ];
+        const typing = document.activeElement?.matches?.('[data-uh-q]');   // โหลดซ้ำอัตโนมัติขณะพิมพ์ค้นประวัติ → คืนเคอร์เซอร์ให้
         root.innerHTML = `<div class="rx-menu" aria-label="เลือกรายการค่าใช้จ่าย">${pages.map(([id, icon, desc, badges]) => `<button type="button" class="rx-tile" data-sub-open="${id}"><span class="rx-tile-ico" aria-hidden="true">${icon}</span><b>${esc(PAGES[id])}</b><small>${esc(desc)}</small><span class="rx-tile-badges">${badges}</span></button>`).join('')}</div>`
             + pages.map(([id, , , , body]) => `<section class="rx-page" data-box="${id}" aria-label="${esc(PAGES[id])}">${body}</section>`).join('');
+        const again = typing && root.querySelector('[data-uh-q]');
+        if (again) { again.focus({ preventScroll: true }); again.setSelectionRange(again.value.length, again.value.length); }
         // สัญญาเช่า (รายปี): ตารางอยู่ในกล่องของหน้า "บ้านพัก" (ใช้ข้อมูลและกล่องบันทึกชุดเดียวกับหน้านี้ ไม่ดึงซ้ำ)
         if (leaseHost) {
             leaseHost.innerHTML = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>หมดสัญญา</th><th>แจ้งยกเลิกเช่าล่วงหน้า 3 เดือน</th></tr></thead>
