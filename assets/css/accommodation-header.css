@@ -22,6 +22,7 @@
 .as-sub { margin: 0; color: var(--as-muted); font-size: 12px; }
 .as-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .as-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 9px; padding: 8px 14px; cursor: pointer; text-decoration: none; font-weight: 600; border: 1px solid var(--as-line); }
+#asHrLink { order: -1; white-space: nowrap; }
 .as-btn-ghost { background: #fff; color: var(--as-ink); }
 .as-btn-ghost:hover { border-color: var(--as-brand); color: var(--as-brand); }
 .as-btn-primary { background: var(--as-brand); color: #fff; border-color: var(--as-brand); }

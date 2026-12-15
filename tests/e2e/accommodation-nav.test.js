@@ -53,6 +53,13 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         assert.equal(await page.locator('#dxBar').isVisible(), false);
         assert.equal(await page.locator('.as-head h1').isVisible(), true, 'ส่วนหัวของหน้าอยู่ที่หน้าโถงด้านหน้า');
         assert.equal(await page.locator('.as-actions').isVisible(), true, 'ปุ่มเครื่องมือ (รวมรูปตรวจห้อง/ใบรับ-ส่งเงินสด/เช่าที่พักใหม่ ฯลฯ) อยู่ที่หน้าโถง');
+        const hrLink = page.locator('#asHrLink');
+        assert.equal(await hrLink.getAttribute('href'), 'hr-housing.html', 'ปุ่มลิงก์หน้า HR ต้องชี้ไป hr-housing.html');
+        assert.equal(await hrLink.getAttribute('target'), '_blank');
+        assert.equal(await page.locator('.as-actions').evaluate(box => {
+            const x = el => el.getBoundingClientRect().left, hr = box.querySelector('#asHrLink');
+            return [...box.children].filter(c => c !== hr && c.offsetParent).every(c => x(hr) <= x(c) || hr.getBoundingClientRect().top < c.getBoundingClientRect().top);
+        }), true, 'ปุ่ม HR ต้องอยู่ซ้ายสุดของแถวปุ่ม');
         assert.equal(await page.locator('table:visible').count(), 0, 'หน้าโถงต้องไม่มีตารางแสดงอยู่');
         const badge = key => page.locator(`[data-hub="${key}"] .dx-hub-badges`).textContent();
         assert.match(await badge('exp'), /ต้องดำเนินการ 7/);     // ค้างจ่าย 4 + เลยกำหนดเช่า 1 + แจ้งยกเลิก 2
