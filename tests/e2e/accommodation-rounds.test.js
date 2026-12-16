@@ -107,7 +107,9 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             await page.locator('.rd-open').click();
             const dialog = page.locator('dialog.pm-dialog');
             await dialog.locator('[data-pm-create]').waitFor();
-            const air = dialog.locator('[data-pm-mode="air"]');
+            const air = dialog.locator('[data-pm-air]');
+            const [aTop, cTop] = [await air.boundingBox(), await dialog.locator('[data-pm-create]').boundingBox()];
+            assert.ok(aTop.y < cTop.y, 'ปุ่มตั้งเบิกค่าล้างแอร์ต้องอยู่ด้านบน (เหนือปุ่มสร้างชุด)');
             assert.match(await air.textContent(), /ตั้งเบิกค่าล้างแอร์/);
             assert.equal(await air.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(37, 99, 235)', 'สีฟ้า');
             const [a, c] = await Promise.all([air.boundingBox(), dialog.locator('[data-pm-create]').boundingBox()]);
@@ -117,7 +119,8 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             await rows.first().waitFor();
             assert.deepEqual(await rows.evaluateAll(l => l.map(r => r.dataset.key)), ['1|aircon_pay|2026-10-01', '1|aircon_pay|2026-12-20'], 'รอบ 01/04/2027 เกิน 30 วัน ต้องไม่แสดง');
             assert.match(await rows.nth(1).textContent(), /อีก 8 วัน/);
-            assert.equal(await dialog.locator('[data-pm-mode="air"]').count(), 0, 'ในโหมดล้างแอร์ไม่แสดงปุ่มฟ้าซ้ำ');
+            assert.equal(await air.getAttribute('aria-expanded'), 'true', 'กดแล้วแสดงรายการในหน้าเดียวกัน (ไม่เปลี่ยนหน้า) — ปุ่มยังอยู่');
+            assert.equal(await dialog.locator('[data-pm-create]').count(), 1, 'ยังเป็นหน้าเดียวกัน มีปุ่มสร้างชุดอยู่');
             // ยังไม่ใส่ยอด/บริษัท → สร้างชุดไม่ได้และบอกเหตุผล
             await rows.nth(1).locator('[data-pm-sel]').check();
             await dialog.locator('[data-pm-create]').click();
@@ -143,10 +146,11 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             const { page } = s;
             await toUtil(page);
             await page.locator('.rd-open').click();
-            await page.locator('dialog.pm-dialog [data-pm-mode="air"]').click();
+            await page.locator('dialog.pm-dialog [data-pm-air]').click();
             await page.locator('dialog.pm-dialog').getByText('ไม่มีรอบล้างแอร์ที่ต้องตั้งเบิก').waitFor();
-            await page.locator('dialog.pm-dialog [data-pm-mode="util"]').click();
-            await page.locator('dialog.pm-dialog [data-pm-mode="air"]').waitFor();
+            await page.locator('dialog.pm-dialog [data-pm-air]').click();   // กดอีกครั้ง = ซ่อนรายการ
+            await page.waitForFunction(() => document.querySelector('dialog.pm-dialog [data-pm-air]')?.getAttribute('aria-expanded') === 'false');
+            assert.equal(await page.locator('dialog.pm-dialog').getByText('ไม่มีรอบล้างแอร์ที่ต้องตั้งเบิก').count(), 0);
         } finally { await s.close(); }
     });
 
