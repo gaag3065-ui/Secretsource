@@ -14,8 +14,7 @@
         ['subject', 'เรื่อง', 'text', 'เช่น ชี้แจงและขออนุมัติใช้เงินค่าเช่าเป็นการชั่วคราว'],
         ['to', 'เรียน', 'text', 'เช่น ผู้บริหาร'],
         ['intro', 'ย่อหน้าเกริ่นนำ', 'textarea', 'ข้อความเกริ่นนำ (กด Enter = ขึ้นบรรทัดใหม่ · เว้น 1 บรรทัด = ย่อหน้าใหม่)'],
-        ['stepsTitle', 'หัวข้อย่อย', 'text', 'เช่น ลำดับการดำเนินการ (ปี 2026)'],
-        ['steps', 'รายการย่อย (1 บรรทัด = 1 รายการ ไม่ใส่เลขข้อ)', 'textarea', '26/10  ตรวจสอบห้องพักและส่งเอกสารขอเบิกเงินมัดจำ'],
+        ['sections', '', 'sections', ''],   // หัวข้อย่อยได้หลายหัวข้อ แต่ละหัวข้อมีรายการย่อยของตัวเอง
         ['body', 'ย่อหน้าเหตุผล / ข้อเสนอ', 'textarea', 'เนื้อหาส่วนกลางและส่วนสรุป (เว้น 1 บรรทัด = ย่อหน้าใหม่)'],
         ['closing', 'ประโยคปิดท้าย', 'text', DEFAULT_CLOSING],
         ['name', 'ชื่อผู้เสนอเรื่อง', 'text', 'เช่น คัง อภิวัฒน์'],
@@ -24,7 +23,7 @@
         ['reviewerName', 'ชื่อผู้พิจารณา (เว้นว่าง = เส้นประให้เซ็น)', 'text', ''],
         ['reviewerPosition', 'ตำแหน่งผู้พิจารณา', 'text', 'ผู้บริหาร']
     ];
-    const WIDE = new Set(['subject', 'to', 'intro', 'stepsTitle', 'steps', 'body', 'closing', 'signature']);
+    const WIDE = new Set(['subject', 'to', 'intro', 'body', 'closing', 'signature']);
     const lines = t => String(t || '').split(/\r?\n/).map(x => x.replace(/\s+$/, '')).filter(x => x.trim());
     const paras = t => String(t || '').split(/\r?\n\s*\r?\n/).map(x => x.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join('\n')).filter(Boolean);
     const val = (v, k) => String(v[k] || '').trim();
@@ -36,9 +35,10 @@
         b.push({ t: 'title', text: 'บันทึกข้อความ' });
         b.push({ t: 'kv', rows: [['ส่วนงาน', val(v, 'dept')], ['วันที่', fmtDate(val(v, 'date'), v.era)], ['เรื่อง', val(v, 'subject')], ['เรียน', val(v, 'to')]] });
         for (const p of paras(v.intro)) b.push({ t: 'p', text: p });
-        if (val(v, 'stepsTitle') || lines(v.steps).length) {
-            if (val(v, 'stepsTitle')) b.push({ t: 'h', text: val(v, 'stepsTitle') });
-            if (lines(v.steps).length) b.push({ t: 'steps', items: lines(v.steps) });
+        for (const s of v.sections || []) {   // แต่ละหัวข้อย่อย + รายการย่อยของหัวข้อนั้น (หัวข้อที่ว่างทั้งคู่จะข้าม)
+            const title = String(s.title || '').trim(), items = lines(s.items);
+            if (title) b.push({ t: 'h', text: title });
+            if (items.length) b.push({ t: 'steps', items });
         }
         for (const p of paras(v.body)) b.push({ t: 'p', text: p });
         b.push({ t: 'p', text: val(v, 'closing') || DEFAULT_CLOSING });
@@ -102,6 +102,14 @@
 .cl-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cl-actions button { border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; padding: 8px 14px; cursor: pointer; font: inherit; }
 .cl-actions .is-primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.cl-secs { grid-column: 1 / -1; display: grid; gap: 10px; }
+.cl-sec { display: grid; gap: 8px; padding: 10px; border: 1px solid #d0d5dd; border-radius: 10px; background: #f9fafb; }
+.cl-sec-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: #101828; }
+.cl-sec-btns { display: flex; gap: 6px; }
+.cl-sec-btns button, .cl-secadd { border: 1px solid #d0d5dd; background: #fff; border-radius: 8px; min-height: 30px; padding: 0 10px; cursor: pointer; font: inherit; font-size: 12.5px; white-space: nowrap; }
+.cl-sec-btns button:disabled { opacity: .4; cursor: not-allowed; }
+.cl-sec-btns button[data-cl=secdel] { color: #b42318; }
+.cl-secadd { min-height: 36px; border-style: dashed; color: #4f46e5; font-weight: 600; }
 .cl-stage { min-width: 0; }
 .cl-fit { position: relative; overflow: hidden; border: 1px solid #d0d5dd; border-radius: 10px; background: #fff; box-shadow: 0 2px 10px rgba(16,24,40,.08); }
 .cl-fit .cl-paper { transform-origin: top left; padding: 15mm 18mm; min-height: 297mm; }
@@ -115,10 +123,27 @@
     let dlg = null;
     const FS = { min: 9, max: 22, def: 15, step: 0.5 };
     const fsOf = v => Math.min(FS.max, Math.max(FS.min, Number(v.fs) || FS.def));
-    const fresh = () => ({ dept: 'แผนก GA', date: today(), era: 'be', to: 'ผู้บริหาร', closing: DEFAULT_CLOSING, ownerDept: 'แผนก GA', reviewerPosition: 'ผู้บริหาร' });
+    const blankSec = () => ({ title: '', items: '' });
+    const fresh = () => ({ dept: 'แผนก GA', date: today(), era: 'be', to: 'ผู้บริหาร', closing: DEFAULT_CLOSING, ownerDept: 'แผนก GA', reviewerPosition: 'ผู้บริหาร', sections: [blankSec()] });
     const state = { v: fresh() };
     const KEY = 'gaMemoDraft';
-    try { Object.assign(state.v, JSON.parse(localStorage.getItem(KEY) || '{}'), { date: today() }); } catch { /* ไม่มีร่างเก่า */ }
+    try {
+        const old = JSON.parse(localStorage.getItem(KEY) || '{}');
+        if (!Array.isArray(old.sections)) old.sections = (old.stepsTitle || old.steps) ? [{ title: old.stepsTitle || '', items: old.steps || '' }] : [blankSec()];   // ร่างเก่าที่มีหัวข้อเดียว
+        old.sections = old.sections.filter(s => s && typeof s === 'object').map(s => ({ title: String(s.title || ''), items: String(s.items || '') }));
+        if (!old.sections.length) old.sections = [blankSec()];
+        delete old.stepsTitle; delete old.steps;
+        Object.assign(state.v, old, { date: today() });
+    } catch { /* ไม่มีร่างเก่า */ }
+    const secsHtml = () => state.v.sections.map((s, i, all) => `<div class="cl-sec" data-i="${i}">
+        <div class="cl-sec-h"><b>หัวข้อย่อยที่ ${i + 1}</b><span class="cl-sec-btns">
+            <button type="button" data-cl="secup" aria-label="เลื่อนหัวข้อที่ ${i + 1} ขึ้น" ${i === 0 ? 'disabled' : ''}>↑</button>
+            <button type="button" data-cl="secdn" aria-label="เลื่อนหัวข้อที่ ${i + 1} ลง" ${i === all.length - 1 ? 'disabled' : ''}>↓</button>
+            <button type="button" data-cl="secdel" aria-label="ลบหัวข้อที่ ${i + 1}">🗑 ลบ</button></span></div>
+        <label>หัวข้อย่อย<input data-sec="title" value="${esc(s.title)}" placeholder="${i ? 'เช่น รายละเอียดค่าเสียหาย' : 'เช่น ข้อมูลสัญญาและทรัพย์สิน'}"></label>
+        <label>รายการย่อย (1 บรรทัด = 1 รายการ ไม่ใส่เลขข้อ)<textarea data-sec="items" placeholder="26/10  ตรวจสอบห้องพักและส่งเอกสารขอเบิกเงินมัดจำ">${esc(s.items)}</textarea></label></div>`).join('')
+        + '<button type="button" class="cl-secadd" data-cl="secadd">＋ เพิ่มหัวข้อย่อย</button>';
+    const renderSecs = () => { const box = dlg.querySelector('.cl-secs'); if (box) box.innerHTML = secsHtml(); };
     const A4_PX = 210 / 25.4 * 96;   // ความกว้างหน้ากระดาษ A4 เป็นพิกเซล (ใช้คำนวณย่อให้พอดีช่องแสดง)
     function fit() {
         const fitBox = dlg.querySelector('.cl-fit'), paper = dlg.querySelector('.cl-paper');
@@ -135,7 +160,7 @@
         try { localStorage.setItem(KEY, JSON.stringify(state.v)); } catch { /* เก็บร่างไม่ได้ (เช่น รูปใหญ่) ไม่เป็นไร */ }
         fit();
     };
-    const fill = () => dlg.querySelectorAll('.cl-form [name]').forEach(el => { if (el.type !== 'file') el.value = state.v[el.name] || ''; });
+    const fill = () => { dlg.querySelectorAll('.cl-form [name]').forEach(el => { if (el.type !== 'file') el.value = state.v[el.name] || ''; }); renderSecs(); };
 
     function printable() {
         const w = window.open('', '_blank');
@@ -168,7 +193,7 @@
             document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap' }));
             dlg = document.createElement('dialog');
             dlg.className = 'cl-dialog';
-            const field = ([k, label, type, ph]) => `<label class="${WIDE.has(k) ? 'is-wide' : ''}">${esc(label)}${
+            const field = ([k, label, type, ph]) => type === 'sections' ? '<div class="cl-secs is-wide"></div>' : `<label class="${WIDE.has(k) ? 'is-wide' : ''}">${esc(label)}${
                 type === 'textarea' ? `<textarea name="${k}" placeholder="${esc(ph)}"></textarea>`
                     : type === 'era' ? `<select name="${k}"><option value="be">พ.ศ.</option><option value="ad">ค.ศ.</option></select>`
                         : type === 'file' ? `<span class="cl-file"><input name="${k}" type="file" accept="image/*"><button type="button" data-cl="unsign">เอาลายเซ็นออก</button></span>`
@@ -180,7 +205,11 @@
                     <div class="cl-actions"><button type="button" class="is-primary" data-cl="print">🖨️ พิมพ์ / บันทึกเป็น PDF</button><button type="button" data-cl="copy">📋 คัดลอกข้อความ</button><button type="button" data-cl="clear">ล้างฟอร์ม</button><span class="cl-msg" role="status"></span></div></form>
                     <div class="cl-stage"><div class="cl-fit"><div class="cl-paper"></div></div><p class="cl-warn" hidden>⚠ เนื้อหายาวเกิน 1 หน้า A4 — ลดข้อความให้พอดีหนึ่งหน้า</p></div></div></div>`;
             document.body.append(dlg);
-            dlg.querySelector('.cl-form').addEventListener('input', e => { if (e.target.name && e.target.type !== 'file') { state.v[e.target.name] = e.target.value; refresh(); } });
+            dlg.querySelector('.cl-form').addEventListener('input', e => {
+                const sec = e.target.dataset.sec && state.v.sections[Number(e.target.closest('.cl-sec')?.dataset.i)];
+                if (sec) { sec[e.target.dataset.sec] = e.target.value; refresh(); return; }
+                if (e.target.name && e.target.type !== 'file') { state.v[e.target.name] = e.target.value; refresh(); }
+            });
             dlg.querySelector('.cl-form').addEventListener('change', async e => {
                 if (e.target.name !== 'signature' || !e.target.files[0]) return;
                 try { state.v.signature = await readImage(e.target.files[0]); refresh(); } catch (error) { dlg.querySelector('.cl-msg').textContent = error.message; }
@@ -197,6 +226,17 @@
                     let n = 0;
                     while (fsOf(state.v) > FS.min && paper.scrollHeight > 297 / 25.4 * 96 + 2 && n++ < 40) { state.v.fs = fsOf(state.v) - FS.step; paper.style.setProperty('--fs', state.v.fs + 'pt'); }
                     refresh(); msg.textContent = paper.scrollHeight > 297 / 25.4 * 96 + 2 ? 'ลดถึงขนาดต่ำสุดแล้วยังเกิน 1 หน้า — ลดข้อความด้วย' : '✓ พอดี 1 หน้า';
+                }
+                if (act === 'secadd') { state.v.sections.push(blankSec()); renderSecs(); refresh(); dlg.querySelector('.cl-sec:last-of-type [data-sec=title]')?.focus(); }
+                if (act === 'secup' || act === 'secdn' || act === 'secdel') {
+                    const secs = state.v.sections, i = Number(e.target.closest('.cl-sec')?.dataset.i), j = act === 'secup' ? i - 1 : i + 1;
+                    if (!secs[i]) return;
+                    if (act === 'secdel') {
+                        if ((secs[i].title.trim() || secs[i].items.trim()) && !confirm(`ลบหัวข้อย่อยที่ ${i + 1} พร้อมรายการย่อยทั้งหมดของหัวข้อนี้?`)) return;
+                        secs.splice(i, 1);
+                        if (!secs.length) secs.push(blankSec());
+                    } else if (secs[j]) [secs[i], secs[j]] = [secs[j], secs[i]];
+                    renderSecs(); refresh();
                 }
                 if (act === 'unsign') { delete state.v.signature; dlg.querySelector('[name=signature]').value = ''; refresh(); }
                 if (act === 'copy') {
