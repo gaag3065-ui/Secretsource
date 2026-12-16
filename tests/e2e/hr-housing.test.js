@@ -11,7 +11,7 @@ const unit = (no, extra = {}) => ({ no, project: `ตึกทดสอบ ${no}
 const UNITS = [
     unit(1, { leaseSigner: 'นายทดสอบ เซ็นสัญญา', leaseAgent: 'PJ Agent', inspections: [{ id: 'f1', name: 'ตรวจห้อง.pdf', url: 'https://example.test/a.pdf' }], signedLeases: [{ id: 's1', name: 'สัญญา.pdf' }] }),
     unit(2, { end: inDays(30), rent: 0, mt: '', or: '' }),          // ใกล้หมดสัญญา · ไม่มีราคา/ระยะทาง
-    unit(3, { end: inDays(-5) }),                                    // หมดสัญญาแล้ว
+    unit(3, { end: inDays(-5), leaseSigner: 'นางสาวสมหญิงนามสกุลยาวมากมายเกินปกติ ' + 'x'.repeat(70), leaseAgent: '<i>เอเย่นต์</i>' }),                                    // หมดสัญญาแล้ว
     unit(4, { status: 'รอทำสัญญา', start: '', end: '', mt: '1.5', rent: 30000 }),            // ยังไม่เซ็น
     unit(5, { rent: undefined, mt: undefined, or: undefined })        // หลังบ้านรุ่นเก่า ยังไม่ส่งราคา/ระยะทาง
 ];

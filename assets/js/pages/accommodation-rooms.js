@@ -110,18 +110,18 @@
             <div class="ro-table-wrap"><table class="ro-table">
                 <thead><tr><th>#</th><th>ที่พัก / ยูนิต</th><th>ไฟล์สัญญาเช่า</th><th>สถานะสัญญา</th><th>พนักงาน</th><th>ประเภทห้อง</th><th>ค่าเช่า/เดือน</th><th>สัญญา</th><th>อินเตอร์เน็ต</th><th>ชื่อคนเซ็นสัญญา</th><th>ชื่อเอเย่นต์</th><th>ผู้จัดหา</th><th>จัดการ</th></tr></thead>
                 <tbody>${list.map(r => `<tr>
-                    <td>${esc(r.no)}</td>
+                    <td class="ro-nw">${esc(r.no)}</td>
                     <td><b>${esc(r.project)}</b><small>${esc(r.unit)}</small></td>
                     <td class="ro-lease-cell">${(r.signedLeases || []).map((f, i, a) => `<button type="button" class="ro-lease ro-lease-signed" data-ro-sfile="${esc(f.id)}" title="สัญญาเช่าที่เซ็นแล้ว: ${esc(f.name)}${f.at ? ' · แนบ ' + esc(f.at) : ''}">✅ สัญญาเซ็นแล้ว${a.length > 1 ? ' ' + (i + 1) : ''}</button>`).join('')}${(r.contracts || []).map((c, i, a) => `<a class="ro-lease" href="${esc(c.url)}" target="_blank" rel="noopener" title="เปิดไฟล์สัญญาเช่า: ${esc(c.name)}">📄 สัญญา${a.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('') || ((r.signedLeases || []).length ? '' : '<span class="ro-lease-none">–</span>')}</td>
                     <td><span class="ro-pill ${r.status === STATUS_LIST[0] ? 'is-ok' : 'is-process'}">${esc(r.status)}</span>${r.statusNote ? `<small class="ro-snote" title="หมายเหตุสถานะ${r.statusNoteBy ? ' · ' + esc(r.statusNoteBy) : ''}">📝 ${esc(r.statusNote)}</small>` : ''}</td>
                     <td>${r.employees ? `${num(r.employees)} คน<small>${esc(r.companies.join(', '))}</small>${q ? `<small>${(r.employeeList || []).map(e => esc(e.name || e.nickname)).join(' · ')}</small>` : ''}` : (r.group === 'กำลังดำเนินการ' ? '-' : '<span class="ro-pill is-empty">ไม่มีพนักงาน</span>')}</td>
                     <td>${esc(r.type || '-')}</td>
-                    <td>${r.rent ? num(r.rent) : '-'}</td>
+                    <td class="ro-nw">${r.rent ? num(r.rent) : '-'}</td>
                     <td>${r.start || r.end ? `${esc(r.start)} – ${esc(r.end)}<small>${esc(r.remaining)}</small>` : '-'}</td>
                     <td class="ro-net-cell">${netCell(r)}</td>
                     <td class="ro-signer">${esc(r.leaseSigner || '-')}</td>
                     <td class="ro-lagent">${esc(r.leaseAgent || '-')}</td>
-                    <td>${esc(r.agent || '-')}</td>
+                    <td class="ro-nw">${esc(r.agent || '-')}</td>
                     <td class="ro-actions-cell"><button type="button" class="ro-btn ro-btn-sm ${pendingReviews(r).length ? 'is-warn' : ''}" data-ro-detail="${esc(r.no)}">รายละเอียด${pendingReviews(r).length ? ` <span class="ro-badge" title="ต้องตรวจสอบที่พักพนักงาน">⚠ ${pendingReviews(r).length}</span>` : ''}</button> <button type="button" class="ro-btn ro-btn-sm" data-ro-edit="${esc(r.no)}">✏️ แก้ไข</button></td></tr>`).join('') || '<tr><td colspan="13" class="ro-empty">ไม่พบห้องตามเงื่อนไข</td></tr>'}</tbody>
             </table></div>`;
     }
