@@ -2,8 +2,6 @@
 // ทำทีละหลายบิลจากหน้านี้ได้เลย (ไม่ต้องเข้าทีละบ้าน) · เงื่อนไขของแต่ละขั้น (วันที่ + รูปหลักฐาน + ติ๊กยืนยัน) ยังบังคับที่หลังบ้านเหมือนเดิม
 // ทุกบิลย้อนกลับไปตั้งเบิกใหม่ได้ตลอด (ไม่ต้องโหลด PDF ซ้ำ) · สี: เขียว = ขั้นที่กำลังทำ · เหลือง = ขั้นที่ทำเสร็จแล้ว
 (() => {
-    const actions = document.querySelector('.as-actions');
-    if (!actions) return;
     const API = `${window.APP_CONFIG.API_BASE_URL}/api`;
     const PAY = '/accommodation-rooms/payments';
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,7 +13,7 @@
     const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
     const now = new Date(Date.now() + 7 * 3600 * 1000);
     const todayDmy = () => { const d = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10).split('-'); return `${d[2]}/${d[1]}/${d[0]}`; };
-    const state = { tab: 'request', cands: [], batches: [], itemRecords: {}, sel: new Set(), rows: new Map(), picks: new Set(), period: `${THAI_MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}`, round: 'T.1', notes: '', payDate: '', batchId: '', dates: {}, recvIn: {}, bundle: {}, seenRq: new Set(), filter: 'all', q: '', busy: false, msg: '', bad: false };
+    const state = { tab: 'request', mode: 'util', airRows: [], cands: [], batches: [], itemRecords: {}, sel: new Set(), rows: new Map(), picks: new Set(), period: `${THAI_MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}`, round: 'T.1', notes: '', payDate: '', batchId: '', dates: {}, recvIn: {}, bundle: {}, seenRq: new Set(), filter: 'all', q: '', busy: false, msg: '', bad: false };
     const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') ?? d; } catch { return d; } };
     const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ไม่มี storage */ } };
 
@@ -41,7 +39,7 @@
         .pm-table tr.co td { background: #fde6c8; font-weight: 700; } .pm-table tr.sub td { background: #fff3e0; font-weight: 700; text-align: right; } .pm-table tr.grand td { background: #f4b26b; font-weight: 800; text-align: right; }
         .pm-table input, .pm-table select { padding: 4px 6px; font-size: 12.5px; } .pm-bankbox { display: grid; gap: 4px; }
         .pm-btn { border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer; }
-        .pm-btn.primary { background: #16a34a; color: #fff; border-color: #16a34a; } .pm-btn.warn { background: #fff7ed; border-color: #fdba74; color: #9a3412; } .pm-btn.sm { padding: 3px 9px; font-size: 12px; border-radius: 8px; } .pm-btn:disabled { opacity: .45; cursor: not-allowed; }
+        .pm-btn.primary { background: #16a34a; color: #fff; border-color: #16a34a; } .pm-btn.air { background: #2563eb; color: #fff; border-color: #2563eb; } .pm-btn.warn { background: #fff7ed; border-color: #fdba74; color: #9a3412; } .pm-btn.sm { padding: 3px 9px; font-size: 12px; border-radius: 8px; } .pm-btn:disabled { opacity: .45; cursor: not-allowed; }
         .pm-msg { font-size: 13px; color: #087f74; min-height: 18px; } .pm-msg.bad { color: #b42318; font-weight: 700; }
         .pm-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .pm-chip { border: 1px solid #d0d5dd; background: #fff; border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 13px; } .pm-chip.is-on { background: #16a34a; color: #fff; border-color: #16a34a; }
         .pm-kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); } .pm-kpi { border: 1px solid #e1e7ea; border-top: 4px solid #16a34a; border-radius: 12px; padding: 8px 12px; background: #fff; } .pm-kpi span { font-size: 12px; color: #667085; display: block; } .pm-kpi b { font-size: 20px; }
@@ -60,9 +58,7 @@
         .pm-viewer { width: min(1200px, 96vw); height: 92vh; border: 0; border-radius: 12px; padding: 0; background: #101828; } .pm-viewer::backdrop { background: rgba(0,0,0,.7); } .pm-viewer .bar { display: flex; justify-content: flex-end; padding: 6px 10px; } .pm-viewer .body { height: calc(92vh - 46px); display: grid; place-items: center; overflow: auto; } .pm-viewer img { max-width: 100%; max-height: 100%; } .pm-viewer iframe { width: 100%; height: 100%; border: 0; background: #fff; }
         @media (max-width: 760px) { .pm-table { min-width: 980px; } .pm-scroll { overflow-x: auto; } .pm-groups { grid-template-columns: 1fr; } }
     </style>`);
-    const button = document.createElement('button');
-    button.type = 'button'; button.className = 'as-btn as-btn-ghost'; button.textContent = 'จัดการรายงานทุกขั้นตอน';
-    actions.prepend(button);
+    // ปุ่มเปิดอยู่ที่หน้า "ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)" (ชื่อ "ตั้งเบิกตามรอบ" · วาดโดย accommodation-rounds.js ด้วย data-pm-launch)
     const dialog = document.createElement('dialog'); dialog.className = 'pm-dialog'; document.body.append(dialog);
     const viewer = document.createElement('dialog'); viewer.className = 'pm-viewer'; document.body.append(viewer);
 
@@ -102,6 +98,8 @@
     }
 
     // ---------------------------------------------------------------- ตัวช่วยข้อมูล
+    const listNow = () => (state.mode === 'air' ? state.airRows : state.cands);
+    const rowsNow = () => listNow().map(c => state.rows.get(c.key)).filter(Boolean);
     const batchOf = () => state.batches.find(b => b.id === state.batchId);
     const rec = key => state.itemRecords[key] || null;
     const idxOf = key => (rec(key) ? rec(key).idx : -1);
@@ -174,14 +172,14 @@
 
     // ---------------------------------------------------------------- แท็บ ① ตั้งเบิก
     function requestHtml() {
-        const rows = state.cands.map(c => state.rows.get(c.key)), co = new Map();
+        const air = state.mode === 'air', rows = rowsNow(), co = new Map();
         for (const r of rows) { const k = (r.company || '').trim() || 'ไม่ระบุบริษัท'; (co.get(k) || co.set(k, []).get(k)).push(r); }
         const picked = rows.filter(r => state.sel.has(r.key));
         const body = [...co.entries()].map(([name, list]) => {
             const chosen = list.filter(r => state.sel.has(r.key));
             return `<tr class="co"><td colspan="7">${esc(name)} <small style="font-weight:400">· ${list.length} รายการ</small></td></tr>` + list.map(r => `<tr data-key="${esc(r.key)}">
                 <td><input type="checkbox" data-pm-sel ${state.sel.has(r.key) ? 'checked' : ''}></td>
-                <td><input data-f="desc" value="${esc(r.desc)}"><small class="pm-note">${esc(r.building)}${r.files ? ` · 📷 ${r.files}` : ''}</small></td>
+                <td><input data-f="desc" value="${esc(r.desc)}"><small class="pm-note">${esc(r.building)}${r.hint ? ` · ${esc(r.hint)}` : ''}${r.files ? ` · 📷 ${r.files}` : ''}</small></td>
                 <td><input data-f="company" value="${esc(r.company)}" placeholder="บริษัท" style="width:90px"></td>
                 <td><input data-f="amount" inputmode="decimal" value="${esc(r.amount)}" style="width:110px;text-align:right"></td>
                 <td><select data-f="method">${Object.entries(METHODS).map(([k, v]) => `<option value="${k}" ${r.method === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
@@ -191,16 +189,18 @@
                 <td class="n rowtot">${num(itemTotal(r))}</td></tr>`).join('') + `<tr class="sub" data-co="${esc(name)}"><td colspan="6">รวม ${esc(name)} (ที่เลือก ${chosen.length})</td><td class="n subtot">${num(sum(chosen))}</td></tr>`;
         }).join('');
         const pending = state.batches.filter(b => b.status !== 'done' && b.items.some(i => idxOf(i.key) < 2));
-        return `<div class="pm-card"><h3 style="margin:0 0 8px">เลือกบิลที่ได้รับแล้วมาตั้งเบิก <small style="font-weight:400;color:#667085">— บิลที่ส่งกลับมาจากขั้นถัดไปจะอยู่ในรายการนี้ด้วย</small></h3>
+        return `<div class="pm-card"><h3 style="margin:0 0 8px">${air ? '❄ เลือกรอบล้างแอร์ที่จะตั้งเบิก' : 'เลือกบิลที่ได้รับแล้วมาตั้งเบิก'} <small style="font-weight:400;color:#667085">${air ? '— แสดงเฉพาะรอบที่ครบกำหนดภายใน 30 วันข้างหน้า (และรอบที่เลยกำหนดไม่เกิน 3 เดือนที่ยังไม่ได้ตั้งเบิก) · ใส่ยอดค่าล้างแอร์ของแต่ละรอบก่อนติ๊ก' : '— บิลที่ส่งกลับมาจากขั้นถัดไปจะอยู่ในรายการนี้ด้วย'}</small></h3>${air ? '<button type="button" class="pm-btn sm" data-pm-mode="util" style="margin-bottom:8px">← กลับไปรายการค่าน้ำค่าไฟ</button>' : ''}
         <div class="pm-grid">
             <label>ประจำเดือน<input data-pm-top="period" value="${esc(state.period)}"></label>
             <label>รอบ<input data-pm-top="round" value="${esc(state.round)}"></label>
             <label>Payment Date (ใส่ทุกแถวในใบ)<input data-pm-top="payDate" value="${esc(state.payDate)}" placeholder="วัน/เดือน/ปี (ไม่บังคับ)"></label></div>
+        ${air && !window.AccExpenseData ? '<div class="pm-warn">ยังโหลดข้อมูลรอบล้างแอร์ไม่เสร็จ — ปิดกล่องนี้แล้วรอให้หน้าค่าใช้จ่ายโหลดเสร็จ จากนั้นเปิดใหม่</div>' : ''}
         ${rows.length ? `<div class="pm-scroll"><table class="pm-table"><thead><tr><th style="width:34px"><input type="checkbox" data-pm-all ${picked.length === rows.length ? 'checked' : ''}></th><th>รายการ / ที่พัก</th><th>บริษัท</th><th>ยอดตามบิล (LKR)</th><th>จ่ายอย่างไร</th><th>รายละเอียดการจ่าย</th><th>ยอดรวม (LKR)</th></tr></thead><tbody>${body}
             <tr class="grand"><td colspan="6">Grand Total — เลือก ${picked.length} จาก ${rows.length} รายการ</td><td class="n" id="pmGrand">${num(sum(picked))}</td></tr></tbody></table></div>`
-            : '<div class="pm-warn">ยังไม่มีบิลที่รอตั้งเบิก — ทำขั้น ② ได้รับบิลและลงเว็บ (วันที่ + รูปบิล + ยอดเงิน) ในแท็บค่าใช้จ่ายและรอบกำหนดก่อน หรือส่งบิลกลับมาจากชุดที่ตั้งเบิกแล้ว (ด้านล่าง)</div>'}
+            : air ? (window.AccExpenseData ? '<div class="pm-warn">ไม่มีรอบล้างแอร์ที่ต้องตั้งเบิก — ไม่มีรอบที่ครบกำหนดภายใน 30 วันข้างหน้า (หรือตั้งเบิกครบแล้ว)</div>' : '') : '<div class="pm-warn">ยังไม่มีบิลที่รอตั้งเบิก — ทำขั้น ② ได้รับบิลและลงเว็บ (วันที่ + รูปบิล + ยอดเงิน) ในแท็บค่าใช้จ่ายและรอบกำหนดก่อน หรือส่งบิลกลับมาจากชุดที่ตั้งเบิกแล้ว (ด้านล่าง)</div>'}
         <label style="margin-top:8px">หมายเหตุด้านล่างใบ (บรรทัดละ 1 ข้อ — แสดงตัวอักษรสีแดงใต้ตาราง)<textarea data-pm-top="notes" rows="2">${esc(state.notes)}</textarea></label>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-create ${picked.length && !state.busy ? '' : 'disabled'} title="บันทึกเป็นชุดตั้งเบิก (ไม่โหลดไฟล์) — ใช้กรณีตั้งเบิกไปแล้วและมาลงข้อมูลย้อนหลัง">📄 สร้างชุดตั้งเบิก</button>
+            ${air ? '' : `<button type="button" class="pm-btn air" data-pm-mode="air" ${state.busy ? 'disabled' : ''} title="เลือกรอบล้างแอร์ที่ครบกำหนดภายใน 30 วันมาตั้งเบิก">❄ ตั้งเบิกค่าล้างแอร์</button>`}
             <button type="button" class="pm-btn" data-pm-dlsel ${picked.length && !state.busy ? '' : 'disabled'} title="โหลด PDF จากรายการที่เลือก โดยยังไม่สร้างชุด">⬇ ดาวน์โหลด PDF</button></div></div>
         ${pending.map(b => confirmRequestHtml(b)).join('')}`;
     }
@@ -232,19 +232,33 @@
         const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `ตั้งเบิกค่าน้ำไฟ ${batch.period} ${batch.round}.pdf`.replace(/[\\/:*?"<>|]/g, '-') });
         document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 10000);
     }
+    // รอบล้างแอร์ที่ครบกำหนดภายใน 30 วัน (จากข้อมูลหน้าค่าใช้จ่าย) ที่ยังไม่อยู่ในชุดตั้งเบิกใด — ค่าเริ่มต้นบริษัท/วิธีจ่ายจำจากชุดก่อนหน้าของยูนิตเดียวกัน
+    function loadAir() {
+        const data = window.AccExpenseData?.();
+        if (!data || !window.AccAir) { state.airRows = []; return; }
+        const used = new Set(state.batches.flatMap(b => b.items.map(i => i.key)));
+        const past = no => state.batches.flatMap(b => b.items).find(i => i.no === no && i.cat === 'aircon_pay') || state.batches.flatMap(b => b.items).find(i => i.no === no) || {};
+        state.airRows = window.AccAir.candidates(data.units, data.ctx, data.today, used);
+        for (const c of state.airRows) {
+            c.hint = `ครบกำหนด ${window.AccAir.dmy(c.due)} (${c.days < 0 ? 'เลยกำหนด ' + -c.days + ' วัน' : c.days === 0 ? 'วันนี้' : 'อีก ' + c.days + ' วัน'}) · ${c.washed ? 'ล้างแล้ว' + (c.washDate ? ' ' + c.washDate : '') : 'ยังไม่ได้ล้าง'}`;
+            if (state.rows.has(c.key)) { Object.assign(state.rows.get(c.key), { hint: c.hint }); continue; }
+            const p = past(c.no), method = p.method || 'super';
+            state.rows.set(c.key, { ...c, company: p.company || '', amount: '', method, fee: method === 'super' ? (p.fee ?? 30) : 0, place: p.place || '', bank: p.bank || '', acctNo: p.acctNo || '', acctName: p.acctName || '', files: 0 });
+        }
+    }
     async function createBatch() {
-        const picked = state.cands.map(c => state.rows.get(c.key)).filter(r => state.sel.has(r.key));
+        const picked = rowsNow().filter(r => state.sel.has(r.key));
         const bad = validatePicked(picked); if (bad) { state.msg = bad; state.bad = true; return render(); }
         await act('กำลังบันทึกชุดตั้งเบิก', async () => {
             const saved = await request(`${PAY}/batches`, { method: 'PUT', body: JSON.stringify({ status: 'requested', period: state.period, round: state.round, label: `${state.period} ${state.round}`, requestedAt: todayDmy(),
                 notes: state.notes.split('\n').map(x => x.trim()).filter(Boolean), items: picked.map(r => ({ ...r, payDate: state.payDate })) }) });
-            state.sel.clear(); state.rows.clear(); applyOverview(saved); state.batchId = saved.batch.id;
+            state.sel.clear(); state.rows.clear(); applyOverview(saved); state.batchId = saved.batch.id; if (state.mode === 'air') loadAir();
             return `สร้างชุดตั้งเบิกแล้ว (${saved.batch.items.length} รายการ) — แนบหลักฐานแล้วกด "ยืนยันตั้งเบิก" ด้านล่าง (ต้องการไฟล์ใบตั้งเบิก กด "โหลด PDF ตั้งเบิกอีกครั้ง")`;
         });
     }
     // ดาวน์โหลด PDF จากรายการที่เลือก โดยไม่สร้างชุด (ไม่บันทึกอะไรลงชีต)
     async function downloadSelected() {
-        const picked = state.cands.map(c => state.rows.get(c.key)).filter(r => state.sel.has(r.key));
+        const picked = rowsNow().filter(r => state.sel.has(r.key));
         const bad = validatePicked(picked); if (bad) { state.msg = bad; state.bad = true; return render(); }
         await act('กำลังสร้าง PDF', async () => {
             await downloadPdf({ period: state.period, round: state.round, notes: state.notes.split('\n').map(x => x.trim()).filter(Boolean), items: picked.map(r => ({ ...r, payDate: state.payDate })) });
@@ -352,6 +366,8 @@
         const view = t.closest('[data-pm-view]'); if (view && !t.closest('[data-pm-rm]')) return openViewer(view.dataset.pmView, view.dataset.mime);
         const tab = t.closest('[data-pm-tab]'); if (tab) { readTop(dialog); state.tab = tab.dataset.pmTab; state.msg = ''; state.bad = false; return render(); }
         const f = t.closest('[data-pm-filter]'); if (f) { state.filter = f.dataset.pmFilter; return render(); }
+        const mode = t.closest('[data-pm-mode]');
+        if (mode && !state.busy) { readTop(dialog); state.mode = mode.dataset.pmMode === 'air' ? 'air' : 'util'; state.msg = ''; state.bad = false; if (state.mode === 'air') loadAir(); return render(); }
         if (t.closest('[data-pm-create]')) { readTop(dialog); return createBatch(); }
         if (t.closest('[data-pm-dlsel]')) { readTop(dialog); return downloadSelected(); }
         const pdf = t.closest('[data-pm-pdf]');
@@ -438,7 +454,7 @@
     dialog.addEventListener('change', async event => {
         const t = event.target, b = batchOf();
         if (t.matches('[data-pm-batch]')) { state.batchId = t.value; return render(); }
-        if (t.matches('[data-pm-all]')) { readTop(dialog); state.cands.forEach(c => t.checked ? state.sel.add(c.key) : state.sel.delete(c.key)); return render(); }
+        if (t.matches('[data-pm-all]')) { readTop(dialog); listNow().forEach(c => t.checked ? state.sel.add(c.key) : state.sel.delete(c.key)); return render(); }
         if (t.matches('[data-pm-pick]')) { t.checked ? state.picks.add(t.dataset.pmPick) : state.picks.delete(t.dataset.pmPick); return render(); }
         if (t.matches('[data-pm-evup]')) {
             const files = [...t.files]; t.value = ''; if (!files.length || !b) return;
@@ -473,7 +489,13 @@
         if (t.matches('[data-pm-ev-date]')) { state.dates[t.dataset.pmEvDate] = t.value; return; }
         if (t.matches('[data-pm-recv]')) { const bq = batchOf(); if (bq) state.recvIn[bq.id] = { ...(state.recvIn[bq.id] || {}), [t.dataset.pmRecv]: t.value }; const b = bq, a = Number(String(dialog.querySelector('[data-pm-recv=amount]').value).replace(/,/g, '')) || 0; const d = dialog.querySelector('#pmDiff'); if (d && b) d.textContent = num(a - sum(b.items)); }
     });
-    button.addEventListener('click', async () => {
+    dialog.addEventListener('close', () => window.dispatchEvent(new CustomEvent('pm-changed')));   // ปิดกล่อง → หน้าค่าใช้จ่ายโหลดข้อมูล/รอบตั้งเบิกใหม่
+    document.addEventListener('click', async event => {
+        if (!event.target.closest('[data-pm-launch]') || dialog.open) return;
+        // เปิดครั้งใหม่: เริ่มที่รายการค่าน้ำค่าไฟ · งวด = เดือนนี้ · รอบ = รอบตั้งเบิกที่จะถึง (ถ้ารู้)
+        state.mode = 'util'; state.tab = 'request';
+        const today = window.AccExpenseData?.().today || new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10), next = window.AccRounds?.info(today.slice(0, 7), today).next;
+        state.period = `${THAI_MONTHS[Number(today.slice(5, 7)) - 1]} ${today.slice(0, 4)}`; if (next) state.round = next.label;
         state.msg = 'กำลังโหลด…'; state.bad = false; render(); dialog.showModal();
         try { await load(); state.msg = ''; } catch (error) { state.msg = error.message; state.bad = true; }
         render();

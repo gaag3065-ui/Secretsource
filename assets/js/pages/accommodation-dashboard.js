@@ -22,7 +22,7 @@
     slim.after(dash);
     const wrap = document.createElement('section');
     wrap.className = 'dx-tabs-wrap';
-    wrap.innerHTML = '<div class="dx-hub" id="dxHub" aria-label="เลือกงาน"></div><div class="dx-pagebar" id="dxBar" hidden><button type="button" class="dx-back" data-back>← กลับหน้าโถง</button><h2 class="dx-bar-title" id="dxBarTitle" tabindex="-1"></h2></div><div class="dx-panes"></div>';
+    wrap.innerHTML = '<div class="dx-hub" id="dxHub" aria-label="เลือกงาน"></div><div class="dx-pagebar" id="dxBar" hidden><button type="button" class="dx-back" data-back>← กลับหน้าโถง</button><h2 class="dx-bar-title" id="dxBarTitle" tabindex="-1"></h2><span class="dx-bar-extra" id="dxBarExtra"></span></div><div class="dx-panes"></div>';
     dash.after(wrap);
     const AB = window.AccBox;
     const stages = window.AccFlowStages;   // ช่วงงานของการจัดหาบ้านพัก (accommodation-flow.js)

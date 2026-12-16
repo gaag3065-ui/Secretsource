@@ -67,6 +67,8 @@
             state.month = state.data.month;
             render();
             retryLeft = 4;
+            // รอบตั้งเบิก T.1–T.3 อ่านจากชุดตั้งเบิก (แยกจากข้อมูลค่าใช้จ่าย) — เปลี่ยนแล้ววาดป้ายใหม่
+            window.AccRounds?.refresh().then(changed => { if (changed && state.data) render(); });
         } catch (error) {
             // มีข้อมูลเดิมอยู่ → คงหน้าเดิมไว้ ไม่ล้างทิ้ง แล้วแจ้งแถบเล็กๆ · ไม่มีข้อมูลเลย → แสดงข้อความ + ปุ่มลองใหม่
             const retry = `<button type="button" class="rx-btn" data-rx-reload>ลองใหม่</button>`;
@@ -80,6 +82,7 @@
         finally { state.loading = false; root.classList.remove('is-loading'); overlay?.remove(); }
     }
 
+    window.addEventListener('pm-changed', () => { if (state.data) load(); });   // ปิดกล่อง "ตั้งเบิกตามรอบ" แล้ว → โหลดข้อมูล/รอบตั้งเบิกใหม่
     // ---------------------------------------------------------------- สถานะของแต่ละช่อง → { tone, text, sub, alert, edit:{cat,period,rec} }
     // ดัชนีค้นหาเร็ว: เดิมทุกช่องค้นรายการทั้งหมดด้วย Array.find (ยูนิต × หมวด × รายการ = ช้าลงเรื่อยๆ) → สร้าง Map ครั้งเดียวตอนโหลดข้อมูล (คงผลเดิม: ตัวที่พบก่อนชนะ)
     const rk = (no, cat, period) => `${no}|${cat}|${period}`;
@@ -293,12 +296,21 @@
         const shown = rows.filter(r => snMatch(r.u, state.serial));
         const rentShown = rows, airShown = rows, leaseShown = rows;
         const current = d.today.slice(0, 7);
+        // รายการคงค้างของเดือน = บิล (ยูนิต × น้ำ/ไฟ/อื่นๆ) ที่ยังไม่ถึงขั้นตั้งเบิก (ยังไม่ตามบิล/ยังไม่มีบิล/ได้บิลแล้วแต่ยังไม่ตั้งเบิก) · ไม่นับ "ไม่มีรายการ"
+        // เดือนนี้นับเสมอ · เดือนอื่นนับเมื่อมีข้อมูลของเดือนนั้นแล้ว (เดือนที่ยังไม่เคยบันทึกไม่แจ้งค้างเป็นร้อยรายการ) · เดือนนอกช่วงข้อมูลที่โหลดมา = ไม่รู้ จึงไม่แจ้ง
+        const inWindow = m => m >= shiftMonth(state.month, -3) && m <= shiftMonth(state.month, 1);
+        const outstandingOf = m => {
+            if (!inWindow(m) || (m !== current && !periodHasData(m))) return 0;
+            let n = 0;
+            for (const u of units) for (const cat of FLOW_CATS) { const i = stepOf(flowRec(u.no, cat, m)); if (i !== -2 && i < 2) n++; }
+            return n;
+        };
         const monthStrip = [-2, -1, 0, 1].map(n => {
             const m = shiftMonth(state.month, n), sum = monthSummary(m, units), isFuture = m > current, has = periodHasData(m);
             const tag = m === current ? 'เดือนนี้' : m < current ? 'เดือนก่อน' : 'เดือนถัดไป';
             const pct = sum.total ? Math.round((isFuture ? sum.billed : sum.done) / sum.total * 100) : 0;
             const text = isFuture ? (sum.billed ? `บิลมาแล้ว ${sum.billed}/${sum.total}` : 'ยังไม่มีบิลมา') : has ? `เสร็จสิ้น ${sum.done}/${sum.total}` : 'ยังไม่ได้บันทึก';
-            return `<button type="button" class="rx-mstep${m === state.month ? ' is-selected' : ''}${m === current ? ' is-current' : ''}" data-rx-goto="${m}"><small>${tag}</small><b>${esc(monthLabel(m))}</b><span class="rx-bar"><i style="width:${pct}%"></i></span><em>${esc(text)}</em></button>`;
+            return `<button type="button" class="rx-mstep${m === state.month ? ' is-selected' : ''}${m === current ? ' is-current' : ''}" data-rx-goto="${m}"><small>${tag}</small><b>${esc(monthLabel(m))}</b><span class="rx-bar"><i style="width:${pct}%"></i></span><em>${esc(text)}</em>${(() => { const tags = window.AccRounds?.badges(m, d.today, outstandingOf(m)) || ''; return tags ? `<span class="rd-tags">${tags}</span>` : ''; })()}</button>`;
         }).join('');
         const chipHtml = (c, key) => {
             if (!c.edit) return `<span class="rx-chip is-${c.tone}"><b>${esc(c.text)}</b>${c.sub ? `<small class="rx-why">${esc(c.sub)}</small>` : ''}</span>`;
@@ -316,8 +328,11 @@
             </table></div>`;
         const rentBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>ค่าเช่า/เดือน</th><th>รอบจ่ายค่าเช่าล่วงหน้า</th></tr></thead>
                 <tbody>${rentShown.map(r => `<tr class="${r.cells.rent_adv.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${r.u.rent ? num(r.u.rent) : '-'}${r.u.rentSched?.rent && r.u.rentSched.rent !== r.u.rent ? `<small class="rx-diff">⚠ แท็บสัญญาเช่า ${num(r.u.rentSched.rent)}</small>` : ''}</td><td>${chipHtml(r.cells.rent_adv)}</td></tr>`).join('') || emptyRow(3, rows.length ? done : none)}</tbody></table></div>`;
+        const airCtx = { rec: recsOf, doneWord: d.cats.aircon.states[0], steps: flowSteps() };
+        window.AccExpenseData = () => ({ today: d.today, units, ctx: airCtx });   // ให้กล่อง "ตั้งเบิกค่าล้างแอร์" (accommodation-payments.js) ดึงรอบล้างแอร์ไปแสดง
+        const airHistory = r => window.AccAir ? window.AccAir.historyHtml(window.AccAir.items(r.u, airCtx), d.today) : '';
         const airBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>รอบล้างแอร์</th></tr></thead>
-                <tbody>${airShown.map(r => `<tr class="${r.cells.aircon.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${chipHtml(r.cells.aircon)}</td></tr>`).join('') || emptyRow(2, rows.length ? done : none)}</tbody></table></div>`;
+                <tbody>${airShown.map(r => `<tr class="${r.cells.aircon.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${chipHtml(r.cells.aircon)}${airHistory(r)}</td></tr>`).join('') || emptyRow(2, rows.length ? done : none)}</tbody></table></div>`;
         const cycleBadges = cat => { const over = rows.filter(r => r.cells[cat].alert === cat + ':over').length, soon = rows.filter(r => r.cells[cat].alert === cat + ':soon').length; const unknown = rows.filter(r => r.cells[cat].noData).length; return (over ? AB.badge(`เลยกำหนด ${over}`, 'bad') : '') + (soon ? AB.badge(`ใกล้ถึง ${soon}`, 'warn') : '') + (unknown ? AB.badge(`ไม่มีข้อมูล/ต้องตรวจงวด ${unknown}`) : '') + (!over && !soon && !unknown ? AB.badge('✓ เรียบร้อย', 'ok') : ''); };
         // หน้าค่าใช้จ่าย = การ์ด 4 ใบ กดแล้วเปิดเป็นหน้าของรายการนั้นเต็มจอ (accommodation-dashboard.js สลับหน้าให้ด้วย data-sub)
         const pages = [
@@ -326,6 +341,7 @@
             ['rx-air', '❄️', 'งวดตาม "ตารางล้างแอร์" ในไฟล์ทะเบียน', cycleBadges('aircon'), airBody],
             ['rx-hist', '📊', 'ยอดรายยูนิตตามแท็บ "บันทึกค่าน้ำค่าไฟ" ในไฟล์ทะเบียน', window.AccUtilityHistory.latest(d.history) ? AB.badge(window.AccUtilityHistory.latest(d.history)) : '', window.AccUtilityHistory.html(d.history)]
         ];
+        window.AccRounds?.paintBar(current, d.today, outstandingOf(current));
         const typing = document.activeElement?.matches?.('[data-uh-q]');   // โหลดซ้ำอัตโนมัติขณะพิมพ์ค้นประวัติ → คืนเคอร์เซอร์ให้
         root.innerHTML = `<div class="rx-menu" aria-label="เลือกรายการค่าใช้จ่าย">${pages.map(([id, icon, desc, badges]) => `<button type="button" class="rx-tile" data-sub-open="${id}"><span class="rx-tile-ico" aria-hidden="true">${icon}</span><b>${esc(PAGES[id])}</b><small>${esc(desc)}</small><span class="rx-tile-badges">${badges}</span></button>`).join('')}</div>`
             + pages.map(([id, , , , body]) => `<section class="rx-page" data-box="${id}" aria-label="${esc(PAGES[id])}">${body}</section>`).join('');
