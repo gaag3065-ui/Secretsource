@@ -60,3 +60,4 @@
 .hh-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; } .hh-toolbar label { font-weight: 700; font-size: 13px; }
 .hh-sort { padding: 7px 10px; border: 1px solid #d0d5dd; border-radius: 10px; font: inherit; background: #fff; max-width: 100%; }
 .hh-card.is-flash { box-shadow: 0 0 0 3px var(--hr-brand); }
+.hh-sign { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 12px; color: var(--hr-muted); overflow-wrap: anywhere; } .hh-sign span { white-space: normal; } .hh-sign b { color: inherit; font-weight: 600; }

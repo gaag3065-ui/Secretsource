@@ -9,7 +9,7 @@ const dmy = d => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() 
 const inDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return dmy(d); };
 const unit = (no, extra = {}) => ({ no, project: `ตึกทดสอบ ${no}`, unit: `${no}/1`, status: 'ทำสัญญาแล้ว', type: '3 ห้องนอน 2 ห้องน้ำ', rent: 45000, mt: '3.2', or: '5', start: '01/01/2026', end: inDays(400), remaining: '13 เดือน', noticeBy: inDays(310), contracts: [], signedLeases: [], inspections: [], ...extra });
 const UNITS = [
-    unit(1, { inspections: [{ id: 'f1', name: 'ตรวจห้อง.pdf', url: 'https://example.test/a.pdf' }], signedLeases: [{ id: 's1', name: 'สัญญา.pdf' }] }),
+    unit(1, { leaseSigner: 'นายทดสอบ เซ็นสัญญา', leaseAgent: 'PJ Agent', inspections: [{ id: 'f1', name: 'ตรวจห้อง.pdf', url: 'https://example.test/a.pdf' }], signedLeases: [{ id: 's1', name: 'สัญญา.pdf' }] }),
     unit(2, { end: inDays(30), rent: 0, mt: '', or: '' }),          // ใกล้หมดสัญญา · ไม่มีราคา/ระยะทาง
     unit(3, { end: inDays(-5) }),                                    // หมดสัญญาแล้ว
     unit(4, { status: 'รอทำสัญญา', start: '', end: '', mt: '1.5', rent: 30000 }),            // ยังไม่เซ็น
@@ -55,7 +55,7 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         assert.deepEqual([await kpi(page, 'signed'), await kpi(page, 'process'), await kpi(page, 'soon'), await kpi(page, 'expired'), await kpi(page, 'haslease'), await kpi(page, 'hasins'), await kpi(page, 'empty')], ['4', '1', '1', '1', '1', '1', '4']);
         const c1 = page.locator('.hh-card[data-no="1"]'), c2 = page.locator('.hh-card[data-no="2"]'), c5 = page.locator('.hh-card[data-no="5"]');
         const t1 = await c1.innerText();
-        assert.match(t1, /45,000/); assert.match(t1, /3\.2 กม\./); assert.match(t1, /5 กม\./); assert.match(t1, /2 คน/); assert.match(t1, /สัญญาเซ็นแล้ว/); assert.match(t1, /PDF ตรวจห้อง/);
+        assert.match(t1, /45,000/); assert.match(t1, /3\.2 กม\./); assert.match(t1, /5 กม\./); assert.match(t1, /2 คน/); assert.match(t1, /สัญญาเซ็นแล้ว/); assert.match(t1, /PDF ตรวจห้อง/); assert.match(t1, /ผู้เซ็นสัญญา\s*นายทดสอบ เซ็นสัญญา/); assert.match(t1, /เอเย่นต์\s*PJ Agent/); assert.equal(await page.locator('.hh-card[data-no="2"] .hh-sign').count(), 0, 'ไม่มีข้อมูล = ไม่แสดงบรรทัด');
         assert.match(await c2.innerText(), /อีก 30 วันหมดสัญญา/); assert.match(await page.locator('.hh-card[data-no="3"]').innerText(), /หมดสัญญาแล้ว/);
         assert.match(await c5.innerText(), /ยังไม่แนบ PDF/, 'หลังบ้านรุ่นเก่าที่ไม่ส่งราคา/ระยะทาง ต้องไม่พังและแสดง –');
         assert.equal(await page.locator('.hh-cell').count(), UNITS.length, 'ผังย่อมีช่องครบทุกหลัง');

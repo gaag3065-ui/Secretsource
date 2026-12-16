@@ -65,6 +65,7 @@
             </dl>
             <p class="hh-people"><span>👥 ผู้เข้าพัก</span> ${ppl.length ? `<b>${ppl.length} คน</b> <small>${esc(companies)}</small>` : '<span class="hr-pill is-empty">ไม่มีพนักงาน</span>'}</p>
             ${leaseBlock(u, left)}
+            ${u.leaseSigner || u.leaseAgent ? `<p class="hh-sign">${u.leaseSigner ? `<span>✍️ ผู้เซ็นสัญญา <b>${esc(u.leaseSigner)}</b></span>` : ''}${u.leaseAgent ? `<span>🤝 เอเย่นต์ <b>${esc(u.leaseAgent)}</b></span>` : ''}</p>` : ''}
             <div class="hh-files">${files}${ins.length ? '' : '<span class="hr-warn">ยังไม่แนบ PDF รูปตรวจห้อง</span>'}</div>
         </article>`;
     }

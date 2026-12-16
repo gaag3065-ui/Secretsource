@@ -108,7 +108,7 @@
                 return `<article><strong>${esc(e.name || e.nickname || '-')}</strong><small>${esc([e.nickname, e.employeeId, e.centralId, e.insuranceCode, e.company].filter(Boolean).join(' · '))}</small><span>${linked ? `✓ เชื่อมกับทะเบียน: ${esc(linked.project)} · ยูนิต ${esc(linked.unit)}` : `⚠ ยังเชื่อมยูนิตไม่ได้: ${esc(e.reason)}`}</span>${!linked ? `<small>ต้นทางระบุ: ${esc([e.building, e.floor, e.room].filter(Boolean).join(' · ') || 'ยังไม่ระบุที่พัก')}</small>` : ''}${linked ? `<button type="button" class="ro-btn ro-btn-sm" data-ro-detail="${linked.no}">ดูห้องและรายชื่อผู้พัก</button>` : ''}</article>`;
             }).join('')}</div>` : ''}
             <div class="ro-table-wrap"><table class="ro-table">
-                <thead><tr><th>#</th><th>ที่พัก / ยูนิต</th><th>ไฟล์สัญญาเช่า</th><th>สถานะสัญญา</th><th>พนักงาน</th><th>ประเภทห้อง</th><th>ค่าเช่า/เดือน</th><th>สัญญา</th><th>อินเตอร์เน็ต</th><th>ผู้จัดหา</th><th>จัดการ</th></tr></thead>
+                <thead><tr><th>#</th><th>ที่พัก / ยูนิต</th><th>ไฟล์สัญญาเช่า</th><th>สถานะสัญญา</th><th>พนักงาน</th><th>ประเภทห้อง</th><th>ค่าเช่า/เดือน</th><th>สัญญา</th><th>อินเตอร์เน็ต</th><th>ชื่อคนเซ็นสัญญา</th><th>ชื่อเอเย่นต์</th><th>ผู้จัดหา</th><th>จัดการ</th></tr></thead>
                 <tbody>${list.map(r => `<tr>
                     <td>${esc(r.no)}</td>
                     <td><b>${esc(r.project)}</b><small>${esc(r.unit)}</small></td>
@@ -119,8 +119,10 @@
                     <td>${r.rent ? num(r.rent) : '-'}</td>
                     <td>${r.start || r.end ? `${esc(r.start)} – ${esc(r.end)}<small>${esc(r.remaining)}</small>` : '-'}</td>
                     <td class="ro-net-cell">${netCell(r)}</td>
+                    <td class="ro-signer">${esc(r.leaseSigner || '-')}</td>
+                    <td class="ro-lagent">${esc(r.leaseAgent || '-')}</td>
                     <td>${esc(r.agent || '-')}</td>
-                    <td class="ro-actions-cell"><button type="button" class="ro-btn ro-btn-sm ${pendingReviews(r).length ? 'is-warn' : ''}" data-ro-detail="${esc(r.no)}">รายละเอียด${pendingReviews(r).length ? ` <span class="ro-badge" title="ต้องตรวจสอบที่พักพนักงาน">⚠ ${pendingReviews(r).length}</span>` : ''}</button> <button type="button" class="ro-btn ro-btn-sm" data-ro-edit="${esc(r.no)}">✏️ แก้ไข</button></td></tr>`).join('') || '<tr><td colspan="11" class="ro-empty">ไม่พบห้องตามเงื่อนไข</td></tr>'}</tbody>
+                    <td class="ro-actions-cell"><button type="button" class="ro-btn ro-btn-sm ${pendingReviews(r).length ? 'is-warn' : ''}" data-ro-detail="${esc(r.no)}">รายละเอียด${pendingReviews(r).length ? ` <span class="ro-badge" title="ต้องตรวจสอบที่พักพนักงาน">⚠ ${pendingReviews(r).length}</span>` : ''}</button> <button type="button" class="ro-btn ro-btn-sm" data-ro-edit="${esc(r.no)}">✏️ แก้ไข</button></td></tr>`).join('') || '<tr><td colspan="13" class="ro-empty">ไม่พบห้องตามเงื่อนไข</td></tr>'}</tbody>
             </table></div>`;
     }
 
