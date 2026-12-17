@@ -55,7 +55,7 @@
         if (!host) return;
         const i = info(month, today);
         const note = i.known && i.complete && !outstanding ? 'ตั้งเบิกครบทุกบิล' : i.next ? `รอบตั้งเบิก ${i.next.label}` : outstanding ? `คงค้าง ${outstanding} รายการ` : '';
-        host.innerHTML = `<button type="button" class="rd-open" data-pm-launch aria-haspopup="dialog"><span aria-hidden="true">🧾</span><b>ตั้งเบิกตามรอบ</b>${note ? `<em>${esc(note)}</em>` : ''}</button>`;
+        host.innerHTML = `<button type="button" class="rd-open" data-pm-launch aria-haspopup="dialog"><span aria-hidden="true">🧾</span><b>ตั้งเบิกตามรอบ</b>${note ? `<em>${esc(note)}</em>` : ''}</button><button type="button" class="imp-open" data-imp-launch aria-haspopup="dialog">📥 นำเข้าบิลจากโฟลเดอร์</button>`;
     }
     window.AccRounds = { refresh, info, badges, paintBar, monthOf, roundOf };
 })();

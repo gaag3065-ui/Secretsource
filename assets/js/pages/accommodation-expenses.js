@@ -127,7 +127,7 @@
         // สี: ยังไม่เริ่ม/ตามบิล = แดง · ได้รับบิล→เตรียมนำไปจ่าย (②–⑥) = ส้ม · จ่ายเรียบร้อย/บันทึกบิลแล้ว = เขียว
         let tone = done ? 'ok' : idx === 0 ? 'bad' : 'warn', late = false;
         if (!done && ((period === current && idx < 2 && day > 5) || period < current)) late = true;
-        const sub = [cat === 'other' ? otherKind(rec) : '', rec.amount ? `฿${num(rec.amount)}` : '', rec.date, rec.files?.length ? `📷 ${rec.files.length}` : ''].filter(Boolean).join(' · ');
+        const sub = [cat === 'other' ? otherKind(rec) : '', rec.amount ? `LKR ${num(rec.amount)}` : '', rec.date, rec.files?.length ? `📷 ${rec.files.length}` : ''].filter(Boolean).join(' · ');
         return { ...base, tone, late, text: `${idx + 1}/${LAST + 1} ${flowSteps()[idx]}`, sub, alert: done ? '' : cat };
     }
     function monthSummary(period, units) {
@@ -165,7 +165,7 @@
             const hist = months.map(m => { const cc = flowCell(r.u, cat, m); return `<button type="button" class="rx-mini is-${cc.tone}${m === state.month ? ' is-selected' : ''}" data-rx-goto="${m}" title="${esc(cc.text)}"><b>${esc(monthLabel(m))}</b><span>${cc.idx >= 0 ? CIRCLED[cc.idx] + ' ' + esc(FLOW_SHORT[cc.idx]) : esc(cc.text)}</span></button>`; }).join('');
             return `<section class="rx-flow"><header><h4>${esc(state.data.cats[cat].label)} — ${esc(monthLabel(state.month))}</h4><span class="rx-chip is-${c.tone}">${esc(c.text)}</span></header>
                 ${c.idx >= -1 ? stepperHtml(c, cat) : ''}
-                <p class="rx-meta">${rec ? `${rec.amount ? `จำนวนเงิน ฿${num(rec.amount)} · ` : ''}${rec.date ? `วันที่ ${esc(rec.date)} · ` : ''}บันทึกล่าสุดโดย ${esc(rec.by || '-')} ${esc(rec.at || '')}${rec.note ? ` · หมายเหตุ: ${esc(rec.note)}` : ''}` : 'ยังไม่มีการบันทึกในเดือนนี้'}</p>
+                <p class="rx-meta">${rec ? `${rec.amount ? `จำนวนเงิน LKR ${num(rec.amount)} · ` : ''}${rec.date ? `วันที่ ${esc(rec.date)} · ` : ''}บันทึกล่าสุดโดย ${esc(rec.by || '-')} ${esc(rec.at || '')}${rec.note ? ` · หมายเหตุ: ${esc(rec.note)}` : ''}` : 'ยังไม่มีการบันทึกในเดือนนี้'}</p>
                 <div class="rx-thumbs">${thumbHtml(rec, cat, false) || '<span class="rx-nophoto">ยังไม่มีรูปบิล</span>'}</div>
                 <div class="rx-flow-actions"><button type="button" class="rx-btn" data-rx-cell="${(state.cells.push(c.edit), state.cells.length - 1)}">✎ ทำขั้นตอน / แนบรูป</button>${next && c.idx >= -1 && c.idx < LAST ? `<button type="button" class="rx-btn rx-primary" data-rx-next="${state.cells.length - 1}">▶ ทำขั้น ${CIRCLED[c.idx + 1]} ${esc(next)}</button>` : ''}</div>
                 <div class="rx-hist"><span>ย้อนหลัง / เดือนถัดไป:</span>${hist}</div></section>`;
@@ -177,7 +177,7 @@
         const current = state.data.today.slice(0, 7);
         const future = state.month > current;
         const def = state.data.cats[cat];
-        const money = rec?.amount ? `฿${num(rec.amount)}` : '';
+        const money = rec?.amount ? `LKR ${num(rec.amount)}` : '';
         if (cat === 'gas_recv') {
             const gas = recsOf(u.no, 'gas', state.month);
             if (gas?.status === 'ไม่มีรายการ' && !rec) return { tone: 'na', text: '–', edit: { u, cat, period: state.month, rec } };
@@ -386,7 +386,7 @@
                 <label class="rx-stepopt"><input type="radio" name="kind" value="internet" ${(rec?.kind || 'internet') === 'internet' ? 'checked' : ''}><span>🌐 ค่าอินเทอร์เน็ต <small>(ไม่ต้องลงหมายเหตุก็ได้)</small></span></label>
                 <label class="rx-stepopt"><input type="radio" name="kind" value="other" ${rec?.kind === 'other' ? 'checked' : ''}><span>ค่าอื่นๆ <small>(ต้องลงหมายเหตุว่าเป็นค่าอะไร)</small></span></label>
                 <small class="rx-nets">ข้อมูลอินเทอร์เน็ตของยูนิตนี้: ${esc(netsLine(c.u))}</small></fieldset>` : ''}
-            ${hasAmount ? `<label>จำนวนเงิน (บาท)<input name="amount" inputmode="decimal" value="${esc(rec?.amount || '')}" placeholder="เช่น 1,250"></label>` : ''}
+            ${hasAmount ? `<label>จำนวนเงิน (${def.flow ? 'LKR' : 'บาท'})<input name="amount" inputmode="decimal" value="${esc(rec?.amount || '')}" placeholder="เช่น 1,250"></label>` : ''}
             <label>วันที่ (วัน/เดือน/ปี)${dateInput(rec?.date || today)}</label>
             <label>หมายเหตุ<span data-rx-notehint></span><input name="note" maxlength="200" value="${esc(rec?.note || '')}"></label>
             ${BILL_CATS.includes(c.cat) ? `<details class="rx-files rx-files-fold" open><summary><b>📎 รูปหลักฐานบิลที่จ่าย<span data-rx-filecount>${(rec?.files || []).length ? ' (' + rec.files.length + ')' : ''}</span></b><span class="rx-fold-hint">กดย่อ/ขยาย</span></summary>
@@ -521,7 +521,7 @@
                 ${idx > 0 ? `<label>${esc(req.dateLabel || 'วันที่ของขั้นนี้')}${dateInput(h?.d || rec?.date || '')}</label>` : ''}
                 ${idx > 0 && req.photo ? `<div class="rx-files"><div class="rx-files-head"><b>${esc(req.photoLabel || 'รูปหลักฐาน')}</b><label class="rx-btn rx-upload">＋ แนบรูป / PDF<input type="file" accept="image/*,application/pdf" multiple hidden data-rx-upload data-step="${idx}"></label></div>
                     <div class="rx-thumbs" data-rx-dialog-thumbs>${thumbHtml(rec, c.cat, true, idx) || '<span class="rx-nophoto">ไม่มีรูปของขั้นนี้</span>'}</div></div>` : '<div data-rx-dialog-thumbs hidden></div>'}
-                <label>จำนวนเงินตามบิล (บาท)<input name="amount" inputmode="decimal" value="${esc(rec?.amount || '')}"></label>
+                <label>จำนวนเงินตามบิล (LKR)<input name="amount" inputmode="decimal" value="${esc(rec?.amount || '')}"></label>
                 <label>หมายเหตุ<input name="note" maxlength="200" value="${esc(rec?.note || '')}"></label>
             </div>
             ${histHtml(rec)}
@@ -575,7 +575,7 @@
                 ${!finished && req.photo ? `<div class="rx-files"><div class="rx-files-head"><b>${esc(req.photoLabel)} <span class="rx-star">*</span></b><label class="rx-btn rx-upload">＋ แนบรูป / PDF<input type="file" accept="image/*,application/pdf" multiple hidden data-rx-upload data-step="${nextIdx}"></label></div>
                     <div class="rx-thumbs" data-rx-dialog-thumbs>${thumbHtml(rec, c.cat, true, nextIdx) || '<span class="rx-nophoto">ยังไม่มีรูปของขั้นนี้ — ต้องแนบก่อนจึงไปต่อได้</span>'}</div></div>` : (finished ? `<div class="rx-thumbs" data-rx-dialog-thumbs>${thumbHtml(rec, c.cat, true) || '<span class="rx-nophoto">ไม่มีรูปแนบ</span>'}</div>` : '<div data-rx-dialog-thumbs hidden></div>')}
                 ${(req.checks || []).map(ck => `<label class="rx-stepopt rx-check"><input type="checkbox" name="checks" value="${esc(ck.key)}"><span>${esc(ck.label)} <b class="rx-star">*</b></span></label>`).join('')}
-                <label>จำนวนเงินตามบิล (บาท)<input name="amount" inputmode="decimal" value="${esc(rec?.amount || '')}" placeholder="เช่น 1,250"></label>
+                <label>จำนวนเงินตามบิล (LKR)<input name="amount" inputmode="decimal" value="${esc(rec?.amount || '')}" placeholder="เช่น 1,250"></label>
                 <label>หมายเหตุ<span data-rx-notehint></span><input name="note" maxlength="200" value="${esc(rec?.note || '')}"></label>
                 <div class="rx-need" data-rx-need></div></div>
             <p class="rx-hint">${rec ? 'บันทึกล่าสุดโดย ' + esc(rec.by) + ' ' + esc(rec.at) : 'ยังไม่เคยบันทึก'}</p>
