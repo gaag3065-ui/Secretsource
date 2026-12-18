@@ -514,6 +514,24 @@
             ? `<li class="is-edit">✎ ${esc(h.e)} <small>· ${esc(h.at || '')}${h.by ? ' · ' + esc(h.by) : ''}</small></li>`
             : `<li>${idxOf(h.s) >= 0 ? CIRCLED[idxOf(h.s)] : '•'} ${esc(h.s)} <small>${h.d ? '· วันที่ ' + esc(h.d) : ''} · ${esc(h.at || '')}${h.by ? ' · ' + esc(h.by) : ''}</small></li>`).join('')}</ul></details>`;
     }
+    // ใช้บิลใบเดียวกับรายการอื่นของบ้านเดียวกัน/งวดเดียวกัน (บิลใบเดียวรวมหลายยอด เช่น น้ำ+ไฟ) — ผูกไฟล์เดิม ไม่ต้องอัปโหลดซ้ำ
+    function linkChoicesHtml(c, step) {
+        const mine = new Set((flowRec(c.u.no, c.cat, c.period)?.files || []).filter(f => Number(f.step ?? -1) === Number(step)).map(f => f.id));
+        const opts = FLOW_CATS.filter(cat => cat !== c.cat).flatMap(cat => (flowRec(c.u.no, cat, c.period)?.files || []).filter(f => !mine.has(f.id)).map(f => ({ cat, f })));
+        const seen = new Set(), uniq = opts.filter(o => !seen.has(o.f.id) && seen.add(o.f.id));
+        if (!uniq.length) return '';
+        return `<div class="rx-link"><b>🔗 ใช้บิลใบเดียวกับรายการอื่นของบ้านนี้</b><small>ถ้าบิลใบเดียวรวมหลายยอด ไม่ต้องอัปโหลดซ้ำ — กดเลือกใบที่ต้องการ</small><div class="rx-link-list">${uniq.map(o => `<button type="button" class="rx-btn rx-link-btn" data-rx-link="${esc([o.cat, o.f.id, step].join('|'))}"><span class="rx-link-th">${o.f.mime === 'application/pdf' ? '📄' : `<img alt="" data-rx-src="${esc(o.f.id)}">`}</span><span>ใช้บิลของ${esc(state.data.cats[o.cat].label)}<small>${esc(o.f.name || '')}</small></span></button>`).join('')}</div></div>`;
+    }
+    const waitHtml = text => `<div class="rx-wait" role="alert"><i class="rx-wait-spin" aria-hidden="true"></i><div><b>${esc(text)}</b><small>กรุณารอสักครู่ — อย่าปิดหน้าต่างนี้และอย่ากดปุ่มซ้ำ จนกว่าข้อความนี้จะหายไป</small></div></div>`;
+    function setBusy(form, text) {
+        const box = form.querySelector('.rx-msg'); const on = !!text;
+        if (on && form.classList.contains('is-busy')) { const w0 = form.querySelector('.rx-wait b'); if (w0) w0.textContent = text; return; }   // เรียกซ้ำระหว่างรอ: เปลี่ยนแค่ข้อความ (ห้ามจดสถานะปุ่มซ้ำ ไม่งั้นปุ่มค้างล็อกถาวร)
+        form.classList.toggle('is-busy', on);
+        form.querySelectorAll('button, input, label.rx-upload').forEach(el => { if (!el.closest('.rx-wait')) { if (on) { el.dataset.wasDisabled = el.disabled ? '1' : '0'; el.disabled = true; } else if (el.dataset.wasDisabled !== undefined) { el.disabled = el.dataset.wasDisabled === '1'; delete el.dataset.wasDisabled; } } });
+        let w = form.querySelector('.rx-wait');
+        if (on) { if (!w) { box.insertAdjacentHTML('beforebegin', waitHtml(text)); } else w.querySelector('b').textContent = text; }
+        else if (w) w.remove();
+    }
     // แก้ไขขั้นที่ผ่านมาแล้ว: วันที่ของขั้น · ยอดบิล · หมายเหตุ · เพิ่ม/ลบรูปของขั้นนั้น — ไม่เปลี่ยนขั้นปัจจุบัน
     function openStepEdit(c, idx) {
         const rec = flowRec(c.u.no, c.cat, c.period), req = (state.data.flowReq || [])[idx] || {};
@@ -523,7 +541,7 @@
             <div class="rx-gate">
                 ${idx > 0 ? `<label>${esc(req.dateLabel || 'วันที่ของขั้นนี้')}${dateInput(h?.d || rec?.date || '')}</label>` : ''}
                 ${idx > 0 && req.photo ? `<div class="rx-files"><div class="rx-files-head"><b>${esc(req.photoLabel || 'รูปหลักฐาน')}</b><label class="rx-btn rx-upload">＋ แนบรูป / PDF<input type="file" accept="image/*,application/pdf" multiple hidden data-rx-upload data-step="${idx}"></label></div>
-                    <div class="rx-thumbs" data-rx-dialog-thumbs>${thumbHtml(rec, c.cat, true, idx) || '<span class="rx-nophoto">ไม่มีรูปของขั้นนี้</span>'}</div></div>` : '<div data-rx-dialog-thumbs hidden></div>'}
+                    <div class="rx-thumbs" data-rx-dialog-thumbs>${thumbHtml(rec, c.cat, true, idx) || '<span class="rx-nophoto">ไม่มีรูปของขั้นนี้</span>'}</div><div data-rx-linkbox>${linkChoicesHtml(c, idx)}</div></div>` : '<div data-rx-dialog-thumbs hidden></div>'}
                 <label>จำนวนเงินตามบิล (LKR)<input name="amount" inputmode="decimal" value="${esc(rec?.amount || '')}"></label>
                 <label>หมายเหตุ<input name="note" maxlength="200" value="${esc(rec?.note || '')}"></label>
             </div>
@@ -550,6 +568,26 @@
     }
     dialog.addEventListener('input', event => { const f = event.target.closest('form[data-rx-form=flow]'); if (f) flowGate(f); });
     dialog.addEventListener('change', event => { const f = event.target.closest('form[data-rx-form=flow]'); if (f) flowGate(f); });
+    // ได้รับบิลและลงเว็บแล้ว: เหลือแค่ "ตั้งเบิก" (ทำที่ปุ่มตั้งเบิกตามรอบด้านบน) → ป๊อปอัปนี้แสดงบิลใหญ่ + ย้อนกลับไปแก้ไขได้อย่างเดียว
+    function openBillView(c, rec, doneList, stepper) {
+        const files = rec?.files || [];
+        const big = files.length ? files.map((f, i) => `<button type="button" class="rx-bigbill-btn" data-rx-view="${esc([c.cat, c.u.no, c.period, i].join('|'))}" title="กดเพื่อดูขยายเต็มจอ">${f.mime === 'application/pdf' ? '<span class="rx-pdf">📄 เปิดไฟล์ PDF บิล (กดเพื่อดู)</span>' : `<img class="rx-bigimg" alt="รูปบิล" data-rx-src="${esc(f.id)}">`}</button>`).join('') : '<span class="rx-nophoto">ไม่มีรูปบิลแนบ — กด ✎ แก้ไข ที่ขั้น ② เพื่อเพิ่ม</span>';
+        const info = [rec?.amount ? `ยอดตามบิล <b>${esc(rec.amount)}</b> LKR` : '', rec?.note ? 'หมายเหตุ: ' + esc(rec.note) : ''].filter(Boolean).join(' · ');
+        dialog.innerHTML = `<form data-rx-form="billview" class="rx-flowform rx-billview"><h3>${esc(state.data.cats[c.cat].label)} — ${esc(c.u.project)} ${esc(c.u.unit)} · ${esc(monthLabel(c.period))}</h3>
+            ${stepper}
+            <div class="rx-bigbill">${big}</div>
+            ${info ? `<p class="rx-hint">${info}</p>` : ''}
+            <div class="rx-pending"><b>เหลือขั้นตอนเดียว: ③ ตั้งเบิก</b><small>ตั้งเบิกที่ปุ่ม “ตั้งเบิกตามรอบ” ด้านบนของหน้านี้ (เลือกบิลพร้อมกันได้หลายบ้าน) — หน้านี้ใช้ดูบิลและย้อนกลับมาแก้ไขเท่านั้น</small></div>
+            ${doneList ? `<ul class="rx-donelist">${doneList}</ul>` : ''}
+            ${histHtml(rec)}
+            <p class="rx-msg" role="status"></p>
+            <div class="rx-actions"><button type="button" class="rx-btn" data-rx-close>ปิด</button></div>
+            <details class="rx-alt"><summary>อื่นๆ — ย้อนขั้น / เดือนนี้ไม่มีบิล</summary>
+                <button type="button" class="rx-btn" data-rx-alt="${esc(flowSteps()[0])}">↩ ย้อนกลับไปขั้น ${CIRCLED[0]} ${esc(FLOW_SHORT[0])}</button>
+                <button type="button" class="rx-btn" data-rx-alt="ไม่มีรายการ">เดือนนี้ไม่มีบิล${esc(state.data.cats[c.cat].label)}</button></details></form>`;
+        if (!dialog.open) dialog.showModal();
+        hydrateThumbs(dialog);
+    }
     function openFlow(c) {
         const rec = flowRec(c.u.no, c.cat, c.period);
         const label = state.data.cats[c.cat].label;
@@ -564,6 +602,7 @@
         }).join('');
         const stepTitle = finished ? 'ครบทุกขั้นตอนแล้ว ✓' : `ขั้นถัดไป ${CIRCLED[nextIdx]} ${esc(flowSteps()[nextIdx])}`;
         const status = flowSteps()[nextIdx];
+        if (idx === 1 && !finished && FLOW_CATS.includes(c.cat)) return openBillView(c, rec, doneList, stepperHtml({ rec, idx }, c.cat));
         dialog.innerHTML = `<form data-rx-form="flow" data-step="${nextIdx}" data-finished="${finished ? 1 : 0}" class="rx-flowform"><h3>${esc(label)} — ${esc(c.u.project)} ${esc(c.u.unit)} · ${esc(monthLabel(c.period))}</h3>
             ${stepperHtml({ rec, idx }, c.cat)}
             ${doneList ? `<ul class="rx-donelist">${doneList}</ul>` : ''}
@@ -576,7 +615,7 @@
                     <small class="rx-nets">ข้อมูลอินเทอร์เน็ตของยูนิตนี้: ${esc(netsLine(c.u))}</small></fieldset>` : ''}
                 ${finished ? `<input type="hidden" name="date" value="${esc(rec?.date || '')}">` : `<label>${esc(req.dateLabel || 'วันที่ทำขั้นตอนนี้')}${req.date ? ' <b class="rx-star">*</b>' : ''}${dateInput(req.date ? '' : todayDmy())}</label>`}
                 ${!finished && req.photo ? `<div class="rx-files"><div class="rx-files-head"><b>${esc(req.photoLabel)} <span class="rx-star">*</span></b><label class="rx-btn rx-upload">＋ แนบรูป / PDF<input type="file" accept="image/*,application/pdf" multiple hidden data-rx-upload data-step="${nextIdx}"></label></div>
-                    <div class="rx-thumbs" data-rx-dialog-thumbs>${thumbHtml(rec, c.cat, true, nextIdx) || '<span class="rx-nophoto">ยังไม่มีรูปของขั้นนี้ — ต้องแนบก่อนจึงไปต่อได้</span>'}</div></div>` : (finished ? `<div class="rx-thumbs" data-rx-dialog-thumbs>${thumbHtml(rec, c.cat, true) || '<span class="rx-nophoto">ไม่มีรูปแนบ</span>'}</div>` : '<div data-rx-dialog-thumbs hidden></div>')}
+                    <div class="rx-thumbs" data-rx-dialog-thumbs>${thumbHtml(rec, c.cat, true, nextIdx) || '<span class="rx-nophoto">ยังไม่มีรูปของขั้นนี้ — ต้องแนบก่อนจึงไปต่อได้</span>'}</div><div data-rx-linkbox>${linkChoicesHtml(c, nextIdx)}</div></div>` : (finished ? `<div class="rx-thumbs" data-rx-dialog-thumbs>${thumbHtml(rec, c.cat, true) || '<span class="rx-nophoto">ไม่มีรูปแนบ</span>'}</div>` : '<div data-rx-dialog-thumbs hidden></div>')}
                 ${(req.checks || []).map(ck => `<label class="rx-stepopt rx-check"><input type="checkbox" name="checks" value="${esc(ck.key)}"><span>${esc(ck.label)} <b class="rx-star">*</b></span></label>`).join('')}
                 <label>จำนวนเงินตามบิล (LKR)<input name="amount" inputmode="decimal" value="${esc(rec?.amount || '')}" placeholder="เช่น 1,250"></label>
                 <label>หมายเหตุ<span data-rx-notehint></span><input name="note" maxlength="200" value="${esc(rec?.note || '')}"></label>
@@ -600,48 +639,64 @@
         const url = URL.createObjectURL(file);
         try {
             const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error('เปิดรูปนี้ไม่ได้')); i.src = url; });
-            const scale = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight));
-            if (scale === 1 && file.size < 1.5e6) return readAsDataUrl(file);
+            const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));   // 1600px พออ่านตัวเลขบนบิลชัด · ไฟล์เล็กลง ~half อัปโหลดเร็วขึ้น
+            if (scale === 1 && file.size < 0.7e6) return readAsDataUrl(file);
             const canvas = document.createElement('canvas');
             canvas.width = Math.round(img.naturalWidth * scale); canvas.height = Math.round(img.naturalHeight * scale);
             canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-            return canvas.toDataURL('image/jpeg', 0.85);
+            return canvas.toDataURL('image/jpeg', 0.8);
         } finally { URL.revokeObjectURL(url); }
     }
-    async function refreshDialogFiles() {
-        await load();
+    async function refreshDialogFiles(files) {
+        const known = target && anyRec(target.u.no, target.cat, target.period);
+        if (files && known) { known.files = files; load(); }   // มีรายการอยู่แล้ว: ใช้รายชื่อไฟล์ที่หลังบ้านส่งกลับ แสดงทันที แล้วค่อยโหลดข้อมูลทั้งหมดเบื้องหลัง (ไม่ต้องรอ)
+        else await load();
         const form = dialog.querySelector('[data-rx-form]');
         if (!form || !target) return;
         const rec = anyRec(target.u.no, target.cat, target.period);
         const stepFilter = (form.dataset.rxForm === 'flow' || form.dataset.rxForm === 'stepedit') && form.dataset.step !== undefined && form.querySelector('[data-rx-upload]') ? Number(form.dataset.step) : null;
-        form.querySelector('[data-rx-dialog-thumbs]').innerHTML = thumbHtml(rec, target.cat, true, stepFilter) || '<span class="rx-nophoto">ยังไม่มีรูปบิล</span>';
+        const th = form.querySelector('[data-rx-dialog-thumbs]'); if (th) th.innerHTML = thumbHtml(rec, target.cat, true, stepFilter) || '<span class="rx-nophoto">ยังไม่มีรูปบิล</span>';
+        const lb = form.querySelector('[data-rx-linkbox]'); if (lb) lb.innerHTML = linkChoicesHtml(target, stepFilter ?? 0);
         const cnt = form.querySelector('[data-rx-filecount]'); if (cnt) cnt.textContent = (rec?.files || []).length ? ' (' + rec.files.length + ')' : '';
         hydrateThumbs(dialog);
         if (form.dataset.rxForm === 'flow') flowGate(form);
     }
     dialog.addEventListener('change', async event => {
         const input = event.target.closest('[data-rx-upload]'); if (!input) return;
-        const form = input.closest('form'), msg = form.querySelector('.rx-msg');
+        const form = input.closest('form'), msg = form.querySelector('.rx-msg'), t = target;   // จำรายการที่กำลังอัปโหลดไว้ (กันปนกับรายการที่เปิดทีหลัง)
         const files = [...input.files]; input.value = '';
         let ok = 0;
-        if (!['flow', 'stepedit'].includes(form.dataset.rxForm) && !anyRec(target.u.no, target.cat, target.period)) {
+        if (!['flow', 'stepedit'].includes(form.dataset.rxForm) && !anyRec(t.u.no, t.cat, t.period)) {
             // ยังไม่เคยบันทึกรายการ → บันทึกข้อมูลในกล่องก่อน (ระบบต้องมีรายการให้ผูกรูป)
             msg.className = 'rx-msg'; msg.textContent = 'กำลังบันทึกรายการก่อนแนบรูป…';
             try {
                 const body = Object.fromEntries([...new FormData(form).entries()].map(([k, v]) => [k, String(v).trim()]));
-                await request(API, { method: 'PUT', body: JSON.stringify({ no: target.u.no, cat: target.cat, period: target.period, ...body }) });
+                await request(API, { method: 'PUT', body: JSON.stringify({ no: t.u.no, cat: t.cat, period: t.period, ...body }) });
                 await load();
             } catch (error) { msg.className = 'rx-msg is-bad'; msg.textContent = 'บันทึกรายการไม่สำเร็จ: ' + error.message; return; }
         }
+        let lastFiles = null;
         for (const file of files) {
-            msg.className = 'rx-msg'; msg.textContent = `กำลังอัปโหลด ${file.name}… (${ok + 1}/${files.length})`;
+            setBusy(form, `⏳ กำลังย่อรูปและอัปโหลด ${file.name} (${ok + 1}/${files.length})`); msg.className = 'rx-msg'; msg.textContent = '';
             try {
                 const dataUrl = await prepareFile(file);
-                await request(`${API}/files`, { method: 'POST', body: JSON.stringify({ no: target.u.no, cat: target.cat, period: target.period, name: file.name, dataUrl, step: input.dataset.step ?? '' }) });
+                setBusy(form, `⏳ กำลังส่งขึ้นระบบ ${file.name} (${ok + 1}/${files.length})`);
+                lastFiles = (await request(`${API}/files`, { method: 'POST', body: JSON.stringify({ no: t.u.no, cat: t.cat, period: t.period, name: file.name, dataUrl, step: input.dataset.step ?? '' }) })).files || null;
                 ok++;
             } catch (error) { msg.className = 'rx-msg is-bad'; msg.textContent = `${file.name}: ${error.message}`; break; }
         }
-        if (ok) { msg.className = 'rx-msg'; msg.textContent = `แนบรูปแล้ว ${ok} ไฟล์`; await refreshDialogFiles(); }
+        setBusy(form, '');
+        if (ok) { msg.className = 'rx-msg'; msg.textContent = `✓ แนบรูปแล้ว ${ok} ไฟล์`; if (target === t) await refreshDialogFiles(lastFiles); else load(); }
+    });
+    dialog.addEventListener('click', async event => {
+        const lk = event.target.closest('[data-rx-link]'); if (!lk || !target) return;
+        const [fromCat, id, step] = lk.dataset.rxLink.split('|'), form = lk.closest('form'), msg = form.querySelector('.rx-msg');
+        setBusy(form, '⏳ กำลังผูกบิลใบเดียวกัน');
+        try {
+            const res = await request(`${API}/files/link`, { method: 'POST', body: JSON.stringify({ no: target.u.no, cat: target.cat, period: target.period, fromCat, id, step: step ?? '' }) });
+            setBusy(form, ''); msg.className = 'rx-msg'; msg.textContent = '✓ ใช้บิลใบเดียวกันแล้ว';
+            await refreshDialogFiles(res.files || null);
+        } catch (error) { setBusy(form, ''); msg.className = 'rx-msg is-bad'; msg.textContent = error.message; }
     });
     dialog.addEventListener('click', async event => {
         const del = event.target.closest('[data-rx-delfile]');
@@ -694,7 +749,8 @@
         try { await request(API, { method: 'PUT', body: JSON.stringify({ no: target.u.no, cat: target.cat, period: target.period, status, amount: rec?.amount || '', date: rec?.date || todayDmy(), note: rec?.note || '', kind: rec?.kind || (target.cat === 'other' ? 'internet' : '') }) }); dialog.close(); await load(); }
         catch (error) { const m = dialog.querySelector('.rx-msg'); if (m) { m.textContent = error.message; m.className = 'rx-msg is-bad'; } }
     });
-    dialog.addEventListener('click', event => { if (event.target === dialog || event.target.closest('[data-rx-close]')) dialog.close(); });
+    dialog.addEventListener('cancel', event => { if (dialog.querySelector('.is-busy')) event.preventDefault(); });   // กำลังอัปโหลด: ห้ามปิดด้วย Esc
+    dialog.addEventListener('click', event => { if (dialog.querySelector('.is-busy')) return; if (event.target === dialog || event.target.closest('[data-rx-close]')) dialog.close(); });
     dialog.addEventListener('submit', async event => {
         const form = event.target.closest('[data-rx-form]'); if (!form) return;
         event.preventDefault();
