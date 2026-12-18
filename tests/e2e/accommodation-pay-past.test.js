@@ -117,3 +117,23 @@ test('ตั้งเบิก: บิลเดือนก่อนที่ก
         assert.equal(new Set(keys).size, keys.length, 'ไม่มี key ซ้ำในตาราง');
     } finally { await s.context.close(); }
 });
+
+test('ตั้งเบิก: ยอดติดลบ (เครดิต/ส่วนลด) กรอกได้ · รวมยอดตามเครื่องหมายจริง · สร้างชุดได้และส่งยอดติดลบไปหลังบ้าน', { skip }, async () => {
+    const s = await open({ width: 1280, height: 800 });
+    try {
+        const { page } = s, dlg = page.locator('.pm-dialog');
+        await dlg.locator('[data-pm-past]').click();
+        const row = dlg.locator('tr[data-key="1|electric|2026-11"]');
+        await row.locator('[data-pm-sel]').check();
+        await row.locator('[data-f="company"]').fill('EC 365');
+        await row.locator('[data-f="company"]').blur();   // เปลี่ยนบริษัท = วาดตารางใหม่ ต้องรอก่อนกรอกยอด
+        await row.locator('[data-f="amount"]').fill('-2379.04');
+        await row.locator('[data-f="amount"]').blur();
+        // ค่าธรรมเนียมเคาน์เตอร์ 30 บวกเข้ากับยอดติดลบ: -2379.04 + 30 = -2349.04
+        assert.match(await dlg.locator('tr[data-key="1|electric|2026-11"] .rowtot').innerText(), /-2,349\.04|-2,349/);
+        assert.match(await dlg.locator('#pmGrand').innerText(), /-2,349/);
+        await dlg.locator('[data-pm-create]').click();
+        await page.waitForFunction(() => /สร้างชุดตั้งเบิกแล้ว/.test(document.querySelector('.pm-dialog').innerText), null, { timeout: 5000 });
+        assert.equal(s.saved[0].items[0].amount, '-2379.04');
+    } finally { await s.context.close(); }
+});

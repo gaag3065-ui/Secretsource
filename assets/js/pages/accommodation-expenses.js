@@ -98,6 +98,10 @@
     const otherKind = rec => rec?.kind === 'internet' ? '🌐 อินเทอร์เน็ต' : 'อื่นๆ' + (rec?.note ? ': ' + rec.note : '');
     const netsLine = u => (u.nets || []).length ? (u.nets || []).map(n => [n.provider, n.package, n.account ? 'Account Number: ' + n.account : '', n.contract ? 'SLT / Contract Number: ' + n.contract : '', n.serial ? 'Serial Number: ' + n.serial : '', n.holder ? 'Name: ' + n.holder : ''].filter(Boolean).join(' · ')).join(' | ') : 'ยังไม่มีข้อมูลอินเทอร์เน็ตในไฟล์อินเตอร์เน็ต';
     const FLOW_CATS = ['water', 'electric', 'other'];
+    // ค่าอื่นๆ ลงได้หลายรายการต่อยูนิตต่อเดือน (ค่าเน็ต/ค่าอื่นๆ อย่างละช่อง): ช่อง 2–5 = หมวด other2..other5 ทำงานเหมือน other
+    const OTHER_SLOTS = ['other', 'other2', 'other3', 'other4', 'other5'], EXTRA_SLOTS = OTHER_SLOTS.slice(1);
+    const isOther = c => OTHER_SLOTS.includes(c);
+    const ALL_FLOW = [...FLOW_CATS, ...EXTRA_SLOTS];
     const FLOW_SHORT = ['ตามบิล', 'ได้รับบิล+ลงเว็บ', 'ตั้งเบิก', 'ได้รับเงิน', 'จ่าย+ส่งหลักฐาน'];
     const LAST = 4;
     const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
@@ -127,13 +131,12 @@
         // สี: ยังไม่เริ่ม/ตามบิล = แดง · ได้รับบิล→เตรียมนำไปจ่าย (②–⑥) = ส้ม · จ่ายเรียบร้อย/บันทึกบิลแล้ว = เขียว
         let tone = done ? 'ok' : idx === 0 ? 'bad' : 'warn', late = false;
         if (!done && ((period === current && idx < 2 && day > 5) || period < current)) late = true;
-        const sub = [cat === 'other' ? otherKind(rec) : '', rec.amount ? `LKR ${num(rec.amount)}` : '', rec.date, rec.files?.length ? `📷 ${rec.files.length}` : ''].filter(Boolean).join(' · ');
+        const sub = [isOther(cat) ? otherKind(rec) : '', rec.amount ? `LKR ${num(rec.amount)}` : '', rec.date, rec.files?.length ? `📷 ${rec.files.length}` : ''].filter(Boolean).join(' · ');
         return { ...base, tone, late, text: `${idx + 1}/${LAST + 1} ${flowSteps()[idx]}`, sub, alert: done ? '' : cat };
     }
     function monthSummary(period, units) {
-        const total = units.length * FLOW_CATS.length;
-        let done = 0, billed = 0;
-        for (const u of units) for (const cat of FLOW_CATS) { const i = stepOf(flowRec(u.no, cat, period)); if (i >= LAST) done++; if (i >= 1) billed++; }
+        let total = 0, done = 0, billed = 0;
+        for (const u of units) for (const cat of ALL_FLOW) { const rr = flowRec(u.no, cat, period); if (EXTRA_SLOTS.includes(cat) && !rr) continue; total++; const i = stepOf(rr); if (i >= LAST) done++; if (i >= 1) billed++; }   // ช่องค่าอื่นๆ เพิ่มเติม นับเฉพาะที่ลงไว้
         return { total, done, billed };
     }
     const fileUrls = new Map();
@@ -160,8 +163,8 @@
     }
     function flowDetail(r, units) {
         const months = [-2, -1, 0, 1].map(n => shiftMonth(state.month, n));
-        return `<tr class="rx-detail"><td colspan="6"><div class="rx-detail-box">${FLOW_CATS.map(cat => {
-            const c = r.cells[cat], rec = c.rec, next = flowSteps()[c.idx + 1];
+        return `<tr class="rx-detail"><td colspan="6"><div class="rx-detail-box">${[...FLOW_CATS, ...EXTRA_SLOTS.filter(sl => flowRec(r.u.no, sl, state.month))].map(cat => {
+            const c = r.cells[cat] || flowCell(r.u, cat, state.month), rec = c.rec, next = flowSteps()[c.idx + 1];
             const hist = months.map(m => { const cc = flowCell(r.u, cat, m); return `<button type="button" class="rx-mini is-${cc.tone}${m === state.month ? ' is-selected' : ''}" data-rx-goto="${m}" title="${esc(cc.text)}"><b>${esc(monthLabel(m))}</b><span>${cc.idx >= 0 ? CIRCLED[cc.idx] + ' ' + esc(FLOW_SHORT[cc.idx]) : esc(cc.text)}</span></button>`; }).join('');
             return `<section class="rx-flow"><header><h4>${esc(state.data.cats[cat].label)} — ${esc(monthLabel(state.month))}</h4><span class="rx-chip is-${c.tone}">${esc(c.text)}</span></header>
                 ${c.idx >= -1 ? stepperHtml(c, cat) : ''}
@@ -184,7 +187,7 @@
         }
         if (!rec) return future ? { tone: 'na', text: '–', edit: { u, cat, period: state.month, rec } } : { tone: 'bad', text: def.states[1], alert: cat, edit: { u, cat, period: state.month, rec } };
         const done = rec.status === def.states[0];
-        return { tone: rec.status === 'ไม่มีรายการ' ? 'na' : done ? 'ok' : (cat === 'gas_recv' ? 'warn' : 'bad'), text: rec.status === 'ไม่มีรายการ' ? '–' : (done ? '✓ ' : '') + rec.status, sub: [cat === 'other' ? otherKind(rec) : '', money, rec.date].filter(Boolean).join(' · '), alert: done || rec.status === 'ไม่มีรายการ' ? '' : cat, edit: { u, cat, period: state.month, rec } };
+        return { tone: rec.status === 'ไม่มีรายการ' ? 'na' : done ? 'ok' : (cat === 'gas_recv' ? 'warn' : 'bad'), text: rec.status === 'ไม่มีรายการ' ? '–' : (done ? '✓ ' : '') + rec.status, sub: [isOther(cat) ? otherKind(rec) : '', money, rec.date].filter(Boolean).join(' · '), alert: done || rec.status === 'ไม่มีรายการ' ? '' : cat, edit: { u, cat, period: state.month, rec } };
     }
     // รอบ (ค่าเช่าล่วงหน้า / ล้างแอร์): ครบกำหนดทุก N เดือนนับจากวันเริ่ม — ดูรอบล่าสุดที่ถึง (หรือใกล้ถึงภายใน 30 วัน)
     // งวดจริงจากแท็บ "สัญญาเช่า" / "ตารางล้างแอร์" ของไฟล์ทะเบียน — จ่าย/ทำแล้วเมื่อไฟล์ระบุ หรือบันทึกไว้จากหน้าเว็บ
@@ -278,8 +281,10 @@
         const labelOf = cat => d.cats[cat].label;
         const unpaid = cat => rows.filter(r => r.cells[cat].alert === cat).length;
         const alerts = [];
-        const flowLate = FLOW_CATS.map(c => [c, rows.filter(r => r.cells[c].late).length]).filter(([, n]) => n);
-        const flowOpen = FLOW_CATS.map(c => [c, rows.filter(r => r.cells[c].alert === c && !r.cells[c].late).length]).filter(([, n]) => n);
+        const extraCells = r => EXTRA_SLOTS.filter(sl => flowRec(r.u.no, sl, state.month)).map(sl => flowCell(r.u, sl, state.month));
+        const extraN = pick => rows.reduce((n, r) => n + extraCells(r).filter(pick).length, 0);
+        const flowLate = FLOW_CATS.map(c => [c, rows.filter(r => r.cells[c].late).length + (c === 'other' ? extraN(x => x.late) : 0)]).filter(([, n]) => n);
+        const flowOpen = FLOW_CATS.map(c => [c, rows.filter(r => r.cells[c].alert === c && !r.cells[c].late).length + (c === 'other' ? extraN(x => x.alert && !x.late) : 0)]).filter(([, n]) => n);
         if (flowLate.length) alerts.push(['bad', `บิลค่าน้ำ/ไฟ/อื่นๆ ${monthLabel(state.month)} เลยกำหนดหรือค้างขั้นตอน ${flowLate.reduce((n, [, v]) => n + v, 0)} รายการ — ${flowLate.map(([c, n]) => `${labelOf(c)} ${n}`).join(' · ')}`, 'flow']);
         if (flowOpen.length) alerts.push(['warn', `บิลค่าน้ำ/ไฟ/อื่นๆ ${monthLabel(state.month)} ที่ยังไม่ครบ 5 ขั้นตอน ${flowOpen.reduce((n, [, v]) => n + v, 0)} รายการ — ${flowOpen.map(([c, n]) => `${labelOf(c)} ${n}`).join(' · ')}`, 'flow']);
         const unpaidList = MONTH_CATS.filter(c => c !== 'gas_recv' && !FLOW_CATS.includes(c)).map(c => [c, unpaid(c)]).filter(([, n]) => n);
@@ -292,7 +297,7 @@
         }
         const nDue = rows.filter(r => ['notice:due', 'notice:over'].includes(r.cells.notice.alert)).length, nSoon = rows.filter(r => r.cells.notice.alert === 'notice:soon').length;
         // กรอง "เฉพาะที่ต้องดำเนินการ" แยกตามกล่อง (เดิมใช้ธงรวมทุกคอลัมน์ ทำให้ยูนิตที่ค้างเรื่องอื่นโผล่ในกล่องที่ไม่เกี่ยว)
-        const utilFlag = r => MONTH_CATS.some(c => r.cells[c].alert);
+        const utilFlag = r => MONTH_CATS.some(c => r.cells[c].alert) || extraCells(r).some(x => x.alert);
         const shown = rows.filter(r => snMatch(r.u, state.serial));
         const rentShown = rows, airShown = rows, leaseShown = rows;
         const current = d.today.slice(0, 7);
@@ -302,7 +307,7 @@
         const outstandingOf = m => {
             if (!inWindow(m) || (m !== current && !periodHasData(m))) return 0;
             let n = 0;
-            for (const u of units) for (const cat of FLOW_CATS) { const i = stepOf(flowRec(u.no, cat, m)); if (i !== -2 && i < 2) n++; }
+            for (const u of units) for (const cat of ALL_FLOW) { const rr = flowRec(u.no, cat, m); if (EXTRA_SLOTS.includes(cat) && !rr) continue; const i = stepOf(rr); if (i !== -2 && i < 2) n++; }   // ช่องค่าอื่นๆ เพิ่มเติม นับเฉพาะที่ลงไว้แล้ว
             return n;
         };
         const monthStrip = [-2, -1, 0, 1].map(n => {
@@ -317,6 +322,17 @@
             state.cells.push(c.edit);
             return `<button type="button" class="rx-chip is-${c.tone}" data-rx-cell="${state.cells.length - 1}" title="กดเพื่อบันทึก/แก้ไข"><b>${esc(c.text)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}${c.edit.rec?.files?.length ? `<small class="rx-clip">📎 ${c.edit.rec.files.length}</small>` : ''}</button>`;
         };
+        // ค่าอื่นๆ มากกว่า 1 รายการ: ใต้ช่องแรกแสดงรายการที่ลงเพิ่ม + ปุ่ม "เพิ่มอีกรายการ" (ค่าเน็ตหรือค่าอื่นๆ แต่ละอย่างหนึ่งรายการ)
+        const extraOther = r => {
+            const out = []; let freeSlot = '';
+            for (const slot of EXTRA_SLOTS) {
+                const rr = flowRec(r.u.no, slot, state.month);
+                if (rr) out.push(chipHtml(flowCell(r.u, slot, state.month))); else if (!freeSlot) freeSlot = slot;
+            }
+            const first = r.cells.other;
+            const canAdd = freeSlot && first && first.idx !== -1;   // ช่องแรกลงแล้วจึงเพิ่มรายการถัดไปได้
+            return out.join('') + (canAdd ? `<button type="button" class="rx-btn rx-addother" data-rx-addother="${esc(r.u.no + '|' + freeSlot)}" title="ลงค่าเน็ตหรือค่าอื่นๆ เพิ่มอีกรายการของยูนิตนี้">＋ เพิ่มค่าอื่นๆ อีกรายการ</button>` : '');
+        };
         const AB = window.AccBox;
         const emptyRow = (cols, text) => `<tr><td colspan="${cols}" class="rx-empty">${text}</td></tr>`;
         const unitCell = (r, withToggle) => `<td>${withToggle ? `<button type="button" class="rx-toggle" data-rx-toggle="${r.u.no}" aria-expanded="${state.open.has(r.u.no)}" title="${state.open.has(r.u.no) ? 'ย่อ' : 'ขยายดูขั้นตอนและรูปบิล'}">${state.open.has(r.u.no) ? '▾' : '▸'}</button>` : ''}<span class="rx-unit"><b>${esc(r.u.project)}</b><small>${esc(r.u.unit)} · ลำดับ ${esc(r.u.no)}</small>${withToggle && state.serial ? `<small class="rx-sn-hit">🌐 ${esc(netsLine(r.u))}</small>` : ''}</span></td>`;
@@ -324,7 +340,7 @@
         const utilBody = `<div class="rx-mstrip" aria-label="บิลค่าน้ำ/ไฟรายเดือน">${monthStrip}</div>
             <div class="rx-wrap"><table class="rx-table rx-t-util">
                 <thead><tr><th>ที่พัก / ยูนิต</th>${MONTH_CATS.map(c => c === 'other' ? `<th class="rx-th-sn">${esc(labelOf(c))}<label><small>ค้นหา Account Number / SLT Number / Contract Number / Serial Number / Name</small><input type="search" class="rx-sn" data-rx-serial aria-label="ค้นหา Account Number หรือ SLT Number หรือ Contract Number หรือ Serial Number หรือ Name" placeholder="🔎 พิมพ์หมายเลขหรือชื่อ" value="${esc(state.serial)}" autocomplete="off"></label>${state.serial ? `<small>พบ ${shown.length} ยูนิต</small>` : ''}</th>` : `<th>${esc(labelOf(c))}</th>`).join('')}</tr></thead>
-                <tbody>${shown.map(r => { const open = state.open.has(r.u.no); return `<tr class="${utilFlag(r) ? 'is-flag' : ''}${open ? ' is-open' : ''}">${unitCell(r, true)}${MONTH_CATS.map(c => `<td>${chipHtml(r.cells[c])}</td>`).join('')}</tr>${open ? flowDetail(r, units) : ''}`; }).join('') || emptyRow(6, rows.length ? done : none)}</tbody>
+                <tbody>${shown.map(r => { const open = state.open.has(r.u.no); return `<tr class="${utilFlag(r) ? 'is-flag' : ''}${open ? ' is-open' : ''}">${unitCell(r, true)}${MONTH_CATS.map(c => `<td>${chipHtml(r.cells[c])}${c === 'other' ? extraOther(r) : ''}</td>`).join('')}</tr>${open ? flowDetail(r, units) : ''}`; }).join('') || emptyRow(6, rows.length ? done : none)}</tbody>
             </table></div>`;
         const rentBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>ค่าเช่า/เดือน</th><th>รอบจ่ายค่าเช่าล่วงหน้า</th></tr></thead>
                 <tbody>${rentShown.map(r => `<tr class="${r.cells.rent_adv.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${r.u.rent ? num(r.u.rent) : '-'}${r.u.rentSched?.rent && r.u.rentSched.rent !== r.u.rent ? `<small class="rx-diff">⚠ แท็บสัญญาเช่า ${num(r.u.rentSched.rent)}</small>` : ''}</td><td>${chipHtml(r.cells.rent_adv)}</td></tr>`).join('') || emptyRow(3, rows.length ? done : none)}</tbody></table></div>`;
@@ -385,7 +401,7 @@
         const today = dmy(parseIso(state.data.today));
         dialog.innerHTML = `<form data-rx-form="${index}"><h3>${esc(title)}</h3>
             <label>สถานะ<select name="status">${(c.cat === 'notice' ? def.states.slice(0, 2) : def.states).map(s => `<option ${s === (rec?.status || def.states[0]) ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-            ${c.cat === 'other' ? `<fieldset class="rx-stepopts rx-kind"><legend>ประเภทค่าใช้จ่าย</legend>
+            ${isOther(c.cat) ? `<fieldset class="rx-stepopts rx-kind"><legend>ประเภทค่าใช้จ่าย</legend>
                 <label class="rx-stepopt"><input type="radio" name="kind" value="internet" ${(rec?.kind || 'internet') === 'internet' ? 'checked' : ''}><span>🌐 ค่าอินเทอร์เน็ต <small>(ไม่ต้องลงหมายเหตุก็ได้)</small></span></label>
                 <label class="rx-stepopt"><input type="radio" name="kind" value="other" ${rec?.kind === 'other' ? 'checked' : ''}><span>ค่าอื่นๆ <small>(ต้องลงหมายเหตุว่าเป็นค่าอะไร)</small></span></label>
                 <small class="rx-nets">ข้อมูลอินเทอร์เน็ตของยูนิตนี้: ${esc(netsLine(c.u))}</small></fieldset>` : ''}
@@ -517,7 +533,7 @@
     // ใช้บิลใบเดียวกับรายการอื่นของบ้านเดียวกัน/งวดเดียวกัน (บิลใบเดียวรวมหลายยอด เช่น น้ำ+ไฟ) — ผูกไฟล์เดิม ไม่ต้องอัปโหลดซ้ำ
     function linkChoicesHtml(c, step) {
         const mine = new Set((flowRec(c.u.no, c.cat, c.period)?.files || []).filter(f => Number(f.step ?? -1) === Number(step)).map(f => f.id));
-        const opts = FLOW_CATS.filter(cat => cat !== c.cat).flatMap(cat => (flowRec(c.u.no, cat, c.period)?.files || []).filter(f => !mine.has(f.id)).map(f => ({ cat, f })));
+        const opts = ALL_FLOW.filter(cat => cat !== c.cat).flatMap(cat => (flowRec(c.u.no, cat, c.period)?.files || []).filter(f => !mine.has(f.id)).map(f => ({ cat, f })));
         const seen = new Set(), uniq = opts.filter(o => !seen.has(o.f.id) && seen.add(o.f.id));
         if (!uniq.length) return '';
         return `<div class="rx-link"><b>🔗 ใช้บิลใบเดียวกับรายการอื่นของบ้านนี้</b><small>ถ้าบิลใบเดียวรวมหลายยอด ไม่ต้องอัปโหลดซ้ำ — กดเลือกใบที่ต้องการ</small><div class="rx-link-list">${uniq.map(o => `<button type="button" class="rx-btn rx-link-btn" data-rx-link="${esc([o.cat, o.f.id, step].join('|'))}"><span class="rx-link-th">${o.f.mime === 'application/pdf' ? '📄' : `<img alt="" data-rx-src="${esc(o.f.id)}">`}</span><span>ใช้บิลของ${esc(state.data.cats[o.cat].label)}<small>${esc(o.f.name || '')}</small></span></button>`).join('')}</div></div>`;
@@ -602,14 +618,14 @@
         }).join('');
         const stepTitle = finished ? 'ครบทุกขั้นตอนแล้ว ✓' : `ขั้นถัดไป ${CIRCLED[nextIdx]} ${esc(flowSteps()[nextIdx])}`;
         const status = flowSteps()[nextIdx];
-        if (idx === 1 && !finished && FLOW_CATS.includes(c.cat)) return openBillView(c, rec, doneList, stepperHtml({ rec, idx }, c.cat));
+        if (idx === 1 && !finished && ALL_FLOW.includes(c.cat)) return openBillView(c, rec, doneList, stepperHtml({ rec, idx }, c.cat));
         dialog.innerHTML = `<form data-rx-form="flow" data-step="${nextIdx}" data-finished="${finished ? 1 : 0}" class="rx-flowform"><h3>${esc(label)} — ${esc(c.u.project)} ${esc(c.u.unit)} · ${esc(monthLabel(c.period))}</h3>
             ${stepperHtml({ rec, idx }, c.cat)}
             ${doneList ? `<ul class="rx-donelist">${doneList}</ul>` : ''}
             ${histHtml(rec)}
             <div class="rx-gate"><h4>${stepTitle}</h4>
                 <input type="hidden" name="status" value="${esc(status)}">
-                ${c.cat === 'other' ? `<fieldset class="rx-stepopts rx-kind"><legend>ประเภทค่าใช้จ่าย</legend>
+                ${isOther(c.cat) ? `<fieldset class="rx-stepopts rx-kind"><legend>ประเภทค่าใช้จ่าย</legend>
                     <label class="rx-stepopt"><input type="radio" name="kind" value="internet" ${(rec?.kind || 'internet') === 'internet' ? 'checked' : ''}><span>🌐 ค่าอินเทอร์เน็ต <small>(ไม่ต้องลงหมายเหตุก็ได้)</small></span></label>
                     <label class="rx-stepopt"><input type="radio" name="kind" value="other" ${rec?.kind === 'other' ? 'checked' : ''}><span>ค่าอื่นๆ <small>(ต้องลงหมายเหตุว่าเป็นค่าอะไร)</small></span></label>
                     <small class="rx-nets">ข้อมูลอินเทอร์เน็ตของยูนิตนี้: ${esc(netsLine(c.u))}</small></fieldset>` : ''}
@@ -746,7 +762,7 @@
         const alt = event.target.closest('[data-rx-alt]'); if (!alt || !target) return;
         const status = alt.dataset.rxAlt, rec = flowRec(target.u.no, target.cat, target.period);
         if (!window.confirm(status === 'ไม่มีรายการ' ? 'ตั้งเป็น "เดือนนี้ไม่มีบิล" ?' : `ย้อนกลับไปขั้น "${status}" ? (หลักฐานที่แนบไว้ยังอยู่)`)) return;
-        try { await request(API, { method: 'PUT', body: JSON.stringify({ no: target.u.no, cat: target.cat, period: target.period, status, amount: rec?.amount || '', date: rec?.date || todayDmy(), note: rec?.note || '', kind: rec?.kind || (target.cat === 'other' ? 'internet' : '') }) }); dialog.close(); await load(); }
+        try { await request(API, { method: 'PUT', body: JSON.stringify({ no: target.u.no, cat: target.cat, period: target.period, status, amount: rec?.amount || '', date: rec?.date || todayDmy(), note: rec?.note || '', kind: rec?.kind || (isOther(target.cat) ? 'internet' : '') }) }); dialog.close(); await load(); }
         catch (error) { const m = dialog.querySelector('.rx-msg'); if (m) { m.textContent = error.message; m.className = 'rx-msg is-bad'; } }
     });
     dialog.addEventListener('cancel', event => { if (dialog.querySelector('.is-busy')) event.preventDefault(); });   // กำลังอัปโหลด: ห้ามปิดด้วย Esc
@@ -786,6 +802,8 @@
         }, 150);
     });
     function onClick(event) {
+        const add = event.target.closest('[data-rx-addother]');
+        if (add) { const [no, slot] = add.dataset.rxAddother.split('|'), u = state.data.units.find(x => String(x.no) === no); if (!u) return; state.cells.push({ u, cat: slot, period: state.month, rec: undefined }); return openCell(state.cells.length - 1); }
         const cell = event.target.closest('[data-rx-cell]'); if (cell) return openCell(Number(cell.dataset.rxCell));
         const goto = event.target.closest('[data-rx-goto]'); if (goto) { state.month = goto.dataset.rxGoto; load(); return; }
         const toggle = event.target.closest('[data-rx-toggle]'); if (toggle) { const no = Number(toggle.dataset.rxToggle); state.open.has(no) ? state.open.delete(no) : state.open.add(no); render(); return; }

@@ -10,8 +10,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const unit = (no, project) => ({ no, project, unit: `${no}/1`, status: 'ทำสัญญาแล้ว', rent: 1000, end: '31/10/2027', rentCycle: { months: 0, start: '' }, airCycle: { months: 0, start: '' }, rentSched: null, airSched: { found: false, items: [] }, nets: [], contracts: [] });
 const file = (id, step) => ({ id, name: 'bill.png', mime: 'image/png', at: '18/12/2569', by: 'admin', step });
 const rec = (no, cat, status, files = [], amount = '') => ({ no, cat, period: '2026-12', status, amount, date: '18/12/2026', note: '', by: 'admin', at: '18/12/2569', files, hist: [] });
-const FLOW = [rec(1, 'water', STEPS[1], [file('idWATER12345', 1)], '1250'), rec(1, 'electric', STEPS[0])];
-const cats = Object.fromEntries(['water', 'electric', 'gas', 'gas_recv', 'other', 'rent_adv', 'aircon', 'notice'].map(k => [k, { label: k === 'water' ? 'ค่าน้ำ' : k === 'electric' ? 'ค่าไฟ' : k, kind: 'month', flow: ['water', 'electric', 'other'].includes(k), states: [...STEPS, 'ไม่มีรายการ'] }]));
+const FLOW = [rec(1, 'water', STEPS[1], [file('idWATER12345', 1)], '1250'), rec(1, 'electric', STEPS[0]), { ...rec(1, 'other', STEPS[0]), kind: 'internet' }, { ...rec(1, 'other2', STEPS[0], [], '500'), kind: 'other', note: 'ค่าซ่อมท่อ' }];
+const cats = Object.fromEntries(['water', 'electric', 'gas', 'gas_recv', 'other', 'other2', 'other3', 'other4', 'other5', 'rent_adv', 'aircon', 'notice'].map(k => [k, { label: k === 'water' ? 'ค่าน้ำ' : k === 'electric' ? 'ค่าไฟ' : /^other/.test(k) ? 'ค่าอื่นๆ ' + k : k, kind: 'month', flow: ['water', 'electric', 'other', 'other2', 'other3', 'other4', 'other5'].includes(k), states: [...STEPS, 'ไม่มีรายการ'] }]));
 const reqs = STEPS.map((n, i) => ({ date: i > 0, dateLabel: 'วันที่', photo: i === 1, photoLabel: 'รูปบิลที่ได้รับ', checks: [] }));
 const EXPENSES = { success: true, month: '2026-12', today: '2026-12-18', units: [unit(1, 'บ้านเอ')], records: [], flow: FLOW, flowSteps: STEPS, flowReq: reqs, history: { rows: [], unreadable: 0 }, cats };
 
@@ -112,5 +112,21 @@ test('ป๊อปอัปบิล: ระหว่างอัปโหลด
         await page.locator('.rx-dialog .rx-wait').waitFor({ state: 'detached', timeout: 8000 });
         assert.equal(s.calls.filter(c => c.upload).length, 2);
         assert.equal(await page.locator('.rx-dialog [data-rx-close]').first().isEnabled(), true);
+    } finally { await s.context.close(); }
+});
+
+test('ค่าอื่นๆ: ลงได้มากกว่า 1 รายการต่อยูนิตต่อเดือน — แสดงรายการที่ลงเพิ่ม · มีปุ่มเพิ่มอีกรายการ · เปิดกล่องลงรายการถัดไปได้', { skip }, async () => {
+    const s = await open({ width: 1280, height: 800 });
+    try {
+        const { page } = s;
+        const cell = page.locator('td', { has: page.locator('[data-rx-addother]') }).first();
+        await cell.waitFor();
+        assert.match(await cell.innerText(), /ค่าซ่อมท่อ/, 'แสดงรายการค่าอื่นๆ ที่ 2 ที่ลงไว้แล้ว');
+        assert.match(await cell.innerText(), /อินเทอร์เน็ต/, 'แสดงรายการแรก (ค่าเน็ต)');
+        await cell.locator('[data-rx-addother]').click();
+        const form = page.locator('.rx-dialog form[data-rx-form="flow"]');
+        await form.waitFor();
+        assert.match(await page.locator('.rx-dialog h3').first().innerText(), /ค่าอื่นๆ other3/, 'ลงรายการถัดไป = ช่อง 3');
+        assert.ok(await form.locator('input[name=kind]').count() >= 2, 'เลือกประเภท ค่าเน็ต/ค่าอื่นๆ ได้');
     } finally { await s.context.close(); }
 });

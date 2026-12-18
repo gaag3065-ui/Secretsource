@@ -106,7 +106,8 @@
     const batchOf = () => state.batches.find(b => b.id === state.batchId);
     const rec = key => state.itemRecords[key] || null;
     const idxOf = key => (rec(key) ? rec(key).idx : -1);
-    const itemTotal = i => (Number(i.amount) || 0) + (i.method === 'super' ? Number(i.fee) || 0 : 0);
+    const numIn = v => Number(String(v ?? '').replace(/,/g, '')) || 0;   // พิมพ์ -2,379.04 (มีจุลภาค) ได้
+    const itemTotal = i => numIn(i.amount) + (i.method === 'super' ? numIn(i.fee) : 0);
     const sum = list => list.reduce((n, i) => n + itemTotal(i), 0);
     const groupKey = i => i.method === 'bank' ? `ธนาคาร|${i.bank}|${i.acctNo}|${i.acctName}` : i.method === 'condo' ? `นิติ|${i.place || i.building}` : 'ซุปเปอร์มาเก็ต';
     const groupTitle = i => i.method === 'bank' ? `🏦 ${i.bank || '(ไม่ระบุธนาคาร)'}` : i.method === 'condo' ? `🏢 นิติอาคาร ${i.place || ''}`.trim() : '🛒 ซุปเปอร์มาเก็ต';
@@ -236,7 +237,7 @@
     function readTop(root) { root.querySelectorAll('[data-pm-top]').forEach(el => { state[el.dataset.pmTop] = el.value; }); }
     function validatePicked(picked) {
         for (const r of picked) {
-            if (!(Number(r.amount) > 0)) return `รายการ "${r.desc} ${r.building}" ยังไม่มียอด`;
+            if (!numIn(r.amount)) return `รายการ "${r.desc} ${r.building}" ยังไม่มียอด`;
             if (!String(r.company || '').trim()) return `รายการ "${r.desc} ${r.building}" ยังไม่ระบุบริษัท`;
             if (r.method === 'bank' && !(r.bank?.trim() && r.acctNo?.trim() && r.acctName?.trim())) return `รายการ "${r.desc} ${r.building}" จ่ายผ่านธนาคาร ต้องระบุธนาคาร / หมายเลขบัญชี / ชื่อบัญชี`;
         }
@@ -441,7 +442,7 @@
         if (t.closest('[data-pm-receive]') && b) {
             const date = dialog.querySelector('[data-pm-recv=date]').value.trim(), amount = Number(String(dialog.querySelector('[data-pm-recv=amount]').value).replace(/,/g, ''));
             if (!/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(date)) { state.msg = 'กรอกวันที่ได้รับเงินเป็น วัน/เดือน/ปี'; state.bad = true; return render(); }
-            if (!(amount > 0)) { state.msg = 'กรอกยอดเงินที่ได้รับจริง'; state.bad = true; return render(); }
+            if (!amount) { state.msg = 'กรอกยอดเงินที่ได้รับจริง'; state.bad = true; return render(); }
             return act('กำลังบันทึกการรับเงิน', async () => {
                 const saved = await request(`${PAY}/batches`, { method: 'PUT', body: JSON.stringify({ ...b, receivedAt: date, receivedAmount: amount, status: b.status === 'requested' ? 'received' : b.status }) }); applyOverview(saved);
                 return advanceFlow(batchOf(), 'received', b.items.filter(i => idxOf(i.key) === 2).map(i => i.key), date, [], 'บันทึกรับเงิน');
