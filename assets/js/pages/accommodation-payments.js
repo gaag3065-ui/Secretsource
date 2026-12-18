@@ -262,7 +262,7 @@
             : `<div class="pm-note" style="margin-bottom:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">🗓 บิลเดือนก่อนที่ยังไม่ได้ลงเว็บ — <label style="display:inline-flex;gap:4px;align-items:center">เดือน <select data-pm-pastmonth>${pd.pastMonths.map(m => `<option value="${m}" ${m === state.pastMonth ? 'selected' : ''}>${esc(pd.monthLabel(m))}</option>`).join('')}</select></label> <input type="search" data-pm-pastq value="${esc(state.pastQ)}" placeholder="🔎 ค้นหาชื่อบ้าน/ยูนิต" style="min-width:170px"> · ${nPast ? nPast + ' บิล อยู่ในตารางด้านล่าง (มีคำว่า "ยังไม่ได้ลงเว็บ" ใต้ชื่อ) — ติ๊กบ้านที่ต้องการ ใส่ยอดและบริษัท ระบบจะบันทึกว่าได้รับบิลแล้วให้ตอนสร้างชุด (ติ๊กไว้แล้วสลับเดือนได้ ไม่หาย)' : 'ไม่มีบิลค้างในเดือนนี้ (หรืออยู่ในชุดตั้งเบิกแล้ว)'}</div>`;
         const airNote = !air ? '' : !window.AccExpenseData ? '<div class="pm-warn">ยังโหลดข้อมูลรอบล้างแอร์ไม่เสร็จ — ปิดกล่องนี้แล้วรอให้หน้าค่าใช้จ่ายโหลดเสร็จ จากนั้นเปิดใหม่</div>' : state.airRows.length ? '<div class="pm-note" style="margin-bottom:6px">❄ รายการค่าล้างแอร์อยู่บนสุดของตาราง — แสดงเฉพาะรอบที่ครบกำหนดภายใน 30 วันข้างหน้า (และรอบที่เลยกำหนดไม่เกิน 3 เดือนที่ยังไม่ได้ตั้งเบิก) · ใส่ยอดและบริษัท แล้วติ๊กเลือก</div>' : '<div class="pm-warn">ไม่มีรอบล้างแอร์ที่ต้องตั้งเบิก — ไม่มีรอบที่ครบกำหนดภายใน 30 วันข้างหน้า (หรือตั้งเบิกครบแล้ว)</div>';
         return `<div class="pm-card"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">เลือกบิลที่ได้รับแล้วมาตั้งเบิก <small style="font-weight:400;color:#667085">— บิลที่ส่งกลับมาจากขั้นถัดไปจะอยู่ในรายการนี้ด้วย</small></h3>
-            <span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="pm-btn" data-pm-past aria-expanded="${state.pastOpen}" ${state.busy ? 'disabled' : ''} title="เลือกบิลค่าน้ำ/ไฟของเดือนก่อนที่ยังไม่ได้ลงเว็บ มาตั้งเบิกพร้อมรอบนี้">🗓 ${state.pastOpen ? 'ซ่อนบิลเดือนก่อน' : 'เพิ่มบิลเดือนก่อน'}</button><button type="button" class="pm-btn air" data-pm-air aria-expanded="${air}" ${state.busy ? 'disabled' : ''} title="แสดงรอบล้างแอร์ที่ครบกำหนดภายใน 30 วันในตารางนี้ ให้ติ๊กตั้งเบิก">❄ ${air ? 'ซ่อนรายการค่าล้างแอร์' : 'ตั้งเบิกค่าล้างแอร์'}</button></span></div>`
+            <span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-fill ${state.busy ? 'disabled' : ''} title="เติมบริษัท · จ่ายอย่างไร · ธนาคาร/เลขบัญชี/ชื่อบัญชี ให้ตามที่เคยตั้งเบิกรอบก่อนของแต่ละบ้าน (ติ๊กบางรายการไว้ = เติมเฉพาะที่ติ๊ก · ไม่ติ๊ก = เติมทั้งตาราง) — ตรวจแล้วค่อยกดตั้งเบิกเอง">✨ เติมช่องจ่ายตามรอบก่อน</button><button type="button" class="pm-btn" data-pm-past aria-expanded="${state.pastOpen}" ${state.busy ? 'disabled' : ''} title="เลือกบิลค่าน้ำ/ไฟของเดือนก่อนที่ยังไม่ได้ลงเว็บ มาตั้งเบิกพร้อมรอบนี้">🗓 ${state.pastOpen ? 'ซ่อนบิลเดือนก่อน' : 'เพิ่มบิลเดือนก่อน'}</button><button type="button" class="pm-btn air" data-pm-air aria-expanded="${air}" ${state.busy ? 'disabled' : ''} title="แสดงรอบล้างแอร์ที่ครบกำหนดภายใน 30 วันในตารางนี้ ให้ติ๊กตั้งเบิก">❄ ${air ? 'ซ่อนรายการค่าล้างแอร์' : 'ตั้งเบิกค่าล้างแอร์'}</button></span></div>`
         + `
         ${pastNote}${airNote}
         <div class="pm-grid">
@@ -471,6 +471,20 @@
                 Object.assign(x, set); Object.entries(set).forEach(([k, v]) => noteEdit(x.key, k, v));
             }
             state.msg = `ใช้ ${profLabel(p)} กับ ${same.length} รายการของบ้านนี้แล้ว`; state.bad = false; commitDraft(); return render();
+        }
+        if (t.closest('[data-pm-fill]') && !state.busy) {   // เติมช่องทางจ่าย/บริษัทตามประวัติรอบก่อน (หลังบ้านส่งมาในช่อง sug) — บิลที่ไม่มีประวัติเว้นไว้ ไม่เดา
+            readTop(dialog);
+            const all = rowsNow(), chosen = all.filter(x => state.sel.has(x.key)), targets = chosen.length ? chosen : all;
+            let done = 0, none = 0, keep = 0;
+            for (const x of targets) {
+                const p = x.sug; if (!p) { none++; continue; }
+                const set = { method: p.method, bank: p.method === 'bank' ? p.bank : '', acctNo: p.method === 'bank' ? p.acctNo : '', acctName: p.method === 'bank' ? p.acctName : '', place: p.method === 'condo' ? p.place : '' };
+                set.fee = p.method === 'super' ? (x.fee !== '' && x.fee != null && Number.isFinite(Number(x.fee)) && Number(x.fee) > 0 ? Number(x.fee) : Number(p.fee) || 30) : 0;
+                if (!String(x.company || '').trim() && p.company) set.company = p.company;
+                if (Object.keys(set).every(k => String(x[k] ?? '') === String(set[k] ?? ''))) { keep++; continue; }
+                Object.assign(x, set); Object.entries(set).forEach(([k, v]) => noteEdit(x.key, k, v)); done++;
+            }
+            state.msg = `เติมตามรอบก่อนให้ ${done} รายการ${keep ? ` · ตรงกับที่เติมไว้แล้ว ${keep}` : ''}${none ? ` · ไม่มีประวัติ ${none} รายการ (เว้นไว้ ให้เลือกเอง)` : ''} — ตรวจก่อนกดตั้งเบิก`; state.bad = false; commitDraft(); return render();
         }
         const airBtn = t.closest('[data-pm-air]');
         if (airBtn && !state.busy) { readTop(dialog); state.airOpen = !state.airOpen; state.msg = ''; state.bad = false; if (state.airOpen) loadAir(); commitDraft(); return render(); }
