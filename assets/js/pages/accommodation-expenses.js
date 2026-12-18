@@ -62,8 +62,11 @@
             root.append(overlay);
             root.querySelectorAll('[data-rx-goto]').forEach(btn => btn.classList.toggle('is-selected', btn.dataset.rxGoto === state.month));
         }
+        const want = state.month;   // เดือนที่ขอ — ถ้าระหว่างรอผู้ใช้กดเปลี่ยนเดือน ให้ทิ้งผลเก่า แล้วโหลดเดือนใหม่ต่อ (ไม่ดีดกลับเดือนเดิม)
         try {
-            state.data = await request(`${API}?month=${encodeURIComponent(state.month)}`);
+            const fresh = await request(`${API}?month=${encodeURIComponent(want)}`);
+            if (state.month !== want) return;
+            state.data = fresh;
             buildIndex();
             state.month = state.data.month;
             render();
@@ -821,7 +824,7 @@
             const btn = form.querySelector('[type=submit]'), msg = form.querySelector('.rx-msg'); btn.disabled = true;
             try {
                 await request(`${API}/step-edit`, { method: 'PUT', body: JSON.stringify({ no: c.u.no, cat: c.cat, period: c.period, editStep: Number(form.dataset.step), ...(body.date !== undefined ? { date: body.date } : {}), amount: body.amount, note: body.note }) });
-                patchLocal(c.u.no, c.cat, c.period, { amount: body.amount ?? '', note: body.note ?? '' });   // เห็นผลทันที
+                patchLocal(c.u.no, c.cat, c.period, Object.fromEntries([['amount', body.amount], ['note', body.note]].filter(([, v]) => v !== undefined)));   // เห็นผลทันที (เฉพาะช่องที่ฟอร์มส่งมา)
                 load({ silent: true }); const fresh = flowRec(c.u.no, c.cat, c.period); openFlow({ ...c, rec: fresh });
             } catch (error) { btn.disabled = false; msg.className = 'rx-msg is-bad'; msg.textContent = error.message; }
             return;

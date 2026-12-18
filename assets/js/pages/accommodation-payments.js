@@ -13,27 +13,31 @@
     const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
     const now = new Date(Date.now() + 7 * 3600 * 1000);
     const todayDmy = () => { const d = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10).split('-'); return `${d[2]}/${d[1]}/${d[0]}`; };
-    const state = { tab: 'request', airOpen: false, airRows: [], pastOpen: false, pastMonth: '', pastQ: '', pastAll: [], cands: [], batches: [], itemRecords: {}, sel: new Set(), rows: new Map(), picks: new Set(), period: `${THAI_MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}`, round: 'T.1', notes: '', payDate: '', batchId: '', dates: {}, recvIn: {}, bundle: {}, seenRq: new Set(), filter: 'all', q: '', busy: false, msg: '', bad: false, edits: new Map(), drafted: new Set(), topTouched: false };
+    const state = { tab: 'request', airOpen: false, airRows: [], pastOpen: false, pastMonth: '', pastQ: '', pastAll: [], cands: [], batches: [], itemRecords: {}, sel: new Set(), rows: new Map(), picks: new Set(), period: `${THAI_MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}`, round: 'T.1', notes: '', payDate: '', batchId: '', dates: {}, recvIn: {}, bundle: {}, seenRq: new Set(), filter: 'all', q: '', busy: false, msg: '', bad: false, edits: new Map(), drafted: new Set(), topTouched: false, me: '' };
     const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') ?? d; } catch { return d; } };
     const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ไม่มี storage */ } };
     // ---- บันทึกร่างอัตโนมัติ: ทุกครั้งที่พิมพ์/เลือก เก็บลงเครื่องทันที (ปิดกล่อง/รีเฟรช/ปิดหน้าแล้วกลับมา ข้อมูลที่กรอกไว้ไม่หาย) · สร้างชุดตั้งเบิกแล้วจึงล้างร่าง
     const DRAFT_KEY = 'pmDraft:v1', DRAFT_FIELDS = ['desc', 'company', 'amount', 'method', 'fee', 'place', 'bank', 'acctNo', 'acctName'];
-    let draftTimer = null;
+    let draftTimer = null, draftDirty = false;   // เขียนร่างเฉพาะเมื่อแท็บนี้แก้อะไรจริง (กันแท็บอื่นที่ไม่ได้แก้ไปเขียนทับ/ลบร่างของแท็บที่กำลังกรอก)
     const loadedDraft = (() => { const d = lsGet(DRAFT_KEY, null); return d && Date.now() - Number(d.at || 0) < 14 * 864e5 ? d : null; })();
     if (loadedDraft) {
         for (const [k, v] of Object.entries(loadedDraft.rows || {})) state.edits.set(k, v);
         (loadedDraft.sel || []).forEach(k => state.sel.add(k));
         if (loadedDraft.top) { Object.assign(state, loadedDraft.top); state.topTouched = true; }
+        state.airOpen = !!loadedDraft.air; state.pastOpen = !!loadedDraft.past; state.pastMonth = loadedDraft.pastMonth || '';
     }
     function flushDraft() {
         clearTimeout(draftTimer); draftTimer = null;
+        if (!draftDirty) return;
+        draftDirty = false;
         const rows = Object.fromEntries([...state.edits.entries()].filter(([, v]) => v && Object.keys(v).length));
         const top = state.topTouched ? { period: state.period, round: state.round, payDate: state.payDate, notes: state.notes } : null;
         if (!Object.keys(rows).length && !state.sel.size && !(top && (top.payDate || top.notes))) { try { localStorage.removeItem(DRAFT_KEY); } catch { /* ไม่มี storage */ } return; }
-        lsSet(DRAFT_KEY, { at: Date.now(), top, sel: [...state.sel], rows, air: state.airOpen, past: state.pastOpen, pastMonth: state.pastMonth });
+        lsSet(DRAFT_KEY, { at: Date.now(), by: state.me, top, sel: [...state.sel], rows, air: state.airOpen, past: state.pastOpen, pastMonth: state.pastMonth });
     }
-    const saveDraft = () => { clearTimeout(draftTimer); draftTimer = setTimeout(flushDraft, 200); };
-    const noteEdit = (key, f, v) => { const e = state.edits.get(key) || {}; e[f] = v; state.edits.set(key, e); };
+    const saveDraft = () => { draftDirty = true; clearTimeout(draftTimer); draftTimer = setTimeout(flushDraft, 200); };
+    const commitDraft = () => { draftDirty = true; flushDraft(); };   // บันทึกทันที (ติ๊ก/เปิดปิดแผง/ปุ่มเลือกช่องทาง ฯลฯ)
+    const noteEdit = (key, f, v) => { const e = state.edits.get(key) || {}; e[f] = v; state.edits.set(key, e); draftDirty = true; };
     function putRow(key, row) {   // ใส่รายการในตาราง + คืนค่าที่เคยพิมพ์ค้างไว้ (ถ้ามี)
         const d = state.edits.get(key);
         if (d && !state.drafted.has(key)) { state.drafted.add(key); Object.assign(row, d); }
@@ -341,7 +345,7 @@
         await act('กำลังบันทึกชุดตั้งเบิก', async () => {
             const saved = await request(`${PAY}/batches`, { method: 'PUT', body: JSON.stringify({ status: 'requested', period: state.period, round: state.round, label: `${state.period} ${state.round}`, requestedAt: todayDmy(),
                 notes: state.notes.split('\n').map(x => x.trim()).filter(Boolean), items: picked.map(r => ({ ...r, payDate: state.payDate })) }) });
-            state.sel.clear(); state.rows.clear(); state.edits.clear(); state.drafted.clear(); state.topTouched = false; state.payDate = ''; state.notes = ''; flushDraft(); applyOverview(saved); state.batchId = saved.batch.id; if (state.airOpen) loadAir(); if (state.pastOpen) loadPast();
+            picked.forEach(r => { state.sel.delete(r.key); state.edits.delete(r.key); }); state.sel.clear(); state.rows.clear(); state.drafted.clear(); state.topTouched = false; state.payDate = ''; state.notes = ''; commitDraft(); applyOverview(saved); state.batchId = saved.batch.id; if (state.airOpen) loadAir(); if (state.pastOpen) loadPast();
             return `สร้างชุดตั้งเบิกแล้ว (${saved.batch.items.length} รายการ) — แนบหลักฐานแล้วกด "ยืนยันตั้งเบิก" ด้านล่าง (ต้องการไฟล์ใบตั้งเบิก กด "โหลด PDF ตั้งเบิกอีกครั้ง")`;
         });
     }
@@ -462,16 +466,16 @@
             if (!base || !p) return;
             const same = rowsNow().filter(x => String(x.no) === String(base.no));
             for (const x of same) {
-                const set = { method: p.method, bank: p.method === 'bank' ? p.bank : '', acctNo: p.method === 'bank' ? p.acctNo : '', acctName: p.method === 'bank' ? p.acctName : '', place: p.method === 'condo' ? p.place : '', fee: p.method === 'super' ? (Number(x.fee) || Number(p.fee) || 30) : 0 };
+                const set = { method: p.method, bank: p.method === 'bank' ? p.bank : '', acctNo: p.method === 'bank' ? p.acctNo : '', acctName: p.method === 'bank' ? p.acctName : '', place: p.method === 'condo' ? p.place : '', fee: p.method === 'super' ? (x.fee !== '' && x.fee != null && Number.isFinite(Number(x.fee)) ? Number(x.fee) : (p.fee !== '' && p.fee != null && Number.isFinite(Number(p.fee)) ? Number(p.fee) : 30)) : 0 };
                 if (!String(x.company || '').trim() && p.company) set.company = p.company;
                 Object.assign(x, set); Object.entries(set).forEach(([k, v]) => noteEdit(x.key, k, v));
             }
-            state.msg = `ใช้ ${profLabel(p)} กับ ${same.length} รายการของบ้านนี้แล้ว`; state.bad = false; flushDraft(); return render();
+            state.msg = `ใช้ ${profLabel(p)} กับ ${same.length} รายการของบ้านนี้แล้ว`; state.bad = false; commitDraft(); return render();
         }
         const airBtn = t.closest('[data-pm-air]');
-        if (airBtn && !state.busy) { readTop(dialog); state.airOpen = !state.airOpen; state.msg = ''; state.bad = false; if (state.airOpen) loadAir(); flushDraft(); return render(); }
+        if (airBtn && !state.busy) { readTop(dialog); state.airOpen = !state.airOpen; state.msg = ''; state.bad = false; if (state.airOpen) loadAir(); commitDraft(); return render(); }
         const pastBtn = t.closest('[data-pm-past]');
-        if (pastBtn && !state.busy) { readTop(dialog); state.pastOpen = !state.pastOpen; state.msg = ''; state.bad = false; if (state.pastOpen) loadPast(); flushDraft(); return render(); }
+        if (pastBtn && !state.busy) { readTop(dialog); state.pastOpen = !state.pastOpen; state.msg = ''; state.bad = false; if (state.pastOpen) loadPast(); commitDraft(); return render(); }
         if (t.closest('[data-pm-create]')) { readTop(dialog); return createBatch(); }
         if (t.closest('[data-pm-dlsel]')) { readTop(dialog); return downloadSelected(); }
         const pdf = t.closest('[data-pm-pdf]');
@@ -563,7 +567,7 @@
     dialog.addEventListener('change', async event => {
         const t = event.target, b = batchOf();
         if (t.matches('[data-pm-batch]')) { state.batchId = t.value; return render(); }
-        if (t.matches('[data-pm-all]')) { readTop(dialog); listNow().forEach(c => t.checked ? state.sel.add(c.key) : state.sel.delete(c.key)); flushDraft(); return render(); }
+        if (t.matches('[data-pm-all]')) { readTop(dialog); listNow().forEach(c => t.checked ? state.sel.add(c.key) : state.sel.delete(c.key)); commitDraft(); return render(); }
         if (t.matches('[data-pm-pick]')) { t.checked ? state.picks.add(t.dataset.pmPick) : state.picks.delete(t.dataset.pmPick); return render(); }
         if (t.matches('[data-pm-evup]')) {
             const files = [...t.files]; t.value = ''; if (!files.length || !b) return;
@@ -578,7 +582,7 @@
         if (row) {
             readTop(dialog);
             const r = state.rows.get(row.dataset.key);
-            if (t.matches('[data-pm-sel]')) { t.checked ? state.sel.add(r.key) : state.sel.delete(r.key); flushDraft(); return render(); }
+            if (t.matches('[data-pm-sel]')) { t.checked ? state.sel.add(r.key) : state.sel.delete(r.key); commitDraft(); return render(); }
             const f = t.dataset.f; if (!f) return;
             r[f] = t.value; noteEdit(r.key, f, r[f]);
             if (f === 'method' && t.value === 'super' && !Number(r.fee)) { r.fee = 30; noteEdit(r.key, 'fee', 30); }
@@ -613,7 +617,9 @@
         const today = window.AccExpenseData?.().today || new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10), next = window.AccRounds?.info(today.slice(0, 7), today).next;
         if (!state.topTouched) { state.period = `${THAI_MONTHS[Number(today.slice(5, 7)) - 1]} ${today.slice(0, 4)}`; if (next) state.round = next.label; }
         state.msg = 'กำลังโหลด…'; state.bad = false; render(); dialog.showModal();
-        try { await load(); if (state.airOpen) loadAir(); if (state.pastOpen) loadPast(); state.msg = ''; } catch (error) { state.msg = error.message; state.bad = true; }
+        try {
+            if (!state.me) { state.me = await request('/session').then(d => d.user?.username || '', () => ''); if (loadedDraft?.by && state.me && loadedDraft.by !== state.me) { state.edits.clear(); state.sel.clear(); state.topTouched = false; state.payDate = ''; state.notes = ''; state.airOpen = false; state.pastOpen = false; draftDirty = true; flushDraft(); } }   // ร่างของผู้ใช้อื่นในเครื่องเดียวกัน: ไม่ใช้ และล้างทิ้ง
+            await load(); if (state.airOpen) loadAir(); if (state.pastOpen) loadPast(); state.msg = ''; } catch (error) { state.msg = error.message; state.bad = true; }
         render();
     });
 })();
