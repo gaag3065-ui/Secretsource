@@ -45,14 +45,15 @@
         if (!response.ok || !data.success) throw new Error(data.message || 'ทำรายการไม่สำเร็จ');
         return data;
     }
-    async function load() {
-        if (state.loading) return;
+    // opts.silent = โหลดเบื้องหลัง ไม่มีป้าย/ม่านบังหน้า (ใช้หลังบันทึก/ปิดกล่อง/รีเฟรชอัตโนมัติ) · ป้าย "กำลังโหลด" ใช้เฉพาะตอนผู้ใช้กดเปลี่ยนเดือนเอง
+    async function load(opts = {}) {
+        if (state.loading) { state.again = state.again ? { silent: state.again.silent && !!opts.silent } : { silent: !!opts.silent }; return; }   // กำลังโหลดอยู่ → โหลดซ้ำอีกรอบหลังเสร็จ (ไม่ทิ้งคำขอ)
         state.loading = true;
         if (!state.data) root.innerHTML = (window.AccSkeleton ? window.AccSkeleton.html(5, 'กำลังโหลดค่าใช้จ่าย') : '<p class="rx-empty">กำลังโหลด…</p>');
         if (!state.data && leaseHost) leaseHost.innerHTML = window.AccSkeleton ? window.AccSkeleton.html(3, 'กำลังโหลดสัญญาเช่า') : '<p class="rx-empty">กำลังโหลด…</p>';
         // โหลดเดือนอื่น (มีข้อมูลเดิมอยู่): ครอบหน้าด้วยข้อความ "กำลังโหลด" + หมุน ให้รู้ว่าระบบกำลังทำงาน
         let overlay = null;
-        if (state.data) {
+        if (state.data && !opts.silent) {
             root.classList.add('is-loading');
             overlay = document.createElement('div');
             overlay.className = 'rx-loading';
@@ -72,17 +73,31 @@
         } catch (error) {
             // มีข้อมูลเดิมอยู่ → คงหน้าเดิมไว้ ไม่ล้างทิ้ง แล้วแจ้งแถบเล็กๆ · ไม่มีข้อมูลเลย → แสดงข้อความ + ปุ่มลองใหม่
             const retry = `<button type="button" class="rx-btn" data-rx-reload>ลองใหม่</button>`;
-            if (state.data) {
+            if (state.data && opts.silent) { /* โหลดเบื้องหลังไม่สำเร็จ: คงหน้าเดิมไว้ ไม่แสดงแถบรบกวน */ }
+            else if (state.data) {
                 root.querySelector('.rx-offline')?.remove();
                 root.insertAdjacentHTML('afterbegin', `<p class="rx-offline" role="status" style="margin:0 0 8px;padding:8px 12px;border-radius:8px;background:#fff4e5;color:#9a3412;font-size:13px">โหลดข้อมูลล่าสุดไม่สำเร็จ (${esc(error.message)}) — กำลังแสดงข้อมูลเดิม · ${retry}</p>`);
             } else root.innerHTML = `<p class="rx-empty rx-error">${esc(error.message)} ${retry}</p>`;
             if (!state.data && leaseHost) leaseHost.innerHTML = `<p class="rx-empty rx-error">${esc(error.message)} ${retry}</p>`;
-            if (retryLeft > 0) { retryLeft -= 1; setTimeout(() => { if (!document.hidden && !dialog.open) load(); }, 15000); }   // ลองใหม่เองห่างกัน 15 วิ ไม่เกิน 4 ครั้ง
+            if (retryLeft > 0) { retryLeft -= 1; setTimeout(() => { if (!document.hidden && !dialog.open) load({ silent: true }); }, 15000); }   // ลองใหม่เองห่างกัน 15 วิ ไม่เกิน 4 ครั้ง
         }
-        finally { state.loading = false; root.classList.remove('is-loading'); overlay?.remove(); }
+        finally {
+            state.loading = false; root.classList.remove('is-loading'); overlay?.remove();
+            if (state.again) { const next = state.again; state.again = null; load(next); }
+        }
+    }
+    // อัปเดตหน้าทันทีหลังบันทึก (ไม่รอโหลดใหม่จากหลังบ้าน): ใส่ค่าที่เพิ่งบันทึกลงรายการในเครื่อง แล้ววาดใหม่ — แล้วค่อยโหลดจริงเบื้องหลังมาเทียบ
+    function patchLocal(no, cat, period, fields) {
+        if (!state.data) return;
+        const listKey = state.data.cats?.[cat]?.flow ? 'flow' : 'records';
+        const list = state.data[listKey] = state.data[listKey] || [];
+        let rec = list.find(x => String(x.no) === String(no) && x.cat === cat && x.period === period);
+        if (!rec) { rec = { no: Number(no), cat, period, status: '', amount: '', date: '', note: '', files: [], hist: [] }; list.push(rec); }
+        Object.assign(rec, fields);
+        buildIndex(); render();
     }
 
-    window.addEventListener('pm-changed', () => { if (state.data) load(); });   // ปิดกล่อง "ตั้งเบิกตามรอบ" แล้ว → โหลดข้อมูล/รอบตั้งเบิกใหม่
+    window.addEventListener('pm-changed', () => { if (state.data) load({ silent: true }); });   // ปิดกล่อง "ตั้งเบิกตามรอบ" แล้ว → โหลดข้อมูล/รอบตั้งเบิกใหม่
     // ---------------------------------------------------------------- สถานะของแต่ละช่อง → { tone, text, sub, alert, edit:{cat,period,rec} }
     // ดัชนีค้นหาเร็ว: เดิมทุกช่องค้นรายการทั้งหมดด้วย Array.find (ยูนิต × หมวด × รายการ = ช้าลงเรื่อยๆ) → สร้าง Map ครั้งเดียวตอนโหลดข้อมูล (คงผลเดิม: ตัวที่พบก่อนชนะ)
     const rk = (no, cat, period) => `${no}|${cat}|${period}`;
@@ -510,7 +525,7 @@
             await request(API, { method: 'PUT', body: JSON.stringify({ no: target.u.no, cat: 'notice', period: target.period, ...body, status: 'ต่อสัญญาใหม่แล้ว' }) });
             const dataUrl = await prepareFile(file);
             await request(`${API}/files`, { method: 'POST', body: JSON.stringify({ no: target.u.no, cat: 'notice', period: target.period, name: file.name, dataUrl }) });
-            await load();
+            await load({ silent: true });
             const rec = recsOf(target.u.no, 'notice', target.period);
             form.querySelector('[data-rx-dialog-thumbs]').innerHTML = thumbHtml(rec, 'notice', true) || '';
             hydrateThumbs(dialog);
@@ -544,7 +559,7 @@
         if (!window.confirm(`อัปเดตทะเบียนห้อง ${old.project} ${old.unit}\nวันสิ้นสุด: ${old.end || '-'} → ${end}${start ? `\nวันเริ่ม: → ${start}` : ''}${rent ? `\nค่าเช่า/เดือน: ${num(old.rent)} → ${num(rent)}` : ''}\nยืนยัน?`)) return;
         try {
             await request(`${ROOMS_API}/${old.no}`, { method: 'PUT', body: JSON.stringify({ ...(start ? { start } : {}), end, ...(rent ? { rent } : {}) })});
-            msg.className = 'rx-msg'; msg.textContent = 'อัปเดตทะเบียนห้องแล้ว'; dialog.close(); await load();
+            msg.className = 'rx-msg'; msg.textContent = 'อัปเดตทะเบียนห้องแล้ว'; dialog.close(); await load({ silent: true });
         } catch (error) { msg.className = 'rx-msg is-bad'; msg.textContent = error.message; }
     });
 
@@ -695,8 +710,8 @@
     }
     async function refreshDialogFiles(files) {
         const known = target && anyRec(target.u.no, target.cat, target.period);
-        if (files && known) { known.files = files; load(); }   // มีรายการอยู่แล้ว: ใช้รายชื่อไฟล์ที่หลังบ้านส่งกลับ แสดงทันที แล้วค่อยโหลดข้อมูลทั้งหมดเบื้องหลัง (ไม่ต้องรอ)
-        else await load();
+        if (files && known) { known.files = files; load({ silent: true }); }   // มีรายการอยู่แล้ว: ใช้รายชื่อไฟล์ที่หลังบ้านส่งกลับ แสดงทันที แล้วค่อยโหลดข้อมูลทั้งหมดเบื้องหลัง (ไม่ต้องรอ)
+        else await load({ silent: true });
         const form = dialog.querySelector('[data-rx-form]');
         if (!form || !target) return;
         const rec = anyRec(target.u.no, target.cat, target.period);
@@ -718,7 +733,7 @@
             try {
                 const body = Object.fromEntries([...new FormData(form).entries()].map(([k, v]) => [k, String(v).trim()]));
                 await request(API, { method: 'PUT', body: JSON.stringify({ no: t.u.no, cat: t.cat, period: t.period, ...body }) });
-                await load();
+                await load({ silent: true });
             } catch (error) { msg.className = 'rx-msg is-bad'; msg.textContent = 'บันทึกรายการไม่สำเร็จ: ' + error.message; return; }
         }
         let lastFiles = null;
@@ -732,7 +747,7 @@
             } catch (error) { msg.className = 'rx-msg is-bad'; msg.textContent = `${file.name}: ${error.message}`; break; }
         }
         setBusy(form, '');
-        if (ok) { msg.className = 'rx-msg'; msg.textContent = `✓ แนบรูปแล้ว ${ok} ไฟล์`; if (target === t) await refreshDialogFiles(lastFiles); else load(); }
+        if (ok) { msg.className = 'rx-msg'; msg.textContent = `✓ แนบรูปแล้ว ${ok} ไฟล์`; if (target === t) await refreshDialogFiles(lastFiles); else load({ silent: true }); }
     });
     dialog.addEventListener('click', async event => {
         const lk = event.target.closest('[data-rx-link]'); if (!lk || !target) return;
@@ -792,7 +807,7 @@
         const alt = event.target.closest('[data-rx-alt]'); if (!alt || !target) return;
         const status = alt.dataset.rxAlt, rec = flowRec(target.u.no, target.cat, target.period);
         if (!window.confirm(status === 'ไม่มีรายการ' ? 'ตั้งเป็น "เดือนนี้ไม่มีบิล" ?' : `ย้อนกลับไปขั้น "${status}" ? (หลักฐานที่แนบไว้ยังอยู่)`)) return;
-        try { await request(API, { method: 'PUT', body: JSON.stringify({ no: target.u.no, cat: target.cat, period: target.period, status, amount: rec?.amount || '', date: rec?.date || todayDmy(), note: rec?.note || '', kind: rec?.kind || (isOther(target.cat) ? 'internet' : '') }) }); dialog.close(); await load(); }
+        try { await request(API, { method: 'PUT', body: JSON.stringify({ no: target.u.no, cat: target.cat, period: target.period, status, amount: rec?.amount || '', date: rec?.date || todayDmy(), note: rec?.note || '', kind: rec?.kind || (isOther(target.cat) ? 'internet' : '') }) }); patchLocal(target.u.no, target.cat, target.period, { status, amount: rec?.amount || '', date: rec?.date || todayDmy(), note: rec?.note || '' }); dialog.close(); load({ silent: true }); }
         catch (error) { const m = dialog.querySelector('.rx-msg'); if (m) { m.textContent = error.message; m.className = 'rx-msg is-bad'; } }
     });
     dialog.addEventListener('cancel', event => { if (dialog.querySelector('.is-busy')) event.preventDefault(); });   // กำลังอัปโหลด: ห้ามปิดด้วย Esc
@@ -806,7 +821,8 @@
             const btn = form.querySelector('[type=submit]'), msg = form.querySelector('.rx-msg'); btn.disabled = true;
             try {
                 await request(`${API}/step-edit`, { method: 'PUT', body: JSON.stringify({ no: c.u.no, cat: c.cat, period: c.period, editStep: Number(form.dataset.step), ...(body.date !== undefined ? { date: body.date } : {}), amount: body.amount, note: body.note }) });
-                await load(); const fresh = flowRec(c.u.no, c.cat, c.period); openFlow({ ...c, rec: fresh });
+                patchLocal(c.u.no, c.cat, c.period, { amount: body.amount ?? '', note: body.note ?? '' });   // เห็นผลทันที
+                load({ silent: true }); const fresh = flowRec(c.u.no, c.cat, c.period); openFlow({ ...c, rec: fresh });
             } catch (error) { btn.disabled = false; msg.className = 'rx-msg is-bad'; msg.textContent = error.message; }
             return;
         }
@@ -815,7 +831,9 @@
         try {
             await request(API, { method: 'PUT', body: JSON.stringify({ no: c.u.no, cat: c.cat, period: c.period, ...body }) });
             dialog.close();
-            await load();
+            const { checks, ...saved } = body;
+            patchLocal(c.u.no, c.cat, c.period, saved);   // เห็นผลทันที ไม่รอโหลดใหม่
+            load({ silent: true });
         } catch (error) { button.disabled = false; button.textContent = 'ลองอีกครั้ง'; if (form.dataset.rxForm === 'flow') flowGate(form); const m = form.querySelector('.rx-msg'); m.textContent = error.message; m.className = 'rx-msg is-bad'; }
     });
 
@@ -843,5 +861,5 @@
     root.addEventListener('click', onClick);
     leaseHost?.addEventListener('click', onClick);   // กล่องสัญญาเช่า (รายปี) อยู่นอก root แต่กดช่อง/ลองใหม่ได้เหมือนกัน
     load();
-    setInterval(() => { if (!document.hidden && !dialog.open) load(); }, 5 * 60 * 1000);
+    setInterval(() => { if (!document.hidden && !dialog.open) load({ silent: true }); }, 5 * 60 * 1000);
 })();
