@@ -279,7 +279,8 @@
             : '<div class="pm-warn">ยังไม่มีบิลที่รอตั้งเบิก — ทำขั้น ② ได้รับบิลและลงเว็บ (วันที่ + รูปบิล + ยอดเงิน) ในแท็บค่าใช้จ่ายและรอบกำหนดก่อน หรือส่งบิลกลับมาจากชุดที่ตั้งเบิกแล้ว (ด้านล่าง)</div>'}
         <label style="margin-top:8px">หมายเหตุด้านล่างใบ (บรรทัดละ 1 ข้อ — แสดงตัวอักษรสีแดงใต้ตาราง)<textarea data-pm-top="notes" rows="2">${esc(state.notes)}</textarea></label>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-create ${picked.length && !state.busy ? '' : 'disabled'} title="บันทึกเป็นชุดตั้งเบิก (ไม่โหลดไฟล์) — ใช้กรณีตั้งเบิกไปแล้วและมาลงข้อมูลย้อนหลัง">📄 สร้างชุดตั้งเบิก</button>
-            <button type="button" class="pm-btn" data-pm-dlsel ${picked.length && !state.busy ? '' : 'disabled'} title="โหลด PDF จากรายการที่เลือก โดยยังไม่สร้างชุด">⬇ ดาวน์โหลด PDF</button></div>
+            <button type="button" class="pm-btn" data-pm-dlsel ${picked.length && !state.busy ? '' : 'disabled'} title="โหลด PDF จากรายการที่เลือก โดยยังไม่สร้างชุด">⬇ ดาวน์โหลด PDF</button>
+            <button type="button" class="pm-btn" data-pm-bills ${picked.length && !state.busy ? '' : 'disabled'} title="รวมรูปบิลของรายการที่เลือกเป็น PDF ไฟล์เดียว แยกตามบริษัท · บิลเดียวหลายรายการนับ 1 รูป · มีสรุปจำนวนบิล/รายการ/ยอดแต่ละหมวด">🖼 ดาวน์โหลดรูปบิล</button></div>
         <p class="pm-msg ${state.bad ? 'bad' : ''}" role="status" data-pm-msg-bottom>${esc(state.msg)}</p>${state.dlAsk ? `<div class="pm-warn" style="background:#eef6ff;border-color:#93c5fd;color:#1e3a5f"><b>โหลด PDF แบบไหน?</b> (ทั้งสองแบบออกมาเป็น 1 หน้า)<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="pm-btn primary" data-pm-dlmode="company">🏢 แยกตามบริษัท (มียอดรวมแต่ละบริษัท)</button><button type="button" class="pm-btn primary" data-pm-dlmode="all">📄 รวมยอดทั้งหมด (ยอดรวมเดียว)</button><button type="button" class="pm-btn" data-pm-dlmode="">ยกเลิก</button></div></div>` : ''}</div>
         ${pending.map(b => confirmRequestHtml(b)).join('')}`;
     }
@@ -499,6 +500,18 @@
         if (pastBtn && !state.busy) { readTop(dialog); state.pastOpen = !state.pastOpen; state.msg = ''; state.bad = false; if (state.pastOpen) loadPast(); commitDraft(); return render(); }
         if (t.closest('[data-pm-create]')) { readTop(dialog); return createBatch(); }
         if (t.closest('[data-pm-dlsel]')) { readTop(dialog); const picked = rowsNow().filter(r => state.sel.has(r.key)); const bad = validatePicked(picked); if (bad) { state.msg = bad; state.bad = true; state.dlAsk = false; return render(); } state.dlAsk = true; state.msg = ''; state.bad = false; return render(); }
+        if (t.closest('[data-pm-bills]') && !state.busy) {
+            readTop(dialog);
+            const picked = rowsNow().filter(r => state.sel.has(r.key));
+            if (!picked.length) { state.msg = 'ยังไม่ได้เลือกรายการ'; state.bad = true; return render(); }
+            return act('กำลังรวมรูปบิลเป็น PDF (อาจใช้เวลาสักครู่ตามจำนวนรูป)', async () => {
+                const items = picked.map(r => ({ key: r.key, cat: r.cat, company: r.company, building: r.building, desc: r.desc, amount: roundUp(r.amount), fee: r.method === 'super' ? Number(r.fee) || 0 : 0 }));
+                const blob = await request(`${PAY}/bills-pdf`, { method: 'POST', body: JSON.stringify({ period: state.period, round: state.round, items }), blob: true });
+                const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `รูปบิลตั้งเบิก ${state.period} ${state.round}.pdf`.replace(/[\\/:*?"<>|]/g, '-') });
+                document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+                return 'ดาวน์โหลดรูปบิลแล้ว — แยกตามบริษัท บิลไม่ซ้ำ พร้อมสรุปยอดแต่ละหมวด';
+            });
+        }
         const dlm = t.closest('[data-pm-dlmode]');
         if (dlm && !state.busy) { const m = dlm.dataset.pmDlmode; state.dlAsk = false; if (!m) return render(); return downloadSelected(m); }
         const pdf = t.closest('[data-pm-pdf]');
