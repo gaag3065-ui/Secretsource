@@ -41,6 +41,7 @@
     function putRow(key, row) {   // ใส่รายการในตาราง + คืนค่าที่เคยพิมพ์ค้างไว้ (ถ้ามี)
         const d = state.edits.get(key);
         if (d && !state.drafted.has(key)) { state.drafted.add(key); Object.assign(row, d); }
+        if (row.company) row.company = String(row.company).trim().toUpperCase();
         if (row.amount !== '' && row.amount != null) row.amount = roundUp(row.amount);   // ทุกยอดที่ขึ้นในตารางตั้งเบิกปัดขึ้นเป็นจำนวนเต็ม (รวมร่างเก่าที่ค้างเป็นทศนิยม)
         state.rows.set(key, row);
     }
@@ -152,7 +153,7 @@
     const pastShown = () => { if (!state.pastOpen) return []; const have = new Set(state.cands.map(c => c.key)); return state.pastAll.filter(c => !have.has(c.key) && (state.sel.has(c.key) || (c.period === state.pastMonth && (!state.pastQ.trim() || c.building.toLowerCase().includes(state.pastQ.trim().toLowerCase()))))); };   // บิลที่กลายเป็นรายการปกติ (ขั้น ②) แล้วไม่แสดงซ้ำ   // เดือนที่เลือก + บิลเดือนอื่นที่ติ๊กไว้แล้ว (ไม่หายตอนสลับเดือน)
     const listNow = () => [...(state.airOpen ? state.airRows : []), ...pastShown(), ...state.cands];   // ค่าล้างแอร์ (ถ้าเปิดอยู่) อยู่บนสุดของตารางเดียวกัน ติ๊กรวมในชุดเดียวกับค่าน้ำไฟได้
     const AIR_GROUP = '❄ ค่าล้างแอร์ (รอบที่ครบกำหนดภายใน 30 วัน)';
-    const groupOfRow = r => (r.cat === 'aircon_pay' ? AIR_GROUP : (r.company || '').trim() || 'ไม่ระบุบริษัท');
+    const groupOfRow = r => (r.cat === 'aircon_pay' ? AIR_GROUP : (r.company || '').trim().toUpperCase() || 'ไม่ระบุบริษัท');
     const rowsNow = () => listNow().map(c => state.rows.get(c.key)).filter(Boolean);
     const batchOf = () => state.batches.find(b => b.id === state.batchId);
     const rec = key => state.itemRecords[key] || null;
@@ -279,7 +280,8 @@
             : '<div class="pm-warn">ยังไม่มีบิลที่รอตั้งเบิก — ทำขั้น ② ได้รับบิลและลงเว็บ (วันที่ + รูปบิล + ยอดเงิน) ในแท็บค่าใช้จ่ายและรอบกำหนดก่อน หรือส่งบิลกลับมาจากชุดที่ตั้งเบิกแล้ว (ด้านล่าง)</div>'}
         <label style="margin-top:8px">หมายเหตุด้านล่างใบ (บรรทัดละ 1 ข้อ — แสดงตัวอักษรสีแดงใต้ตาราง)<textarea data-pm-top="notes" rows="2">${esc(state.notes)}</textarea></label>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-create ${picked.length && !state.busy ? '' : 'disabled'} title="บันทึกเป็นชุดตั้งเบิก (ไม่โหลดไฟล์) — ใช้กรณีตั้งเบิกไปแล้วและมาลงข้อมูลย้อนหลัง">📄 สร้างชุดตั้งเบิก</button>
-            <button type="button" class="pm-btn" data-pm-dlsel ${picked.length && !state.busy ? '' : 'disabled'} title="โหลด PDF จากรายการที่เลือก โดยยังไม่สร้างชุด">⬇ ดาวน์โหลด PDF</button></div></div>
+            <button type="button" class="pm-btn" data-pm-dlsel ${picked.length && !state.busy ? '' : 'disabled'} title="โหลด PDF จากรายการที่เลือก โดยยังไม่สร้างชุด">⬇ ดาวน์โหลด PDF</button></div>
+        <p class="pm-msg ${state.bad ? 'bad' : ''}" role="status" data-pm-msg-bottom>${esc(state.msg)}</p></div>
         ${pending.map(b => confirmRequestHtml(b)).join('')}`;
     }
     // ยืนยันตั้งเบิก: หลักฐานแคปหน้าแชท + วันที่ → ทุกบิลที่เลือกเลื่อนเป็น "ตั้งเบิกแล้ว"
@@ -473,7 +475,7 @@
             const same = rowsNow().filter(x => String(x.no) === String(base.no));
             for (const x of same) {
                 const set = { method: p.method, bank: p.method === 'bank' ? p.bank : '', acctNo: p.method === 'bank' ? p.acctNo : '', acctName: p.method === 'bank' ? p.acctName : '', place: (p.method === 'condo' || p.method === 'other') ? p.place : '', fee: p.method === 'super' ? (x.fee !== '' && x.fee != null && Number.isFinite(Number(x.fee)) ? Number(x.fee) : (p.fee !== '' && p.fee != null && Number.isFinite(Number(p.fee)) ? Number(p.fee) : 30)) : 0 };
-                if (!String(x.company || '').trim() && p.company) set.company = p.company;
+                if (!String(x.company || '').trim() && p.company) set.company = String(p.company).trim().toUpperCase();
                 Object.assign(x, set); Object.entries(set).forEach(([k, v]) => noteEdit(x.key, k, v));
             }
             state.msg = `ใช้ ${profLabel(p)} กับ ${same.length} รายการของบ้านนี้แล้ว`; state.bad = false; commitDraft(); return render();
@@ -486,7 +488,7 @@
                 const p = x.sug; if (!p) { none++; continue; }
                 const set = { method: p.method, bank: p.method === 'bank' ? p.bank : '', acctNo: p.method === 'bank' ? p.acctNo : '', acctName: p.method === 'bank' ? p.acctName : '', place: (p.method === 'condo' || p.method === 'other') ? p.place : '' };
                 set.fee = p.method === 'super' ? (x.fee !== '' && x.fee != null && Number.isFinite(Number(x.fee)) && Number(x.fee) > 0 ? Number(x.fee) : Number(p.fee) || 30) : 0;
-                if (!String(x.company || '').trim() && p.company) set.company = p.company;
+                if (!String(x.company || '').trim() && p.company) set.company = String(p.company).trim().toUpperCase();
                 if (Object.keys(set).every(k => String(x[k] ?? '') === String(set[k] ?? ''))) { keep++; continue; }
                 Object.assign(x, set); Object.entries(set).forEach(([k, v]) => noteEdit(x.key, k, v)); done++;
             }
@@ -604,7 +606,7 @@
             const r = state.rows.get(row.dataset.key);
             if (t.matches('[data-pm-sel]')) { t.checked ? state.sel.add(r.key) : state.sel.delete(r.key); commitDraft(); return render(); }
             const f = t.dataset.f; if (!f) return;
-            r[f] = f === 'amount' ? roundUp(t.value) : t.value;
+            r[f] = f === 'amount' ? roundUp(t.value) : f === 'company' ? t.value.trim().toUpperCase() : t.value;
             if (f === 'amount' && String(r[f]) !== t.value) t.value = r[f];   // พิมพ์ทศนิยมแล้วออกจากช่อง → ปัดขึ้นให้ทันที
             noteEdit(r.key, f, r[f]);
             if (f === 'method' && t.value === 'super' && !Number(r.fee)) { r.fee = 30; noteEdit(r.key, 'fee', 30); }
