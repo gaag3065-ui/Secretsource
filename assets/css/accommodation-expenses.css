@@ -279,3 +279,14 @@ span.rx-chip b { font-weight: inherit; }
 .rx-tot b.is-neg { color: #c62828; }
 .rx-tot.is-zero b { color: #9aa5b1; font-weight: 600; }
 .rx-table.rx-t-util { min-width: 1000px; }
+
+/* ยอดเงินในช่อง: ตัวใหญ่ไว้บนสุดของกล่อง */
+.rx-chip .rx-amt { display: block; margin-bottom: 2px; font-size: 1.2rem; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; color: #0b3d6b; white-space: nowrap; }
+.rx-chip .rx-amt small { display: inline; margin-left: 4px; font-size: .7rem; font-weight: 700; opacity: .75; }
+.rx-chip .rx-amt.is-neg { color: #c62828; }
+.rx-tot.is-blank { background: transparent; }
+/* ตรึงหัวตารางไว้ใต้แถบหัวหน้าเมื่อเลื่อนลง (จอกว้าง) — มือถือเลื่อนแนวนอนในกรอบตาราง จึงไม่ตรึง */
+@media (min-width: 1100px) {
+  .rx-wrap:has(> .rx-t-util) { overflow: visible; }
+  .rx-t-util thead th { position: sticky; top: var(--rx-bar-h, 58px); z-index: 20; box-shadow: 0 1px 0 #d5dde1; }
+}

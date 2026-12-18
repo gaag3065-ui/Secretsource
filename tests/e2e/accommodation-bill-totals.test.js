@@ -49,18 +49,31 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             const { page } = s;
             const rows = await page.$$eval('.rx-t-util tbody tr:not(.rx-detail)', trs => trs.map(tr => ({
                 logged: tr.querySelector('.rx-tot.is-logged')?.innerText.replace(/\s+/g, ' ').trim(),
-                claimed: tr.querySelector('.rx-tot.is-claimed')?.innerText.replace(/\s+/g, ' ').trim(),
+                claimed: (tr.querySelector('.rx-tot.is-claimed') || tr.querySelector('.rx-tot.is-blank'))?.innerText.replace(/\s+/g, ' ').trim(),
+                blank: !!tr.querySelector('.rx-tot.is-blank'),
                 size: parseFloat(getComputedStyle(tr.querySelector('.rx-tot b')).fontSize),
             })));
             assert.equal(rows.length, 3);
             // ยูนิต 1: ลงแล้ว = 1250 + 3000 + 500.5 = 4,750.5 (3 บิล, ไม่รวมค่าอื่นๆ ที่ยังตามบิล) · ตั้งเบิกแล้ว = 3000 + 500.5 = 3,500.5 (2 บิล)
-            assert.match(rows[0].logged, /4,750\.5.*3 บิล/);
+            assert.match(rows[0].logged, /^4,751 .*3 บิล/);   // ปัดเศษขึ้นเสมอ (4,750.5 → 4,751)
             assert.match(rows[0].claimed, /3,500\.5.*2 บิล/);
             // ยูนิต 2: ค่าแก๊สติดลบที่ยังไม่จ่าย → ลงแล้วเป็นลบ · ยังไม่มีบิลตั้งเบิก
-            assert.match(rows[1].logged, /-2,379\.04.*1 บิล/);
-            assert.match(rows[1].claimed, /–.*ยังไม่มีบิล/);
+            assert.match(rows[1].logged, /^-2,379 .*1 บิล/);   // ปัดขึ้น: -2,379.04 → -2,379
+            assert.ok(rows[1].blank && rows[1].claimed === '', 'ยังไม่มีการตั้งเบิก → ช่องว่างเปล่า');
             // ยูนิต 3: ยังไม่มีอะไร
             assert.match(rows[2].logged, /–/);
+            assert.ok(rows[2].blank && rows[2].claimed === '');
+            // ยอดในช่องบิลอยู่บนสุดของกล่อง ตัวใหญ่ · ไม่มีซ้ำในบรรทัดย่อย
+            const chip = await page.evaluate(() => { const c = [...document.querySelectorAll('button.rx-chip')].find(b => b.querySelector('.rx-amt')); const a = c.querySelector('.rx-amt'), r = c.getBoundingClientRect(); return { first: c.firstElementChild === a, top: a.getBoundingClientRect().top - r.top, size: parseFloat(getComputedStyle(a).fontSize), sub: c.innerText }; });
+            assert.ok(chip.first && chip.top < 12 && chip.size >= 16, JSON.stringify(chip));
+            assert.ok(await page.locator('.rx-amt.is-neg').count() >= 1, 'ยอดติดลบเป็นสีแดง');
+            if (size.width >= 1100) {   // หัวตารางตรึงใต้แถบหัวหน้าเมื่อเลื่อน
+                await page.evaluate(() => { const sp = document.createElement('div'); sp.style.height = '3000px'; document.querySelector('.rx-wrap').after(sp); document.querySelector('main.page-main').scrollTop = 500; });
+                await page.waitForTimeout(150);
+                const pos = await page.evaluate(() => ({ th: document.querySelector('.rx-t-util thead th').getBoundingClientRect().top, bar: document.querySelector('.dx-pagebar').getBoundingClientRect().bottom }));
+                const anc = await page.evaluate(() => { const out = []; for (let e = document.querySelector('.rx-t-util').parentElement; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.overflowY !== 'visible' || cs.overflowX !== 'visible') out.push(e.tagName + '.' + e.className + ' ' + cs.overflowX + '/' + cs.overflowY + ' sh=' + e.scrollHeight + ' ch=' + e.clientHeight + ' st=' + e.scrollTop); } return out; });
+                assert.ok(Math.abs(pos.th - pos.bar) <= 3, 'หัวตารางตรึงใต้แถบ ' + JSON.stringify(pos) + JSON.stringify(anc));
+            }
             assert.ok(rows[0].size >= 16, `ตัวเลขต้องใหญ่ชัด (${rows[0].size}px)`);
             const over = await page.evaluate(() => { const w = document.querySelector('.rx-t-util').closest('.rx-wrap'); return { sw: w.scrollWidth, cw: w.clientWidth }; });
             assert.ok(over.sw >= over.cw);   // มือถือเลื่อนแนวนอนในกรอบตารางได้

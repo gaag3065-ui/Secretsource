@@ -131,8 +131,8 @@
         // สี: ยังไม่เริ่ม/ตามบิล = แดง · ได้รับบิล→เตรียมนำไปจ่าย (②–⑥) = ส้ม · จ่ายเรียบร้อย/บันทึกบิลแล้ว = เขียว
         let tone = done ? 'ok' : idx === 0 ? 'bad' : 'warn', late = false;
         if (!done && ((period === current && idx < 2 && day > 5) || period < current)) late = true;
-        const sub = [isOther(cat) ? otherKind(rec) : '', rec.amount ? `LKR ${num(rec.amount)}` : '', rec.date, rec.files?.length ? `📷 ${rec.files.length}` : ''].filter(Boolean).join(' · ');
-        return { ...base, tone, late, text: `${idx + 1}/${LAST + 1} ${flowSteps()[idx]}`, sub, alert: done ? '' : cat };
+        const sub = [isOther(cat) ? otherKind(rec) : '', rec.date, rec.files?.length ? `📷 ${rec.files.length}` : ''].filter(Boolean).join(' · ');
+        return { ...base, amount: amtOf(rec.amount) ? rec.amount : '', tone, late, text: `${idx + 1}/${LAST + 1} ${flowSteps()[idx]}`, sub, alert: done ? '' : cat };
     }
     function monthSummary(period, units) {
         let total = 0, done = 0, billed = 0;
@@ -187,7 +187,7 @@
         }
         if (!rec) return future ? { tone: 'na', text: '–', edit: { u, cat, period: state.month, rec } } : { tone: 'bad', text: def.states[1], alert: cat, edit: { u, cat, period: state.month, rec } };
         const done = rec.status === def.states[0];
-        return { tone: rec.status === 'ไม่มีรายการ' ? 'na' : done ? 'ok' : (cat === 'gas_recv' ? 'warn' : 'bad'), text: rec.status === 'ไม่มีรายการ' ? '–' : (done ? '✓ ' : '') + rec.status, sub: [isOther(cat) ? otherKind(rec) : '', money, rec.date].filter(Boolean).join(' · '), alert: done || rec.status === 'ไม่มีรายการ' ? '' : cat, edit: { u, cat, period: state.month, rec } };
+        return { tone: rec.status === 'ไม่มีรายการ' ? 'na' : done ? 'ok' : (cat === 'gas_recv' ? 'warn' : 'bad'), text: rec.status === 'ไม่มีรายการ' ? '–' : (done ? '✓ ' : '') + rec.status, amount: money ? rec.amount : '', sub: [isOther(cat) ? otherKind(rec) : '', rec.date].filter(Boolean).join(' · '), alert: done || rec.status === 'ไม่มีรายการ' ? '' : cat, edit: { u, cat, period: state.month, rec } };
     }
     // รอบ (ค่าเช่าล่วงหน้า / ล้างแอร์): ครบกำหนดทุก N เดือนนับจากวันเริ่ม — ดูรอบล่าสุดที่ถึง (หรือใกล้ถึงภายใน 30 วัน)
     // งวดจริงจากแท็บ "สัญญาเช่า" / "ตารางล้างแอร์" ของไฟล์ทะเบียน — จ่าย/ทำแล้วเมื่อไฟล์ระบุ หรือบันทึกไว้จากหน้าเว็บ
@@ -263,6 +263,14 @@
     window.AccExpensePages = PAGES;
 
     // ยอดรวมต่อยูนิต: logged = บิลที่ลงเว็บแล้ว (ขั้น ② ขึ้นไป + ค่าแก๊สที่บันทึกยอดแล้ว) · claimed = บิลที่ตั้งเบิกแล้ว (ขั้น ③ ขึ้นไป + ค่าแก๊สที่จ่ายแล้ว) · บิลที่ยังตามอยู่ไม่นับ
+    let barWatch = null;
+    function watchBar() {   // อัปเดตความสูงแถบเมื่อแสดง/ย่อขยาย (ข้ามตอนแถบถูกซ่อน = สูง 0)
+        const bar = document.querySelector('.dx-pagebar'); if (!bar || barWatch === bar) return;
+        barWatch = bar;
+        const set = () => { if (bar.offsetHeight > 0) root.style.setProperty('--rx-bar-h', bar.offsetHeight + 'px'); };
+        set();
+        if (window.ResizeObserver) new ResizeObserver(set).observe(bar);
+    }
     const amtOf = v => Number(String(v ?? '').replace(/,/g, '')) || 0;   // ยอดที่พิมพ์มีจุลภาคได้ เช่น 1,250
     function billTotals(u) {
         let logged = 0, claimed = 0, nLogged = 0, nClaimed = 0;
@@ -277,9 +285,9 @@
             const g = amtOf(gas.amount); logged += g; nLogged++;
             if (gas.status === state.data.cats.gas.states[0]) { claimed += g; nClaimed++; }
         }
-        return { logged: Math.round(logged * 100) / 100, claimed: Math.round(claimed * 100) / 100, nLogged, nClaimed };
+        return { logged: Math.ceil(Math.round(logged * 100) / 100) || 0, claimed: Math.round(claimed * 100) / 100, nLogged, nClaimed };
     }
-    const totCell = (v, n, cls) => n ? `<td class="rx-tot ${cls}"><b class="${v < 0 ? 'is-neg' : ''}">${num(v)}</b><small>LKR · ${n} บิล</small></td>` : `<td class="rx-tot is-zero ${cls}"><b>–</b><small>ยังไม่มีบิล</small></td>`;
+    const totCell = (v, n, cls) => !n && cls === 'is-claimed' ? `<td class="rx-tot is-blank"></td>` : n ? `<td class="rx-tot ${cls}"><b class="${v < 0 ? 'is-neg' : ''}">${num(v)}</b><small>LKR · ${n} บิล</small></td>` : `<td class="rx-tot is-zero ${cls}"><b>–</b><small>ยังไม่มีบิล</small></td>`;
 
     // ---------------------------------------------------------------- แสดงผล
     function render() {
@@ -336,10 +344,11 @@
             const text = isFuture ? (sum.billed ? `บิลมาแล้ว ${sum.billed}/${sum.total}` : 'ยังไม่มีบิลมา') : has ? `เสร็จสิ้น ${sum.done}/${sum.total}` : 'ยังไม่ได้บันทึก';
             return `<button type="button" class="rx-mstep${m === state.month ? ' is-selected' : ''}${m === current ? ' is-current' : ''}" data-rx-goto="${m}"><small>${tag}</small><b>${esc(monthLabel(m))}</b><span class="rx-bar"><i style="width:${pct}%"></i></span><em>${esc(text)}</em>${(() => { const tags = window.AccRounds?.badges(m, d.today, outstandingOf(m)) || ''; return tags ? `<span class="rd-tags">${tags}</span>` : ''; })()}</button>`;
         }).join('');
+        const amtHtml = c => c.amount ? `<strong class="rx-amt${amtOf(c.amount) < 0 ? ' is-neg' : ''}">${esc(num(c.amount))}<small>LKR</small></strong>` : '';
         const chipHtml = (c, key) => {
-            if (!c.edit) return `<span class="rx-chip is-${c.tone}"><b>${esc(c.text)}</b>${c.sub ? `<small class="rx-why">${esc(c.sub)}</small>` : ''}</span>`;
+            if (!c.edit) return `<span class="rx-chip is-${c.tone}">${amtHtml(c)}<b>${esc(c.text)}</b>${c.sub ? `<small class="rx-why">${esc(c.sub)}</small>` : ''}</span>`;
             state.cells.push(c.edit);
-            return `<button type="button" class="rx-chip is-${c.tone}" data-rx-cell="${state.cells.length - 1}" title="กดเพื่อบันทึก/แก้ไข"><b>${esc(c.text)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}${c.edit.rec?.files?.length ? `<small class="rx-clip">📎 ${c.edit.rec.files.length}</small>` : ''}</button>`;
+            return `<button type="button" class="rx-chip is-${c.tone}" data-rx-cell="${state.cells.length - 1}" title="กดเพื่อบันทึก/แก้ไข">${amtHtml(c)}<b>${esc(c.text)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}${c.edit.rec?.files?.length ? `<small class="rx-clip">📎 ${c.edit.rec.files.length}</small>` : ''}</button>`;
         };
         // ค่าอื่นๆ มากกว่า 1 รายการ: ใต้ช่องแรกแสดงรายการที่ลงเพิ่ม + ปุ่ม "เพิ่มอีกรายการ" (ค่าเน็ตหรือค่าอื่นๆ แต่ละอย่างหนึ่งรายการ)
         const extraOther = r => {
@@ -400,6 +409,8 @@
             airOver: rows.filter(r => r.cells.aircon.alert === 'aircon:over').length, airSoon: rows.filter(r => r.cells.aircon.alert === 'aircon:soon').length, noticeDue: nDue, noticeSoon: nSoon };
         window.__rxStats = stats;
         hydrateThumbs(root);
+        watchBar();   // หัวตารางตรึงใต้แถบหัวหน้า
+
         window.dispatchEvent(new CustomEvent('ro-expense-alerts', { detail: { count: alerts.length, alerts: alerts.map(a => a[1]), stats } }));
     }
 
