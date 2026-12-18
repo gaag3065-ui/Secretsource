@@ -6,7 +6,7 @@
     const PAY = '/accommodation-rooms/payments';
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const num = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const METHODS = { super: 'ซุปเปอร์มาเก็ต', condo: 'นิติบุคคล / นิติอาคาร', bank: 'ธนาคาร' };
+    const METHODS = { super: 'ซุปเปอร์มาเก็ต', condo: 'นิติบุคคล / นิติอาคาร', bank: 'ธนาคาร', other: 'อื่นๆ (ระบุหมายเหตุ)' };
     const STATUS = { requested: 'ตั้งเบิกแล้ว — รอรับเงิน', received: 'รับเงินแล้ว — รอจ่าย/นำส่ง', done: 'เสร็จสมบูรณ์' };
     const STEP = ['ตามบิล', 'ได้รับบิล+ลงเว็บ', 'ตั้งเบิกแล้ว', 'ได้รับเงินแล้ว', 'จ่าย+ส่งหลักฐานครบ'];
     const CIRC = ['①', '②', '③', '④', '⑤'];
@@ -44,14 +44,15 @@
         state.rows.set(key, row);
     }
     // ---- ข้อมูลช่องทางจ่ายที่เคยบันทึกของบ้านเดียวกัน (ให้กดเลือกแทนการกรอกใหม่ทุกรายการ)
-    const sigOf = p => p.method === 'bank' ? `b|${p.bank}|${p.acctNo}|${p.acctName}` : p.method === 'condo' ? `c|${p.place}` : 's';
+    const sigOf = p => p.method === 'bank' ? `b|${p.bank}|${p.acctNo}|${p.acctName}` : p.method === 'condo' ? `c|${p.place}` : p.method === 'other' ? `o|${p.place}` : 's';
     function profilesOf(no) {
         const seen = new Map();
         const add = p => {
             if (!p || String(p.no) !== String(no)) return;
             if (p.method === 'bank' && !(String(p.bank || '').trim() && String(p.acctNo || '').trim() && String(p.acctName || '').trim())) return;
             if (p.method === 'condo' && !String(p.place || '').trim()) return;
-            const m = p.method === 'bank' || p.method === 'condo' ? p.method : 'super';
+            if (p.method === 'other' && !String(p.place || '').trim()) return;
+            const m = p.method === 'bank' || p.method === 'condo' || p.method === 'other' ? p.method : 'super';
             const prof = { method: m, bank: p.bank || '', acctNo: p.acctNo || '', acctName: p.acctName || '', place: p.place || '', fee: p.fee ?? '', company: p.company || '' };
             if (!seen.has(sigOf(prof))) seen.set(sigOf(prof), prof);
         };
@@ -59,7 +60,7 @@
         state.rows.forEach(add);
         return [...seen.values()];
     }
-    const profLabel = p => p.method === 'bank' ? `🏦 ${p.bank} · ${p.acctNo} · ${p.acctName}` : p.method === 'condo' ? `🏢 นิติ ${p.place}` : '🛒 ซุปเปอร์มาเก็ต';
+    const profLabel = p => p.method === 'bank' ? `🏦 ${p.bank} · ${p.acctNo} · ${p.acctName}` : p.method === 'condo' ? `🏢 นิติ ${p.place}` : p.method === 'other' ? `📝 อื่นๆ ${p.place}` : '🛒 ซุปเปอร์มาเก็ต';
 
     document.head.insertAdjacentHTML('beforeend', `<style>
         .pm-dialog { width: min(1320px, 98vw); max-height: 96dvh; border: 0; border-radius: 16px; padding: 0; box-shadow: 0 24px 70px rgba(16,24,40,.3); }
@@ -158,12 +159,12 @@
     const numIn = v => Number(String(v ?? '').replace(/,/g, '')) || 0;   // พิมพ์ -2,379.04 (มีจุลภาค) ได้
     const itemTotal = i => numIn(i.amount) + (i.method === 'super' ? numIn(i.fee) : 0);
     const sum = list => list.reduce((n, i) => n + itemTotal(i), 0);
-    const groupKey = i => i.method === 'bank' ? `ธนาคาร|${i.bank}|${i.acctNo}|${i.acctName}` : i.method === 'condo' ? `นิติ|${i.place || i.building}` : 'ซุปเปอร์มาเก็ต';
-    const groupTitle = i => i.method === 'bank' ? `🏦 ${i.bank || '(ไม่ระบุธนาคาร)'}` : i.method === 'condo' ? `🏢 นิติอาคาร ${i.place || ''}`.trim() : '🛒 ซุปเปอร์มาเก็ต';
+    const groupKey = i => i.method === 'bank' ? `ธนาคาร|${i.bank}|${i.acctNo}|${i.acctName}` : i.method === 'condo' ? `นิติ|${i.place || i.building}` : i.method === 'other' ? `อื่นๆ|${i.place || ''}` : 'ซุปเปอร์มาเก็ต';
+    const groupTitle = i => i.method === 'bank' ? `🏦 ${i.bank || '(ไม่ระบุธนาคาร)'}` : i.method === 'condo' ? `🏢 นิติอาคาร ${i.place || ''}`.trim() : i.method === 'other' ? `📝 อื่นๆ ${i.place || ''}`.trim() : '🛒 ซุปเปอร์มาเก็ต';
     function groupsOf(batch) {
         const map = new Map();
         for (const i of batch.items) { const k = groupKey(i); const g = map.get(k) || { key: k, method: i.method, title: groupTitle(i), bank: i.bank, acctNo: i.acctNo, acctName: i.acctName, items: [] }; g.items.push(i); map.set(k, g); }
-        const order = { super: 0, condo: 1, bank: 2 };
+        const order = { super: 0, condo: 1, bank: 2, other: 3 };
         return [...map.values()].sort((a, b) => order[a.method] - order[b.method] || a.title.localeCompare(b.title));
     }
     function stageState(b) {
@@ -251,6 +252,7 @@
                 <td><input data-f="amount" inputmode="decimal" value="${esc(r.amount)}" style="width:110px;text-align:right"></td>
                 <td><select data-f="method">${Object.entries(METHODS).map(([k, v]) => `<option value="${k}" ${r.method === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
                 <td>${r.method === 'bank' ? `<div class="pm-bankbox"><input data-f="bank" value="${esc(r.bank)}" placeholder="ธนาคารอะไร"><input data-f="acctNo" value="${esc(r.acctNo)}" placeholder="หมายเลขบัญชี"><input data-f="acctName" value="${esc(r.acctName)}" placeholder="ชื่อบัญชี"></div>`
+                    : r.method === 'other' ? `<input data-f="place" value="${esc(r.place)}" maxlength="100" placeholder="หมายเหตุ (เช่น จ่ายที่ไหน / จ่ายอย่างไร)">`
                     : r.method === 'condo' ? `<input data-f="place" value="${esc(r.place)}" placeholder="ชื่อนิติอาคาร / สถานที่จ่าย">`
                     : `<label>ค่าธรรมเนียมเคาน์เตอร์ (LKR)<input data-f="fee" inputmode="decimal" value="${esc(r.fee)}" style="width:90px"></label>`}${profHtml(r)}</td>
                 <td class="n rowtot">${num(itemTotal(r))}</td></tr>`).join('') + `<tr class="sub" data-co="${esc(name)}"><td colspan="6">รวม ${esc(name)} (ที่เลือก ${chosen.length})</td><td class="n subtot">${num(sum(chosen))}</td></tr>`;
@@ -295,6 +297,7 @@
         for (const r of picked) {
             if (!numIn(r.amount)) return `รายการ "${r.desc} ${r.building}" ยังไม่มียอด`;
             if (!String(r.company || '').trim()) return `รายการ "${r.desc} ${r.building}" ยังไม่ระบุบริษัท`;
+            if (r.method === 'other' && !String(r.place || '').trim()) return `รายการ "${r.desc} ${r.building}" เลือกจ่ายแบบอื่นๆ ต้องกรอกหมายเหตุ`;
             if (r.method === 'bank' && !(r.bank?.trim() && r.acctNo?.trim() && r.acctName?.trim())) return `รายการ "${r.desc} ${r.building}" จ่ายผ่านธนาคาร ต้องระบุธนาคาร / หมายเลขบัญชี / ชื่อบัญชี`;
         }
         return '';
@@ -391,8 +394,8 @@
             <div class="pm-kpi"><span>ส่วนต่างจากยอดตั้งเบิก</span><b id="pmDiff">${num((b.receivedAmount || total) - total)}</b></div></div>
             <div><div class="pm-thumbs">${thumbs(ev, 'ev', 3)}</div><label class="pm-up" style="margin-top:4px">＋ แนบรูปหลักฐานรับเงิน (แคปหน้าแชท)<input type="file" hidden accept="image/*,application/pdf" multiple data-pm-evup="3" data-batch="${esc(b.id)}" data-scope="rc"></label> <span class="pm-note">ไฟล์เดียวใช้กับทุกบิลที่รอรับเงินในชุดนี้</span></div>
             <div><button type="button" class="pm-btn primary" data-pm-receive ${toRecv.length && ev.length && !state.busy ? '' : 'disabled'}>✔ บันทึกว่าได้รับเงินแล้ว (${toRecv.length} บิล)</button></div></div>
-        <div class="pm-kpis"><div class="pm-kpi"><span>🛒 ซุปเปอร์มาเก็ต</span><b>${num(byM('super'))}</b></div><div class="pm-kpi"><span>🏢 นิติบุคคล</span><b>${num(byM('condo'))}</b></div><div class="pm-kpi"><span>🏦 ธนาคาร</span><b>${num(byM('bank'))}</b></div><div class="pm-kpi"><span>จ่ายแล้ว / ทั้งหมด</span><b>${num(paidTotal)} / ${num(total)}</b></div></div>
-        <div class="pm-chips">${chip('all', `ทั้งหมด ${groups.length} ก้อน`)}${chip('super', 'ซุปเปอร์มาเก็ต')}${chip('condo', 'นิติบุคคล')}${chip('bank', 'ธนาคารทั้งหมด')}${banks.map(x => chip('b:' + x, x)).join('')}
+        <div class="pm-kpis"><div class="pm-kpi"><span>🛒 ซุปเปอร์มาเก็ต</span><b>${num(byM('super'))}</b></div><div class="pm-kpi"><span>🏢 นิติบุคคล</span><b>${num(byM('condo'))}</b></div><div class="pm-kpi"><span>🏦 ธนาคาร</span><b>${num(byM('bank'))}</b></div><div class="pm-kpi"><span>📝 อื่นๆ</span><b>${num(byM('other'))}</b></div><div class="pm-kpi"><span>จ่ายแล้ว / ทั้งหมด</span><b>${num(paidTotal)} / ${num(total)}</b></div></div>
+        <div class="pm-chips">${chip('all', `ทั้งหมด ${groups.length} ก้อน`)}${chip('super', 'ซุปเปอร์มาเก็ต')}${chip('condo', 'นิติบุคคล')}${chip('bank', 'ธนาคารทั้งหมด')}${chip('other', 'อื่นๆ')}${banks.map(x => chip('b:' + x, x)).join('')}
             <input data-pm-q placeholder="ค้นหาที่พัก / ธนาคาร / บริษัท…" value="${esc(state.q)}" style="max-width:260px"></div>
         ${pickBar('rc', b)}
         <div class="pm-groups">${shown.map(g => { const p = b.paid?.[g.key] || {}; return `<div class="pm-group ${p.at ? 'is-paid' : ''}"><h4>${esc(g.title)}</h4>
@@ -407,7 +410,7 @@
     const chatUrls = () => lsGet('pmChatUrls', {});
     function messageFor(b, g, channel) {
         const lines = g.items.map(i => `• ${i.building} — ${i.desc} — LKR ${num(itemTotal(i))}`).join('\n');
-        const where = g.method === 'bank' ? `โอน/ฝากเข้า ${g.bank} ${g.acctNo} (${g.acctName})` : g.method === 'condo' ? `ชำระที่นิติอาคาร ${g.items[0].place || ''}` : 'ชำระเงินสดที่ซุปเปอร์มาเก็ต';
+        const where = g.method === 'bank' ? `โอน/ฝากเข้า ${g.bank} ${g.acctNo} (${g.acctName})` : g.method === 'condo' ? `ชำระที่นิติอาคาร ${g.items[0].place || ''}` : g.method === 'other' ? `ชำระแบบอื่นๆ: ${g.items[0].place || '-'}` : 'ชำระเงินสดที่ซุปเปอร์มาเก็ต';
         const paid = b.paid?.[g.key]?.at || todayDmy();
         return channel === 'whatsapp' ? `แจ้งหลักฐานการชำระค่าสาธารณูปโภค (${paid})\n${lines}\nรวม LKR ${num(sum(g.items))}\n${where}\nขอบคุณครับ/ค่ะ`
             : `หลักฐานการจ่ายบิล — ${b.label || b.period} (${paid})\n${lines}\nรวม LKR ${num(sum(g.items))} · ${where}`;
@@ -466,7 +469,7 @@
             if (!base || !p) return;
             const same = rowsNow().filter(x => String(x.no) === String(base.no));
             for (const x of same) {
-                const set = { method: p.method, bank: p.method === 'bank' ? p.bank : '', acctNo: p.method === 'bank' ? p.acctNo : '', acctName: p.method === 'bank' ? p.acctName : '', place: p.method === 'condo' ? p.place : '', fee: p.method === 'super' ? (x.fee !== '' && x.fee != null && Number.isFinite(Number(x.fee)) ? Number(x.fee) : (p.fee !== '' && p.fee != null && Number.isFinite(Number(p.fee)) ? Number(p.fee) : 30)) : 0 };
+                const set = { method: p.method, bank: p.method === 'bank' ? p.bank : '', acctNo: p.method === 'bank' ? p.acctNo : '', acctName: p.method === 'bank' ? p.acctName : '', place: (p.method === 'condo' || p.method === 'other') ? p.place : '', fee: p.method === 'super' ? (x.fee !== '' && x.fee != null && Number.isFinite(Number(x.fee)) ? Number(x.fee) : (p.fee !== '' && p.fee != null && Number.isFinite(Number(p.fee)) ? Number(p.fee) : 30)) : 0 };
                 if (!String(x.company || '').trim() && p.company) set.company = p.company;
                 Object.assign(x, set); Object.entries(set).forEach(([k, v]) => noteEdit(x.key, k, v));
             }
@@ -478,7 +481,7 @@
             let done = 0, none = 0, keep = 0;
             for (const x of targets) {
                 const p = x.sug; if (!p) { none++; continue; }
-                const set = { method: p.method, bank: p.method === 'bank' ? p.bank : '', acctNo: p.method === 'bank' ? p.acctNo : '', acctName: p.method === 'bank' ? p.acctName : '', place: p.method === 'condo' ? p.place : '' };
+                const set = { method: p.method, bank: p.method === 'bank' ? p.bank : '', acctNo: p.method === 'bank' ? p.acctNo : '', acctName: p.method === 'bank' ? p.acctName : '', place: (p.method === 'condo' || p.method === 'other') ? p.place : '' };
                 set.fee = p.method === 'super' ? (x.fee !== '' && x.fee != null && Number.isFinite(Number(x.fee)) && Number(x.fee) > 0 ? Number(x.fee) : Number(p.fee) || 30) : 0;
                 if (!String(x.company || '').trim() && p.company) set.company = p.company;
                 if (Object.keys(set).every(k => String(x[k] ?? '') === String(set[k] ?? ''))) { keep++; continue; }
