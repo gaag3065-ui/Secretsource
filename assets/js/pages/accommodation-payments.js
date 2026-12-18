@@ -280,7 +280,7 @@
         <label style="margin-top:8px">หมายเหตุด้านล่างใบ (บรรทัดละ 1 ข้อ — แสดงตัวอักษรสีแดงใต้ตาราง)<textarea data-pm-top="notes" rows="2">${esc(state.notes)}</textarea></label>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-create ${picked.length && !state.busy ? '' : 'disabled'} title="บันทึกเป็นชุดตั้งเบิก (ไม่โหลดไฟล์) — ใช้กรณีตั้งเบิกไปแล้วและมาลงข้อมูลย้อนหลัง">📄 สร้างชุดตั้งเบิก</button>
             <button type="button" class="pm-btn" data-pm-dlsel ${picked.length && !state.busy ? '' : 'disabled'} title="โหลด PDF จากรายการที่เลือก โดยยังไม่สร้างชุด">⬇ ดาวน์โหลด PDF</button></div>
-        <p class="pm-msg ${state.bad ? 'bad' : ''}" role="status" data-pm-msg-bottom>${esc(state.msg)}</p></div>
+        <p class="pm-msg ${state.bad ? 'bad' : ''}" role="status" data-pm-msg-bottom>${esc(state.msg)}</p>${state.dlAsk ? `<div class="pm-warn" style="background:#eef6ff;border-color:#93c5fd;color:#1e3a5f"><b>โหลด PDF แบบไหน?</b> (ทั้งสองแบบออกมาเป็น 1 หน้า)<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="pm-btn primary" data-pm-dlmode="company">🏢 แยกตามบริษัท (มียอดรวมแต่ละบริษัท)</button><button type="button" class="pm-btn primary" data-pm-dlmode="all">📄 รวมยอดทั้งหมด (ยอดรวมเดียว)</button><button type="button" class="pm-btn" data-pm-dlmode="">ยกเลิก</button></div></div>` : ''}</div>
         ${pending.map(b => confirmRequestHtml(b)).join('')}`;
     }
     // ยืนยันตั้งเบิก: หลักฐานแคปหน้าแชท + วันที่ → ทุกบิลที่เลือกเลื่อนเป็น "ตั้งเบิกแล้ว"
@@ -306,9 +306,9 @@
         }
         return '';
     }
-    async function downloadPdf(batch) {
+    async function downloadPdf(batch, mode) {
         const items = batch.items.map(i => ({ ...i, payDate: i.payDate || state.payDate || '' }));
-        const blob = await request('/room-inspection/pdf', { method: 'POST', body: JSON.stringify({ kind: 'payment-request', data: { period: batch.period, round: batch.round, items, notes: batch.notes } }), blob: true });
+        const blob = await request('/room-inspection/pdf', { method: 'POST', body: JSON.stringify({ kind: 'payment-request', data: { period: batch.period, round: batch.round, items, notes: batch.notes, mode: mode === 'all' ? 'all' : 'company' } }), blob: true });
         const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `ตั้งเบิกค่าน้ำไฟ ${batch.period} ${batch.round}.pdf`.replace(/[\\/:*?"<>|]/g, '-') });
         document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 10000);
     }
@@ -357,11 +357,11 @@
         });
     }
     // ดาวน์โหลด PDF จากรายการที่เลือก โดยไม่สร้างชุด (ไม่บันทึกอะไรลงชีต)
-    async function downloadSelected() {
+    async function downloadSelected(mode) {
         const picked = rowsNow().filter(r => state.sel.has(r.key));
         const bad = validatePicked(picked); if (bad) { state.msg = bad; state.bad = true; return render(); }
         await act('กำลังสร้าง PDF', async () => {
-            await downloadPdf({ period: state.period, round: state.round, notes: state.notes.split('\n').map(x => x.trim()).filter(Boolean), items: picked.map(r => ({ ...r, amount: roundUp(r.amount), payDate: state.payDate })) });
+            await downloadPdf({ period: state.period, round: state.round, notes: state.notes.split('\n').map(x => x.trim()).filter(Boolean), items: picked.map(r => ({ ...r, amount: roundUp(r.amount), payDate: state.payDate })) }, mode);
             return 'ดาวน์โหลด PDF แล้ว (ยังไม่ได้สร้างชุดตั้งเบิก — ถ้าจะบันทึกให้กด "สร้างชุดตั้งเบิก")';
         });
     }
@@ -498,7 +498,9 @@
         const pastBtn = t.closest('[data-pm-past]');
         if (pastBtn && !state.busy) { readTop(dialog); state.pastOpen = !state.pastOpen; state.msg = ''; state.bad = false; if (state.pastOpen) loadPast(); commitDraft(); return render(); }
         if (t.closest('[data-pm-create]')) { readTop(dialog); return createBatch(); }
-        if (t.closest('[data-pm-dlsel]')) { readTop(dialog); return downloadSelected(); }
+        if (t.closest('[data-pm-dlsel]')) { readTop(dialog); const picked = rowsNow().filter(r => state.sel.has(r.key)); const bad = validatePicked(picked); if (bad) { state.msg = bad; state.bad = true; state.dlAsk = false; return render(); } state.dlAsk = true; state.msg = ''; state.bad = false; return render(); }
+        const dlm = t.closest('[data-pm-dlmode]');
+        if (dlm && !state.busy) { const m = dlm.dataset.pmDlmode; state.dlAsk = false; if (!m) return render(); return downloadSelected(m); }
         const pdf = t.closest('[data-pm-pdf]');
         if (pdf) {
             const bb = state.batches.find(x => x.id === (pdf.dataset.batch || state.batchId));
