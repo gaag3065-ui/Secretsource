@@ -277,6 +277,7 @@
         ${rows.length ? `<div class="pm-scroll"><table class="pm-table"><thead><tr><th style="width:34px"><input type="checkbox" data-pm-all ${picked.length === rows.length ? 'checked' : ''}></th><th>รายการ / ที่พัก</th><th>ยอดตามบิล (LKR)</th><th>จ่ายอย่างไร</th><th>รายละเอียดการจ่าย</th><th>ยอดรวม (LKR)</th></tr></thead><tbody>${body}
             <tr class="grand"><td colspan="5">Grand Total — เลือก ${picked.length} จาก ${rows.length} รายการ</td><td class="n" id="pmGrand">${num(sum(picked))}</td></tr></tbody></table></div>`
             : '<div class="pm-warn">ยังไม่มีบิลที่รอตั้งเบิก — ทำขั้น ② ได้รับบิลและลงเว็บ (วันที่ + รูปบิล + ยอดเงิน) ในแท็บค่าใช้จ่ายและรอบกำหนดก่อน หรือส่งบิลกลับมาจากชุดที่ตั้งเบิกแล้ว (ด้านล่าง)</div>'}
+        ${rows.length && picked.length < rows.length ? (() => { const rest = rows.filter(r => !state.sel.has(r.key)); return `<div class="pm-warn" style="margin-top:8px;border-color:#f59e0b;background:#fffbeb;color:#92400e"><b>⚠ ยังไม่ได้ติ๊กเลือก ${rest.length} จาก ${rows.length} รายการ</b> (ยอดรวมรวมค่าธรรมเนียม ${num(sum(rest))} LKR) — ใบตั้งเบิก PDF และรูปบิลจะ<b>ไม่รวม</b>รายการเหล่านี้: ${rest.slice(0, 6).map(r => esc(`${r.building} ${r.desc} (${num(roundUp(r.amount))})`)).join(' · ')}${rest.length > 6 ? ` · และอีก ${rest.length - 6} รายการ` : ''}<div style="margin-top:6px"><button type="button" class="pm-btn primary" data-pm-selrest>☑ เลือกรายการที่เหลือทั้งหมด</button></div></div>`; })() : ''}
         <label style="margin-top:8px">หมายเหตุด้านล่างใบ (บรรทัดละ 1 ข้อ — แสดงตัวอักษรสีแดงใต้ตาราง)<textarea data-pm-top="notes" rows="2">${esc(state.notes)}</textarea></label>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-create ${picked.length && !state.busy ? '' : 'disabled'} title="บันทึกเป็นชุดตั้งเบิก (ไม่โหลดไฟล์) — ใช้กรณีตั้งเบิกไปแล้วและมาลงข้อมูลย้อนหลัง">📄 สร้างชุดตั้งเบิก</button>
             <button type="button" class="pm-btn" data-pm-dlsel ${picked.length && !state.busy ? '' : 'disabled'} title="โหลด PDF จากรายการที่เลือก โดยยังไม่สร้างชุด">⬇ ดาวน์โหลด PDF</button>
@@ -512,6 +513,7 @@
                 return 'ดาวน์โหลดรูปบิลแล้ว — แยกตามบริษัท บิลไม่ซ้ำ พร้อมสรุปยอดแต่ละหมวด';
             });
         }
+        if (t.closest('[data-pm-selrest]') && !state.busy) { readTop(dialog); listNow().forEach(c => state.sel.add(c.key)); commitDraft(); return render(); }
         const dlm = t.closest('[data-pm-dlmode]');
         if (dlm && !state.busy) { const m = dlm.dataset.pmDlmode; state.dlAsk = false; if (!m) return render(); return downloadSelected(m); }
         const pdf = t.closest('[data-pm-pdf]');
