@@ -31,7 +31,7 @@ async function open(size) {
         if (url.pathname === '/api/session') return json({ success: true, user: { username: 'admin', name: 'ผู้ดูแล', role: 'ADMIN' }, permissions: { SearchData: true, ManageAccommodation: true, EditAccommodation: true, AccommodationExpenses: true, AccommodationPayments: true }, csrfToken: 't' });
         if (url.pathname === '/api/accommodation-rooms/expenses') return json(EXPENSES);
         if (url.pathname.startsWith('/api/accommodation-rooms/expenses/file/')) return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'image/png' }, body: PNG });
-        if (url.pathname === '/api/accommodation-rooms/expenses/files/link') { s.calls.push({ link: JSON.parse(req.postData()) }); return json({ success: true, files: [file('idWATER12345', 0)] }); }
+        if (url.pathname === '/api/accommodation-rooms/expenses/files/link') { const body = JSON.parse(req.postData()); s.calls.push({ link: body }); return json({ success: true, files: [file('idWATER12345', Number(body.step))] }); }
         if (url.pathname === '/api/accommodation-rooms/expenses/files' && req.method() === 'POST') { s.calls.push({ upload: true }); await new Promise(r => setTimeout(r, 1500)); return json({ success: true, files: [file('idNEW1234567', 0)] }); }
         if (url.pathname === '/api/accommodation-rooms/overview') return json({ success: true, rooms: [], counts: {}, issues: [], unmatched: [], employeeDirectory: [] });
         return json({ success: true });
@@ -79,6 +79,10 @@ test('ป๊อปอัปบิล: ใช้บิลใบเดียวก
         assert.match(await btn.innerText(), /ค่าน้ำ/);
         await btn.click();
         await page.waitForFunction(() => /ใช้บิลใบเดียวกันแล้ว/.test(document.querySelector('.rx-dialog .rx-msg')?.textContent || ''), null, { timeout: 5000 });
+        // หลังผูกบิลแล้ว รูปต้องแสดงเป็นรูปใหญ่ในป๊อปอัป (เหมือนหน้า "ได้รับบิลแล้ว") ไม่ใช่รูปย่อเล็กๆ
+        await page.waitForFunction(() => { const i = document.querySelector('.rx-dialog [data-rx-dialog-thumbs] .rx-thumb img'); return i && i.src.startsWith('blob:'); }, null, { timeout: 5000 });
+        const tb = await page.locator('.rx-dialog [data-rx-dialog-thumbs] .rx-thumb').first().boundingBox();
+        assert.ok(tb.width > 250, `รูปที่ผูกแล้วต้องแสดงใหญ่ (กว้าง ${tb.width})`);
         assert.deepEqual(s.calls.map(c => c.link && { cat: c.link.cat, fromCat: c.link.fromCat, id: c.link.id }), [{ cat: 'electric', fromCat: 'water', id: 'idWATER12345' }]);
     } finally { await s.context.close(); }
 });

@@ -258,3 +258,13 @@ span.rx-chip b { font-weight: inherit; }
 .rx-bigimg { display: block; width: 100%; max-height: 60vh; object-fit: contain; background: #fff; }
 .rx-pending { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; background: #fff6e6; border: 1px solid #f5c26b; color: #7a4a00; overflow-wrap: anywhere; }
 .rx-pending small { color: #6b5a3a; }
+
+/* รูปหลักฐานในป๊อปอัปขั้นตอน: แสดงเป็นรูปใหญ่เหมือนหน้า "ได้รับบิลแล้ว" (ไม่ใช่รูปย่อ 74px) · กดดูเต็มจอได้ */
+.rx-flowform [data-rx-dialog-thumbs] { display: grid; gap: 8px; }
+.rx-flowform [data-rx-dialog-thumbs] .rx-thumb-wrap { display: block; width: 100%; }
+.rx-flowform [data-rx-dialog-thumbs] .rx-thumb { width: 100%; height: auto; min-height: 60px; background: #fff; }
+.rx-flowform [data-rx-dialog-thumbs] .rx-thumb img { width: 100%; height: auto; max-height: 50vh; object-fit: contain; }
+.rx-flowform [data-rx-dialog-thumbs] .rx-thumb-del { top: 6px; right: 6px; width: 26px; height: 26px; font-size: 14px; }
+.rx-dialog:has(.rx-flowform) { width: min(720px, calc(100vw - 24px)); }
+.rx-dialog:has(.rx-billview) { width: min(860px, calc(100vw - 24px)); }
+[data-rx-dialog-thumbs][hidden] { display: none !important; }

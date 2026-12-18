@@ -88,6 +88,10 @@ test('ตั้งเบิก: บิลเดือนก่อนที่อ
         const { page } = s, dlg = page.locator('.pm-dialog');
         await dlg.locator('[data-pm-past]').click();
         assert.deepEqual((await rowsText(page)).sort(), ['1|water|2026-11', '1|water|2026-12', '2|electric|2026-11', '3|electric|2026-11']);
+        // มีแถวคั่นบอกเดือนของบิล: เดือนรอบนี้ (ลงเว็บแล้ว) แยกจากเดือนก่อนที่เพิ่มมา (ยังไม่ได้ลงเว็บ)
+        const mo = await dlg.locator('tr.mo').allInnerTexts();
+        assert.ok(mo.some(x => /บิลเดือน ธ\.ค\. 2569/.test(x) && /ลงเว็บแล้ว/.test(x)), 'แถวคั่นเดือนปัจจุบัน: ' + mo.join(' | '));
+        assert.ok(mo.some(x => /บิลเดือน พ\.ย\. 2569/.test(x) && /ยังไม่ได้ลงเว็บ \(เพิ่มจากเดือนก่อน\)/.test(x)), 'แถวคั่นเดือนก่อน: ' + mo.join(' | '));
         await dlg.locator('[data-pm-pastq]').fill('บ้านบี');   // ค้นหาชื่อบ้าน: เหลือเฉพาะบ้านบี
         assert.deepEqual((await rowsText(page)).sort(), ['1|water|2026-12', '2|electric|2026-11']);
         await dlg.locator('[data-pm-pastq]').fill('');

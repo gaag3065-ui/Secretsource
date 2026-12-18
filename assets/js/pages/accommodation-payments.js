@@ -36,7 +36,7 @@
         .pm-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
         .pm-table th { background: #f4b26b; padding: 6px 6px; border: 1px solid #c9954f; font-size: 12.5px; text-align: center; position: sticky; top: 0; }
         .pm-table td { border: 1px solid #e1e7ea; padding: 4px 5px; vertical-align: top; } .pm-table td.n { text-align: right; white-space: nowrap; }
-        .pm-table tr.co td { background: #fde6c8; font-weight: 700; } .pm-table tr.sub td { background: #fff3e0; font-weight: 700; text-align: right; } .pm-table tr.grand td { background: #f4b26b; font-weight: 800; text-align: right; }
+        .pm-table tr.co td { background: #fde6c8; font-weight: 700; } .pm-table tr.mo td { background: #dbeafe; color: #1e3a8a; font-weight: 700; border-top: 2px solid #60a5fa; } .pm-table tr.mo.is-past td { background: #fef3c7; color: #78350f; border-top-color: #f59e0b; } .pm-table tr.sub td { background: #fff3e0; font-weight: 700; text-align: right; } .pm-table tr.grand td { background: #f4b26b; font-weight: 800; text-align: right; }
         .pm-table input, .pm-table select { padding: 4px 6px; font-size: 12.5px; } .pm-bankbox { display: grid; gap: 4px; }
         .pm-btn { border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer; }
         .pm-btn.primary { background: #16a34a; color: #fff; border-color: #16a34a; } .pm-btn.air { background: #2563eb; color: #fff; border-color: #2563eb; } .pm-btn.warn { background: #fff7ed; border-color: #fdba74; color: #9a3412; } .pm-btn.sm { padding: 3px 9px; font-size: 12px; border-radius: 8px; } .pm-btn:disabled { opacity: .45; cursor: not-allowed; }
@@ -178,9 +178,16 @@
         const air = state.airOpen, rows = rowsNow(), co = new Map();
         for (const r of rows) { const k = groupOfRow(r); (co.get(k) || co.set(k, []).get(k)).push(r); }
         const picked = rows.filter(r => state.sel.has(r.key));
+        const mOf = r => (r.cat === 'aircon_pay' ? '' : String(r.period || '').slice(0, 7));
+        const multiMonth = new Set(rows.map(mOf)).size > 1;   // ทั้งตารางมีบิลหลายเดือน → ทุกกลุ่มบริษัทมีแถวคั่นเดือน
         const body = [...co.entries()].map(([name, list]) => {
             const chosen = list.filter(r => state.sel.has(r.key));
-            return `<tr class="co"><td colspan="7">${esc(name)} <small style="font-weight:400">· ${list.length} รายการ</small></td></tr>` + list.map(r => `<tr data-key="${esc(r.key)}">
+            // แยกบิลตามเดือนด้วยแถวคั่น (เดือนล่าสุดก่อน) — เห็นทันทีว่าแต่ละบิลเป็นของเดือนไหน · มีเดือนเดียวไม่ต้องคั่น
+            if (multiMonth) list.sort((a, b) => (mOf(a) === '' ? 1 : 0) - (mOf(b) === '' ? 1 : 0) || mOf(b).localeCompare(mOf(a)));
+            const moLabel = m => `${THAI_MON[Number(m.slice(5, 7)) - 1]} ${Number(m.slice(0, 4)) + 543}`;
+            let lastM = null;
+            const moRow = r => { const m = mOf(r); if (!multiMonth || m === lastM) return ''; lastM = m; if (!m) return `<tr class="mo"><td colspan="7">❄ ค่าล้างแอร์</td></tr>`; const n = list.filter(x => mOf(x) === m).length, late = list.find(x => mOf(x) === m)?.past; return `<tr class="mo${late ? ' is-past' : ''}"><td colspan="7">📅 บิลเดือน ${esc(moLabel(m))} <small style="font-weight:400">· ${n} รายการ${late ? ' · ยังไม่ได้ลงเว็บ (เพิ่มจากเดือนก่อน)' : ' · ลงเว็บแล้ว'}</small></td></tr>`; };
+            return `<tr class="co"><td colspan="7">${esc(name)} <small style="font-weight:400">· ${list.length} รายการ</small></td></tr>` + list.map(r => moRow(r) + `<tr data-key="${esc(r.key)}">
                 <td><input type="checkbox" data-pm-sel ${state.sel.has(r.key) ? 'checked' : ''}></td>
                 <td><input data-f="desc" value="${esc(r.desc)}"><small class="pm-note">${esc(r.building)}${r.hint ? ` · ${esc(r.hint)}` : ''}${r.files ? ` · 📷 ${r.files}` : ''}</small></td>
                 <td><input data-f="company" value="${esc(r.company)}" placeholder="บริษัท" style="width:90px"></td>
