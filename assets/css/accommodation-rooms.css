@@ -147,3 +147,5 @@
 .al-bin { margin-top: 8px; font-size: 12.5px; } .al-bin summary { cursor: pointer; color: #475467; }
 .ro-btn.is-danger { color: #b42318; border-color: #fda29b; }
 .ro-signer, .ro-lagent { min-width: 150px; max-width: 220px; overflow-wrap: anywhere; }
+
+.ro-co { color: #0f766e; font-weight: 600; }

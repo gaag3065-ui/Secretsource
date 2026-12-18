@@ -381,7 +381,7 @@
         };
         const AB = window.AccBox;
         const emptyRow = (cols, text) => `<tr><td colspan="${cols}" class="rx-empty">${text}</td></tr>`;
-        const unitCell = (r, withToggle) => `<td>${withToggle ? `<button type="button" class="rx-toggle" data-rx-toggle="${r.u.no}" aria-expanded="${state.open.has(r.u.no)}" title="${state.open.has(r.u.no) ? 'ย่อ' : 'ขยายดูขั้นตอนและรูปบิล'}">${state.open.has(r.u.no) ? '▾' : '▸'}</button>` : ''}<span class="rx-unit"><b>${esc(r.u.project)}</b><small>${esc(r.u.unit)} · ลำดับ ${esc(r.u.no)}</small>${withToggle && state.serial ? `<small class="rx-sn-hit">🌐 ${esc(netsLine(r.u))}</small>` : ''}</span></td>`;
+        const unitCell = (r, withToggle) => `<td>${withToggle ? `<button type="button" class="rx-toggle" data-rx-toggle="${r.u.no}" aria-expanded="${state.open.has(r.u.no)}" title="${state.open.has(r.u.no) ? 'ย่อ' : 'ขยายดูขั้นตอนและรูปบิล'}">${state.open.has(r.u.no) ? '▾' : '▸'}</button>` : ''}<span class="rx-unit"><b>${esc(r.u.project)}</b><small>${esc(r.u.unit)} · ลำดับ ${esc(r.u.no)}</small>${r.u.company ? `<small class="rx-co" title="บริษัท (จากแท็บบันทึกค่าน้ำค่าไฟ)">${esc(r.u.company)}</small>` : ''}${withToggle && state.serial ? `<small class="rx-sn-hit">🌐 ${esc(netsLine(r.u))}</small>` : ''}</span></td>`;
         const done = '🎉 ไม่มีรายการที่ต้องดำเนินการ', none = 'ยังไม่มียูนิตที่ทำสัญญาแล้ว';
         const utilBody = `<div class="rx-mstrip" aria-label="บิลค่าน้ำ/ไฟรายเดือน">${monthStrip}</div>
             <div class="rx-wrap"><table class="rx-table rx-t-util">

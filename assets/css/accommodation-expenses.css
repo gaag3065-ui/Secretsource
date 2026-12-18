@@ -290,3 +290,5 @@ span.rx-chip b { font-weight: inherit; }
   .rx-wrap:has(> .rx-t-util) { overflow: visible; }
   .rx-t-util thead th { position: sticky; top: var(--rx-bar-h, 58px); z-index: 20; box-shadow: 0 1px 0 #d5dde1; }
 }
+
+.rx-co { color: #0f766e; font-weight: 600; }

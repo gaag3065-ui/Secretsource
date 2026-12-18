@@ -248,18 +248,17 @@
             if (multiMonth) list.sort((a, b) => (mOf(a) === '' ? 1 : 0) - (mOf(b) === '' ? 1 : 0) || mOf(b).localeCompare(mOf(a)));
             const moLabel = m => `${THAI_MON[Number(m.slice(5, 7)) - 1]} ${Number(m.slice(0, 4)) + 543}`;
             let lastM = null;
-            const moRow = r => { const m = mOf(r); if (!multiMonth || m === lastM) return ''; lastM = m; if (!m) return `<tr class="mo"><td colspan="7">❄ ค่าล้างแอร์</td></tr>`; const n = list.filter(x => mOf(x) === m).length, late = list.find(x => mOf(x) === m)?.past; return `<tr class="mo${late ? ' is-past' : ''}"><td colspan="7">📅 บิลเดือน ${esc(moLabel(m))} <small style="font-weight:400">· ${n} รายการ${late ? ' · ยังไม่ได้ลงเว็บ (เพิ่มจากเดือนก่อน)' : ' · ลงเว็บแล้ว'}</small></td></tr>`; };
-            return `<tr class="co"><td colspan="7">${esc(name)} <small style="font-weight:400">· ${list.length} รายการ</small></td></tr>` + list.map(r => moRow(r) + `<tr data-key="${esc(r.key)}">
+            const moRow = r => { const m = mOf(r); if (!multiMonth || m === lastM) return ''; lastM = m; if (!m) return `<tr class="mo"><td colspan="6">❄ ค่าล้างแอร์</td></tr>`; const n = list.filter(x => mOf(x) === m).length, late = list.find(x => mOf(x) === m)?.past; return `<tr class="mo${late ? ' is-past' : ''}"><td colspan="6">📅 บิลเดือน ${esc(moLabel(m))} <small style="font-weight:400">· ${n} รายการ${late ? ' · ยังไม่ได้ลงเว็บ (เพิ่มจากเดือนก่อน)' : ' · ลงเว็บแล้ว'}</small></td></tr>`; };
+            return `<tr class="co"><td colspan="6">${esc(name)} <small style="font-weight:400">· ${list.length} รายการ</small></td></tr>` + list.map(r => moRow(r) + `<tr data-key="${esc(r.key)}">
                 <td><input type="checkbox" data-pm-sel ${state.sel.has(r.key) ? 'checked' : ''}></td>
-                <td><input data-f="desc" value="${esc(r.desc)}"><small class="pm-note">${esc(r.building)}${r.hint ? ` · ${esc(r.hint)}` : ''}${r.files ? ` · 📷 ${r.files}` : ''}</small></td>
-                <td><input data-f="company" value="${esc(r.company)}" placeholder="บริษัท" style="width:90px"></td>
+                <td><input data-f="desc" value="${esc(r.desc)}"><small class="pm-note">${esc(r.building)}${r.hint ? ` · ${esc(r.hint)}` : ''}${r.files ? ` · 📷 ${r.files}` : ''}</small>${String(r.company || '').trim() ? '' : `<input data-f="company" value="" placeholder="⚠ ยังไม่มีบริษัทของบ้านนี้ — พิมพ์เอง เช่น EC 365" style="margin-top:4px;border-color:#d97706">`}</td>
                 <td><input data-f="amount" inputmode="decimal" value="${esc(r.amount)}" style="width:110px;text-align:right"></td>
                 <td><select data-f="method">${Object.entries(METHODS).map(([k, v]) => `<option value="${k}" ${r.method === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
                 <td>${r.method === 'bank' ? `<div class="pm-bankbox"><input data-f="bank" value="${esc(r.bank)}" placeholder="ธนาคารอะไร"><input data-f="acctNo" value="${esc(r.acctNo)}" placeholder="หมายเลขบัญชี"><input data-f="acctName" value="${esc(r.acctName)}" placeholder="ชื่อบัญชี"></div>`
                     : r.method === 'other' ? `<input data-f="place" value="${esc(r.place)}" maxlength="100" placeholder="หมายเหตุ (เช่น จ่ายที่ไหน / จ่ายอย่างไร)">`
                     : r.method === 'condo' ? `<input data-f="place" value="${esc(r.place)}" placeholder="ชื่อนิติอาคาร / สถานที่จ่าย">`
                     : `<label>ค่าธรรมเนียมเคาน์เตอร์ (LKR)<input data-f="fee" inputmode="decimal" value="${esc(r.fee)}" style="width:90px"></label>`}${profHtml(r)}</td>
-                <td class="n rowtot">${num(itemTotal(r))}</td></tr>`).join('') + `<tr class="sub" data-co="${esc(name)}"><td colspan="6">รวม ${esc(name)} (ที่เลือก ${chosen.length})</td><td class="n subtot">${num(sum(chosen))}</td></tr>`;
+                <td class="n rowtot">${num(itemTotal(r))}</td></tr>`).join('') + `<tr class="sub" data-co="${esc(name)}"><td colspan="5">รวม ${esc(name)} (ที่เลือก ${chosen.length})</td><td class="n subtot">${num(sum(chosen))}</td></tr>`;
         }).join('');
         const pending = state.batches.filter(b => b.status !== 'done' && b.items.some(i => idxOf(i.key) < 2));
         const pd = state.pastOpen ? window.AccExpenseData?.() : null, nPast = pastShown().filter(c => c.period === state.pastMonth).length;
@@ -275,8 +274,8 @@
             <label>ประจำเดือน<input data-pm-top="period" value="${esc(state.period)}"></label>
             <label>รอบ<input data-pm-top="round" value="${esc(state.round)}"></label>
             <label>Payment Date (ใส่ทุกแถวในใบ)<input data-pm-top="payDate" value="${esc(state.payDate)}" placeholder="วัน/เดือน/ปี (ไม่บังคับ)"></label></div>
-        ${rows.length ? `<div class="pm-scroll"><table class="pm-table"><thead><tr><th style="width:34px"><input type="checkbox" data-pm-all ${picked.length === rows.length ? 'checked' : ''}></th><th>รายการ / ที่พัก</th><th>บริษัท</th><th>ยอดตามบิล (LKR)</th><th>จ่ายอย่างไร</th><th>รายละเอียดการจ่าย</th><th>ยอดรวม (LKR)</th></tr></thead><tbody>${body}
-            <tr class="grand"><td colspan="6">Grand Total — เลือก ${picked.length} จาก ${rows.length} รายการ</td><td class="n" id="pmGrand">${num(sum(picked))}</td></tr></tbody></table></div>`
+        ${rows.length ? `<div class="pm-scroll"><table class="pm-table"><thead><tr><th style="width:34px"><input type="checkbox" data-pm-all ${picked.length === rows.length ? 'checked' : ''}></th><th>รายการ / ที่พัก</th><th>ยอดตามบิล (LKR)</th><th>จ่ายอย่างไร</th><th>รายละเอียดการจ่าย</th><th>ยอดรวม (LKR)</th></tr></thead><tbody>${body}
+            <tr class="grand"><td colspan="5">Grand Total — เลือก ${picked.length} จาก ${rows.length} รายการ</td><td class="n" id="pmGrand">${num(sum(picked))}</td></tr></tbody></table></div>`
             : '<div class="pm-warn">ยังไม่มีบิลที่รอตั้งเบิก — ทำขั้น ② ได้รับบิลและลงเว็บ (วันที่ + รูปบิล + ยอดเงิน) ในแท็บค่าใช้จ่ายและรอบกำหนดก่อน หรือส่งบิลกลับมาจากชุดที่ตั้งเบิกแล้ว (ด้านล่าง)</div>'}
         <label style="margin-top:8px">หมายเหตุด้านล่างใบ (บรรทัดละ 1 ข้อ — แสดงตัวอักษรสีแดงใต้ตาราง)<textarea data-pm-top="notes" rows="2">${esc(state.notes)}</textarea></label>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-create ${picked.length && !state.busy ? '' : 'disabled'} title="บันทึกเป็นชุดตั้งเบิก (ไม่โหลดไฟล์) — ใช้กรณีตั้งเบิกไปแล้วและมาลงข้อมูลย้อนหลัง">📄 สร้างชุดตั้งเบิก</button>
