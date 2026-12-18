@@ -329,7 +329,10 @@
         const rentBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>ค่าเช่า/เดือน</th><th>รอบจ่ายค่าเช่าล่วงหน้า</th></tr></thead>
                 <tbody>${rentShown.map(r => `<tr class="${r.cells.rent_adv.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${r.u.rent ? num(r.u.rent) : '-'}${r.u.rentSched?.rent && r.u.rentSched.rent !== r.u.rent ? `<small class="rx-diff">⚠ แท็บสัญญาเช่า ${num(r.u.rentSched.rent)}</small>` : ''}</td><td>${chipHtml(r.cells.rent_adv)}</td></tr>`).join('') || emptyRow(3, rows.length ? done : none)}</tbody></table></div>`;
         const airCtx = { rec: recsOf, doneWord: d.cats.aircon.states[0], steps: flowSteps() };
-        window.AccExpenseData = () => ({ today: d.today, units, ctx: airCtx });   // ให้กล่อง "ตั้งเบิกค่าล้างแอร์" (accommodation-payments.js) ดึงรอบล้างแอร์ไปแสดง
+        // บิลน้ำ/ไฟของเดือนก่อนที่ยังไม่ถึงขั้น ② (ยังไม่ได้ลงเว็บ) — ให้กล่อง "ตั้งเบิก" เลือกเพิ่มเข้าชุดได้เอง · เฉพาะเดือนที่มีข้อมูลและอยู่ในช่วงที่โหลดมา
+        const pastMonths = [-3, -2, -1].map(n => shiftMonth(current, n)).filter(m => inWindow(m) && periodHasData(m));
+        const pastBills = m => units.flatMap(u => ['water', 'electric'].map(cat => ({ u, cat, rec: flowRec(u.no, cat, m), step: stepOf(flowRec(u.no, cat, m)) }))).filter(x => x.step !== -2 && x.step < 1).map(x => ({ no: x.u.no, project: x.u.project, unit: x.u.unit, cat: x.cat, period: m, amount: x.rec?.amount || '', step: x.step }));
+        window.AccExpenseData = () => ({ today: d.today, units, ctx: airCtx, pastMonths, pastBills, monthLabel });   // ให้กล่อง "ตั้งเบิกค่าล้างแอร์" (accommodation-payments.js) ดึงรอบล้างแอร์ไปแสดง
         const airHistory = r => window.AccAir ? window.AccAir.historyHtml(window.AccAir.items(r.u, airCtx), d.today) : '';
         const airBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>รอบล้างแอร์</th></tr></thead>
                 <tbody>${airShown.map(r => `<tr class="${r.cells.aircon.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${chipHtml(r.cells.aircon)}${airHistory(r)}</td></tr>`).join('') || emptyRow(2, rows.length ? done : none)}</tbody></table></div>`;
