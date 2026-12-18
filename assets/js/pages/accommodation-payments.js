@@ -41,6 +41,7 @@
     function putRow(key, row) {   // ใส่รายการในตาราง + คืนค่าที่เคยพิมพ์ค้างไว้ (ถ้ามี)
         const d = state.edits.get(key);
         if (d && !state.drafted.has(key)) { state.drafted.add(key); Object.assign(row, d); }
+        if (row.amount !== '' && row.amount != null) row.amount = roundUp(row.amount);   // ทุกยอดที่ขึ้นในตารางตั้งเบิกปัดขึ้นเป็นจำนวนเต็ม (รวมร่างเก่าที่ค้างเป็นทศนิยม)
         state.rows.set(key, row);
     }
     // ---- ข้อมูลช่องทางจ่ายที่เคยบันทึกของบ้านเดียวกัน (ให้กดเลือกแทนการกรอกใหม่ทุกรายการ)
@@ -156,7 +157,9 @@
     const batchOf = () => state.batches.find(b => b.id === state.batchId);
     const rec = key => state.itemRecords[key] || null;
     const idxOf = key => (rec(key) ? rec(key).idx : -1);
-    const numIn = v => Number(String(v ?? '').replace(/,/g, '')) || 0;   // พิมพ์ -2,379.04 (มีจุลภาค) ได้
+    const numIn = v => Number(String(v ?? '').replace(/,/g, '')) || 0;
+    // ยอดบิลในตารางตั้งเบิกปัดขึ้นเป็นจำนวนเต็มเสมอ ไม่ว่าทศนิยมเท่าไร (30,986.33 → 30,987 · 799.49 → 800) · ว่าง/0 คงเดิม · ตัดเฉพาะเศษลอยตัว (2479.9999999999 → 2480)
+    const roundUp = v => { const n = numIn(v); return n ? Math.ceil(Math.round(n * 1e6) / 1e6) : v; };   // พิมพ์ -2,379.04 (มีจุลภาค) ได้
     const itemTotal = i => numIn(i.amount) + (i.method === 'super' ? numIn(i.fee) : 0);
     const sum = list => list.reduce((n, i) => n + itemTotal(i), 0);
     const groupKey = i => i.method === 'bank' ? `ธนาคาร|${i.bank}|${i.acctNo}|${i.acctName}` : i.method === 'condo' ? `นิติ|${i.place || i.building}` : i.method === 'other' ? `อื่นๆ|${i.place || ''}` : 'ซุปเปอร์มาเก็ต';
@@ -347,7 +350,7 @@
         const bad = validatePicked(picked); if (bad) { state.msg = bad; state.bad = true; return render(); }
         await act('กำลังบันทึกชุดตั้งเบิก', async () => {
             const saved = await request(`${PAY}/batches`, { method: 'PUT', body: JSON.stringify({ status: 'requested', period: state.period, round: state.round, label: `${state.period} ${state.round}`, requestedAt: todayDmy(),
-                notes: state.notes.split('\n').map(x => x.trim()).filter(Boolean), items: picked.map(r => ({ ...r, payDate: state.payDate })) }) });
+                notes: state.notes.split('\n').map(x => x.trim()).filter(Boolean), items: picked.map(r => ({ ...r, amount: roundUp(r.amount), payDate: state.payDate })) }) });
             picked.forEach(r => { state.sel.delete(r.key); state.edits.delete(r.key); }); state.sel.clear(); state.rows.clear(); state.drafted.clear(); state.topTouched = false; state.payDate = ''; state.notes = ''; commitDraft(); applyOverview(saved); state.batchId = saved.batch.id; if (state.airOpen) loadAir(); if (state.pastOpen) loadPast();
             return `สร้างชุดตั้งเบิกแล้ว (${saved.batch.items.length} รายการ) — แนบหลักฐานแล้วกด "ยืนยันตั้งเบิก" ด้านล่าง (ต้องการไฟล์ใบตั้งเบิก กด "โหลด PDF ตั้งเบิกอีกครั้ง")`;
         });
@@ -357,7 +360,7 @@
         const picked = rowsNow().filter(r => state.sel.has(r.key));
         const bad = validatePicked(picked); if (bad) { state.msg = bad; state.bad = true; return render(); }
         await act('กำลังสร้าง PDF', async () => {
-            await downloadPdf({ period: state.period, round: state.round, notes: state.notes.split('\n').map(x => x.trim()).filter(Boolean), items: picked.map(r => ({ ...r, payDate: state.payDate })) });
+            await downloadPdf({ period: state.period, round: state.round, notes: state.notes.split('\n').map(x => x.trim()).filter(Boolean), items: picked.map(r => ({ ...r, amount: roundUp(r.amount), payDate: state.payDate })) });
             return 'ดาวน์โหลด PDF แล้ว (ยังไม่ได้สร้างชุดตั้งเบิก — ถ้าจะบันทึกให้กด "สร้างชุดตั้งเบิก")';
         });
     }
@@ -601,7 +604,9 @@
             const r = state.rows.get(row.dataset.key);
             if (t.matches('[data-pm-sel]')) { t.checked ? state.sel.add(r.key) : state.sel.delete(r.key); commitDraft(); return render(); }
             const f = t.dataset.f; if (!f) return;
-            r[f] = t.value; noteEdit(r.key, f, r[f]);
+            r[f] = f === 'amount' ? roundUp(t.value) : t.value;
+            if (f === 'amount' && String(r[f]) !== t.value) t.value = r[f];   // พิมพ์ทศนิยมแล้วออกจากช่อง → ปัดขึ้นให้ทันที
+            noteEdit(r.key, f, r[f]);
             if (f === 'method' && t.value === 'super' && !Number(r.fee)) { r.fee = 30; noteEdit(r.key, 'fee', 30); }
             flushDraft();
             if (f === 'method' || f === 'company') return render();
