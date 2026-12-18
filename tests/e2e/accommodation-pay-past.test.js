@@ -88,6 +88,9 @@ test('ตั้งเบิก: บิลเดือนก่อนที่อ
         const { page } = s, dlg = page.locator('.pm-dialog');
         await dlg.locator('[data-pm-past]').click();
         assert.deepEqual((await rowsText(page)).sort(), ['1|water|2026-11', '1|water|2026-12', '2|electric|2026-11', '3|electric|2026-11']);
+        await dlg.locator('[data-pm-pastq]').fill('บ้านบี');   // ค้นหาชื่อบ้าน: เหลือเฉพาะบ้านบี
+        assert.deepEqual((await rowsText(page)).sort(), ['1|water|2026-12', '2|electric|2026-11']);
+        await dlg.locator('[data-pm-pastq]').fill('');
         await dlg.locator('tr[data-key="1|water|2026-11"] [data-f="amount"]').fill('');
         await dlg.locator('tr[data-key="1|water|2026-11"] [data-pm-sel]').check();
         await dlg.locator('[data-pm-create]').click();

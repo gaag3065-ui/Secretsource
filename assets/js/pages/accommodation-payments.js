@@ -13,7 +13,7 @@
     const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
     const now = new Date(Date.now() + 7 * 3600 * 1000);
     const todayDmy = () => { const d = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10).split('-'); return `${d[2]}/${d[1]}/${d[0]}`; };
-    const state = { tab: 'request', airOpen: false, airRows: [], pastOpen: false, pastMonth: '', pastAll: [], cands: [], batches: [], itemRecords: {}, sel: new Set(), rows: new Map(), picks: new Set(), period: `${THAI_MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}`, round: 'T.1', notes: '', payDate: '', batchId: '', dates: {}, recvIn: {}, bundle: {}, seenRq: new Set(), filter: 'all', q: '', busy: false, msg: '', bad: false };
+    const state = { tab: 'request', airOpen: false, airRows: [], pastOpen: false, pastMonth: '', pastQ: '', pastAll: [], cands: [], batches: [], itemRecords: {}, sel: new Set(), rows: new Map(), picks: new Set(), period: `${THAI_MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}`, round: 'T.1', notes: '', payDate: '', batchId: '', dates: {}, recvIn: {}, bundle: {}, seenRq: new Set(), filter: 'all', q: '', busy: false, msg: '', bad: false };
     const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') ?? d; } catch { return d; } };
     const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ไม่มี storage */ } };
 
@@ -98,7 +98,7 @@
     }
 
     // ---------------------------------------------------------------- ตัวช่วยข้อมูล
-    const pastShown = () => { if (!state.pastOpen) return []; const have = new Set(state.cands.map(c => c.key)); return state.pastAll.filter(c => !have.has(c.key) && (c.period === state.pastMonth || state.sel.has(c.key))); };   // บิลที่กลายเป็นรายการปกติ (ขั้น ②) แล้วไม่แสดงซ้ำ   // เดือนที่เลือก + บิลเดือนอื่นที่ติ๊กไว้แล้ว (ไม่หายตอนสลับเดือน)
+    const pastShown = () => { if (!state.pastOpen) return []; const have = new Set(state.cands.map(c => c.key)); return state.pastAll.filter(c => !have.has(c.key) && (state.sel.has(c.key) || (c.period === state.pastMonth && (!state.pastQ.trim() || c.building.toLowerCase().includes(state.pastQ.trim().toLowerCase()))))); };   // บิลที่กลายเป็นรายการปกติ (ขั้น ②) แล้วไม่แสดงซ้ำ   // เดือนที่เลือก + บิลเดือนอื่นที่ติ๊กไว้แล้ว (ไม่หายตอนสลับเดือน)
     const listNow = () => [...(state.airOpen ? state.airRows : []), ...pastShown(), ...state.cands];   // ค่าล้างแอร์ (ถ้าเปิดอยู่) อยู่บนสุดของตารางเดียวกัน ติ๊กรวมในชุดเดียวกับค่าน้ำไฟได้
     const AIR_GROUP = '❄ ค่าล้างแอร์ (รอบที่ครบกำหนดภายใน 30 วัน)';
     const groupOfRow = r => (r.cat === 'aircon_pay' ? AIR_GROUP : (r.company || '').trim() || 'ไม่ระบุบริษัท');
@@ -195,7 +195,7 @@
         const pd = state.pastOpen ? window.AccExpenseData?.() : null, nPast = pastShown().filter(c => c.period === state.pastMonth).length;
         const pastNote = !state.pastOpen ? '' : !pd?.pastBills ? '<div class="pm-warn">ยังโหลดข้อมูลหน้าค่าใช้จ่ายไม่เสร็จ — ปิดกล่องนี้แล้วรอให้หน้าค่าใช้จ่ายโหลดเสร็จ จากนั้นเปิดใหม่</div>'
             : !pd.pastMonths.length ? '<div class="pm-warn">ไม่มีเดือนก่อนที่มีข้อมูลบิลให้เลือก</div>'
-            : `<div class="pm-note" style="margin-bottom:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">🗓 บิลเดือนก่อนที่ยังไม่ได้ลงเว็บ — <label style="display:inline-flex;gap:4px;align-items:center">เดือน <select data-pm-pastmonth>${pd.pastMonths.map(m => `<option value="${m}" ${m === state.pastMonth ? 'selected' : ''}>${esc(pd.monthLabel(m))}</option>`).join('')}</select></label> · ${nPast ? nPast + ' บิล อยู่ในตารางด้านล่าง (มีคำว่า "ยังไม่ได้ลงเว็บ" ใต้ชื่อ) — ติ๊กบ้านที่ต้องการ ใส่ยอดและบริษัท ระบบจะบันทึกว่าได้รับบิลแล้วให้ตอนสร้างชุด (ติ๊กไว้แล้วสลับเดือนได้ ไม่หาย)' : 'ไม่มีบิลค้างในเดือนนี้ (หรืออยู่ในชุดตั้งเบิกแล้ว)'}</div>`;
+            : `<div class="pm-note" style="margin-bottom:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">🗓 บิลเดือนก่อนที่ยังไม่ได้ลงเว็บ — <label style="display:inline-flex;gap:4px;align-items:center">เดือน <select data-pm-pastmonth>${pd.pastMonths.map(m => `<option value="${m}" ${m === state.pastMonth ? 'selected' : ''}>${esc(pd.monthLabel(m))}</option>`).join('')}</select></label> <input type="search" data-pm-pastq value="${esc(state.pastQ)}" placeholder="🔎 ค้นหาชื่อบ้าน/ยูนิต" style="min-width:170px"> · ${nPast ? nPast + ' บิล อยู่ในตารางด้านล่าง (มีคำว่า "ยังไม่ได้ลงเว็บ" ใต้ชื่อ) — ติ๊กบ้านที่ต้องการ ใส่ยอดและบริษัท ระบบจะบันทึกว่าได้รับบิลแล้วให้ตอนสร้างชุด (ติ๊กไว้แล้วสลับเดือนได้ ไม่หาย)' : 'ไม่มีบิลค้างในเดือนนี้ (หรืออยู่ในชุดตั้งเบิกแล้ว)'}</div>`;
         const airNote = !air ? '' : !window.AccExpenseData ? '<div class="pm-warn">ยังโหลดข้อมูลรอบล้างแอร์ไม่เสร็จ — ปิดกล่องนี้แล้วรอให้หน้าค่าใช้จ่ายโหลดเสร็จ จากนั้นเปิดใหม่</div>' : state.airRows.length ? '<div class="pm-note" style="margin-bottom:6px">❄ รายการค่าล้างแอร์อยู่บนสุดของตาราง — แสดงเฉพาะรอบที่ครบกำหนดภายใน 30 วันข้างหน้า (และรอบที่เลยกำหนดไม่เกิน 3 เดือนที่ยังไม่ได้ตั้งเบิก) · ใส่ยอดและบริษัท แล้วติ๊กเลือก</div>' : '<div class="pm-warn">ไม่มีรอบล้างแอร์ที่ต้องตั้งเบิก — ไม่มีรอบที่ครบกำหนดภายใน 30 วันข้างหน้า (หรือตั้งเบิกครบแล้ว)</div>';
         return `<div class="pm-card"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">เลือกบิลที่ได้รับแล้วมาตั้งเบิก <small style="font-weight:400;color:#667085">— บิลที่ส่งกลับมาจากขั้นถัดไปจะอยู่ในรายการนี้ด้วย</small></h3>
             <span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="pm-btn" data-pm-past aria-expanded="${state.pastOpen}" ${state.busy ? 'disabled' : ''} title="เลือกบิลค่าน้ำ/ไฟของเดือนก่อนที่ยังไม่ได้ลงเว็บ มาตั้งเบิกพร้อมรอบนี้">🗓 ${state.pastOpen ? 'ซ่อนบิลเดือนก่อน' : 'เพิ่มบิลเดือนก่อน'}</button><button type="button" class="pm-btn air" data-pm-air aria-expanded="${air}" ${state.busy ? 'disabled' : ''} title="แสดงรอบล้างแอร์ที่ครบกำหนดภายใน 30 วันในตารางนี้ ให้ติ๊กตั้งเบิก">❄ ${air ? 'ซ่อนรายการค่าล้างแอร์' : 'ตั้งเบิกค่าล้างแอร์'}</button></span></div>`
@@ -518,6 +518,7 @@
     dialog.addEventListener('input', event => {
         const t = event.target;
         if (t.matches('[data-pm-q]')) { state.q = t.value; const pos = t.selectionStart; render(); const q = dialog.querySelector('[data-pm-q]'); q.focus(); q.setSelectionRange(pos, pos); return; }
+        if (t.matches('[data-pm-pastq]')) { readTop(dialog); state.pastQ = t.value; const pos = t.selectionStart; render(); const q = dialog.querySelector('[data-pm-pastq]'); q.focus(); q.setSelectionRange(pos, pos); return; }
         if (t.matches('[data-pm-ev-date]')) { state.dates[t.dataset.pmEvDate] = t.value; return; }
         if (t.matches('[data-pm-recv]')) { const bq = batchOf(); if (bq) state.recvIn[bq.id] = { ...(state.recvIn[bq.id] || {}), [t.dataset.pmRecv]: t.value }; const b = bq, a = Number(String(dialog.querySelector('[data-pm-recv=amount]').value).replace(/,/g, '')) || 0; const d = dialog.querySelector('#pmDiff'); if (d && b) d.textContent = num(a - sum(b.items)); }
     });
@@ -525,7 +526,7 @@
     document.addEventListener('click', async event => {
         if (!event.target.closest('[data-pm-launch]') || dialog.open) return;
         // เปิดครั้งใหม่: เริ่มที่รายการค่าน้ำค่าไฟ · งวด = เดือนนี้ · รอบ = รอบตั้งเบิกที่จะถึง (ถ้ารู้)
-        state.airOpen = false; state.pastOpen = false; state.pastAll = []; state.pastMonth = ''; state.tab = 'request';
+        state.airOpen = false; state.pastOpen = false; state.pastAll = []; state.pastMonth = ''; state.pastQ = ''; state.tab = 'request';
         const today = window.AccExpenseData?.().today || new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10), next = window.AccRounds?.info(today.slice(0, 7), today).next;
         state.period = `${THAI_MONTHS[Number(today.slice(5, 7)) - 1]} ${today.slice(0, 4)}`; if (next) state.round = next.label;
         state.msg = 'กำลังโหลด…'; state.bad = false; render(); dialog.showModal();
