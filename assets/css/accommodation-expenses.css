@@ -268,3 +268,14 @@ span.rx-chip b { font-weight: inherit; }
 .rx-dialog:has(.rx-flowform) { width: min(720px, calc(100vw - 24px)); }
 .rx-dialog:has(.rx-billview) { width: min(860px, calc(100vw - 24px)); }
 [data-rx-dialog-thumbs][hidden] { display: none !important; }
+
+/* ยอดรวมบิลต่อยูนิต (ลงแล้ว / ตั้งเบิกแล้ว) */
+.rx-th-tot { min-width: 130px; text-align: center; white-space: nowrap; }
+.rx-t-util td.rx-tot { text-align: center; vertical-align: middle; white-space: nowrap; }
+.rx-tot b { display: block; font-size: 1.2rem; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rx-tot small { display: block; margin-top: 2px; font-size: .72rem; color: #5b6b7a; }
+.rx-tot.is-logged b { color: #0b5cad; }
+.rx-tot.is-claimed b { color: #0a7a3d; }
+.rx-tot b.is-neg { color: #c62828; }
+.rx-tot.is-zero b { color: #9aa5b1; font-weight: 600; }
+.rx-table.rx-t-util { min-width: 1000px; }

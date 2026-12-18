@@ -58,7 +58,7 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         assert.deepEqual(await layoutProblems(page, { overflow: true }), []);
 
         const heads = id => page.locator(`.rx-page[data-box="${id}"] thead th`).evaluateAll(list => list.map(th => th.firstChild?.textContent?.trim() || th.textContent.trim()));
-        const expected = { 'rx-util': ['ที่พัก / ยูนิต', 'ค่าน้ำ', 'ค่าไฟ', 'ค่าแก๊ส', 'รับค่าแก๊สจากพนักงาน'], 'rx-rent': ['ที่พัก / ยูนิต', 'ค่าเช่า/เดือน', 'รอบจ่ายค่าเช่าล่วงหน้า'], 'rx-air': ['ที่พัก / ยูนิต', 'รอบล้างแอร์'] };
+        const expected = { 'rx-util': ['ที่พัก / ยูนิต', 'ยอดบิลที่ลงแล้ว', 'ยอดที่ตั้งเบิกแล้ว', 'ค่าน้ำ', 'ค่าไฟ', 'ค่าแก๊ส', 'รับค่าแก๊สจากพนักงาน'], 'rx-rent': ['ที่พัก / ยูนิต', 'ค่าเช่า/เดือน', 'รอบจ่ายค่าเช่าล่วงหน้า'], 'rx-air': ['ที่พัก / ยูนิต', 'รอบล้างแอร์'] };
         const shownPages = () => page.locator('.rx-page:visible').evaluateAll(list => list.map(el => el.dataset.box));
         const title = () => page.locator('#dxBarTitle').textContent();
         for (const [index, id] of Object.keys(expected).entries()) {

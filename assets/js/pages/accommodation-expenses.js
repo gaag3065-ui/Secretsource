@@ -163,7 +163,7 @@
     }
     function flowDetail(r, units) {
         const months = [-2, -1, 0, 1].map(n => shiftMonth(state.month, n));
-        return `<tr class="rx-detail"><td colspan="6"><div class="rx-detail-box">${[...FLOW_CATS, ...EXTRA_SLOTS.filter(sl => flowRec(r.u.no, sl, state.month))].map(cat => {
+        return `<tr class="rx-detail"><td colspan="8"><div class="rx-detail-box">${[...FLOW_CATS, ...EXTRA_SLOTS.filter(sl => flowRec(r.u.no, sl, state.month))].map(cat => {
             const c = r.cells[cat] || flowCell(r.u, cat, state.month), rec = c.rec, next = flowSteps()[c.idx + 1];
             const hist = months.map(m => { const cc = flowCell(r.u, cat, m); return `<button type="button" class="rx-mini is-${cc.tone}${m === state.month ? ' is-selected' : ''}" data-rx-goto="${m}" title="${esc(cc.text)}"><b>${esc(monthLabel(m))}</b><span>${cc.idx >= 0 ? CIRCLED[cc.idx] + ' ' + esc(FLOW_SHORT[cc.idx]) : esc(cc.text)}</span></button>`; }).join('');
             return `<section class="rx-flow"><header><h4>${esc(state.data.cats[cat].label)} — ${esc(monthLabel(state.month))}</h4><span class="rx-chip is-${c.tone}">${esc(c.text)}</span></header>
@@ -262,6 +262,25 @@
     const PAGES = { 'rx-util': 'ค่าน้ำ ค่าไฟ ค่าแก๊ส ค่าอื่นๆ (สาธารณูปโภค)', 'rx-rent': 'ค่าเช่าล่วงหน้า', 'rx-air': 'รอบล้างแอร์', 'rx-hist': 'ประวัติค่าน้ำ ค่าไฟ (รายเดือน)' };
     window.AccExpensePages = PAGES;
 
+    // ยอดรวมต่อยูนิต: logged = บิลที่ลงเว็บแล้ว (ขั้น ② ขึ้นไป + ค่าแก๊สที่บันทึกยอดแล้ว) · claimed = บิลที่ตั้งเบิกแล้ว (ขั้น ③ ขึ้นไป + ค่าแก๊สที่จ่ายแล้ว) · บิลที่ยังตามอยู่ไม่นับ
+    const amtOf = v => Number(String(v ?? '').replace(/,/g, '')) || 0;   // ยอดที่พิมพ์มีจุลภาคได้ เช่น 1,250
+    function billTotals(u) {
+        let logged = 0, claimed = 0, nLogged = 0, nClaimed = 0;
+        for (const cat of ALL_FLOW) {
+            const rr = flowRec(u.no, cat, state.month); if (!rr) continue;
+            const i = stepOf(rr), amt = amtOf(rr.amount);
+            if (i >= 1) { logged += amt; nLogged++; }
+            if (i >= 2) { claimed += amt; nClaimed++; }
+        }
+        const gas = recsOf(u.no, 'gas', state.month);
+        if (gas && gas.status !== 'ไม่มีรายการ' && amtOf(gas.amount)) {
+            const g = amtOf(gas.amount); logged += g; nLogged++;
+            if (gas.status === state.data.cats.gas.states[0]) { claimed += g; nClaimed++; }
+        }
+        return { logged: Math.round(logged * 100) / 100, claimed: Math.round(claimed * 100) / 100, nLogged, nClaimed };
+    }
+    const totCell = (v, n, cls) => n ? `<td class="rx-tot ${cls}"><b class="${v < 0 ? 'is-neg' : ''}">${num(v)}</b><small>LKR · ${n} บิล</small></td>` : `<td class="rx-tot is-zero ${cls}"><b>–</b><small>ยังไม่มีบิล</small></td>`;
+
     // ---------------------------------------------------------------- แสดงผล
     function render() {
         const d = state.data;
@@ -274,7 +293,7 @@
             cells.aircon = cycleCell(u, 'aircon', u.airCycle, u.airSched);
             cells.notice = noticeCell(u);
             const flagged = Object.values(cells).some(c => c.alert);
-            return { u, cells, flagged };
+            return { u, cells, flagged, tot: billTotals(u) };
         });
         // แจ้งเตือนสรุป
         const count = pred => rows.reduce((n, r) => n + Object.values(r.cells).filter(pred).length, 0);
@@ -339,8 +358,8 @@
         const done = '🎉 ไม่มีรายการที่ต้องดำเนินการ', none = 'ยังไม่มียูนิตที่ทำสัญญาแล้ว';
         const utilBody = `<div class="rx-mstrip" aria-label="บิลค่าน้ำ/ไฟรายเดือน">${monthStrip}</div>
             <div class="rx-wrap"><table class="rx-table rx-t-util">
-                <thead><tr><th>ที่พัก / ยูนิต</th>${MONTH_CATS.map(c => c === 'other' ? `<th class="rx-th-sn">${esc(labelOf(c))}<label><small>ค้นหา Account Number / SLT Number / Contract Number / Serial Number / Name</small><input type="search" class="rx-sn" data-rx-serial aria-label="ค้นหา Account Number หรือ SLT Number หรือ Contract Number หรือ Serial Number หรือ Name" placeholder="🔎 พิมพ์หมายเลขหรือชื่อ" value="${esc(state.serial)}" autocomplete="off"></label>${state.serial ? `<small>พบ ${shown.length} ยูนิต</small>` : ''}</th>` : `<th>${esc(labelOf(c))}</th>`).join('')}</tr></thead>
-                <tbody>${shown.map(r => { const open = state.open.has(r.u.no); return `<tr class="${utilFlag(r) ? 'is-flag' : ''}${open ? ' is-open' : ''}">${unitCell(r, true)}${MONTH_CATS.map(c => `<td>${chipHtml(r.cells[c])}${c === 'other' ? extraOther(r) : ''}</td>`).join('')}</tr>${open ? flowDetail(r, units) : ''}`; }).join('') || emptyRow(6, rows.length ? done : none)}</tbody>
+                <thead><tr><th>ที่พัก / ยูนิต</th><th class="rx-th-tot" title="รวมยอดบิลที่นำมาลงเว็บแล้วของเดือนนี้ (ไม่นับบิลที่ยังตามอยู่)">ยอดบิลที่ลงแล้ว</th><th class="rx-th-tot" title="รวมยอดบิลที่ตั้งเบิกแล้ว (ขั้นตั้งเบิกขึ้นไป)">ยอดที่ตั้งเบิกแล้ว</th>${MONTH_CATS.map(c => c === 'other' ? `<th class="rx-th-sn">${esc(labelOf(c))}<label><small>ค้นหา Account Number / SLT Number / Contract Number / Serial Number / Name</small><input type="search" class="rx-sn" data-rx-serial aria-label="ค้นหา Account Number หรือ SLT Number หรือ Contract Number หรือ Serial Number หรือ Name" placeholder="🔎 พิมพ์หมายเลขหรือชื่อ" value="${esc(state.serial)}" autocomplete="off"></label>${state.serial ? `<small>พบ ${shown.length} ยูนิต</small>` : ''}</th>` : `<th>${esc(labelOf(c))}</th>`).join('')}</tr></thead>
+                <tbody>${shown.map(r => { const open = state.open.has(r.u.no); return `<tr class="${utilFlag(r) ? 'is-flag' : ''}${open ? ' is-open' : ''}">${unitCell(r, true)}${totCell(r.tot.logged, r.tot.nLogged, 'is-logged')}${totCell(r.tot.claimed, r.tot.nClaimed, 'is-claimed')}${MONTH_CATS.map(c => `<td>${chipHtml(r.cells[c])}${c === 'other' ? extraOther(r) : ''}</td>`).join('')}</tr>${open ? flowDetail(r, units) : ''}`; }).join('') || emptyRow(8,rows.length ? done : none)}</tbody>
             </table></div>`;
         const rentBody = `<div class="rx-wrap"><table class="rx-table rx-t-cycle"><thead><tr><th>ที่พัก / ยูนิต</th><th>ค่าเช่า/เดือน</th><th>รอบจ่ายค่าเช่าล่วงหน้า</th></tr></thead>
                 <tbody>${rentShown.map(r => `<tr class="${r.cells.rent_adv.alert ? 'is-flag' : ''}">${unitCell(r, false)}<td>${r.u.rent ? num(r.u.rent) : '-'}${r.u.rentSched?.rent && r.u.rentSched.rent !== r.u.rent ? `<small class="rx-diff">⚠ แท็บสัญญาเช่า ${num(r.u.rentSched.rent)}</small>` : ''}</td><td>${chipHtml(r.cells.rent_adv)}</td></tr>`).join('') || emptyRow(3, rows.length ? done : none)}</tbody></table></div>`;
