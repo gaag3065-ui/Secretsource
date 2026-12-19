@@ -124,7 +124,7 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             // ยังไม่ใส่ยอด/บริษัท → สร้างชุดไม่ได้และบอกเหตุผล
             await rows.nth(1).locator('[data-pm-sel]').check();
             await dialog.locator('[data-pm-create]').click();
-            await dialog.getByText(/ยังไม่มียอด/).waitFor();
+            await dialog.getByText(/ยังไม่มียอด/).first().waitFor();   // ข้อความเตือนขึ้นทั้งบนและใต้ปุ่ม
             assert.equal(s.puts.length, 0);
             await rows.nth(1).locator('[data-f="amount"]').fill('4500');
             await rows.nth(1).locator('[data-f="company"]').fill('บริษัททดสอบ');
@@ -134,7 +134,7 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             await page.waitForFunction(() => document.querySelector('.pm-msg')?.textContent.includes('สร้างชุดตั้งเบิกแล้ว'), null, { timeout: 5000 }).catch(async e => { throw new Error('msg=' + await page.locator('.pm-msg').textContent() + ' puts=' + JSON.stringify(s.puts)); });
             assert.equal(s.puts.length, 1);
             assert.equal(s.puts[0].round, 'T.1', 'รอบเริ่มต้น = รอบที่จะถึง');
-            assert.deepEqual(s.puts[0].items.map(i => [i.key, i.cat, i.amount, i.company]), [['1|aircon_pay|2026-12-20', 'aircon_pay', '4500', 'บริษัททดสอบ']]);
+            assert.deepEqual(s.puts[0].items.map(i => [i.key, i.cat, String(i.amount), i.company]), [['1|aircon_pay|2026-12-20', 'aircon_pay', '4500', 'บริษัททดสอบ']]);
             // (ตัวตรวจเลย์เอาต์ทั้งหน้าไม่รู้จักกล่อง dialog ที่ลอยทับหน้า จึงตรวจเฉพาะว่ากล่องไม่ล้นจอ)
             assert.ok(await dialog.evaluate(d => d.getBoundingClientRect().width <= window.innerWidth + 1), 'กล่องตั้งเบิกต้องไม่กว้างเกินจอ');
         } finally { await s.close(); }

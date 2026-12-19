@@ -86,7 +86,7 @@ test('ตั้งเบิก: ปุ่มเลือกช่องทาง
             assert.equal(await r.locator('[data-f="acctName"]').inputValue(), 'นาย เอ', k);
         }
         assert.equal(await row(page, '2|water|2026-12').locator('[data-f="method"]').inputValue(), 'super');
-        assert.match(await page.locator('.pm-dialog .pm-msg').innerText(), /2 รายการของบ้านนี้/);
+        assert.match(await page.locator('.pm-dialog .pm-msg').first().innerText(), /2 รายการของบ้านนี้/);
     } finally { await s.context.close(); }
 });
 

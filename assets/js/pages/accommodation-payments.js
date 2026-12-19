@@ -278,7 +278,7 @@
             <tr class="grand"><td colspan="5">Grand Total — เลือก ${picked.length} จาก ${rows.length} รายการ</td><td class="n" id="pmGrand">${num(sum(picked))}</td></tr></tbody></table></div>`
             : '<div class="pm-warn">ยังไม่มีบิลที่รอตั้งเบิก — ทำขั้น ② ได้รับบิลและลงเว็บ (วันที่ + รูปบิล + ยอดเงิน) ในแท็บค่าใช้จ่ายและรอบกำหนดก่อน หรือส่งบิลกลับมาจากชุดที่ตั้งเบิกแล้ว (ด้านล่าง)</div>'}
         ${rows.length && picked.length < rows.length ? (() => { const rest = rows.filter(r => !state.sel.has(r.key)); return `<div class="pm-warn" style="margin-top:8px;border-color:#f59e0b;background:#fffbeb;color:#92400e"><b>⚠ ยังไม่ได้ติ๊กเลือก ${rest.length} จาก ${rows.length} รายการ</b> (ยอดรวมรวมค่าธรรมเนียม ${num(sum(rest))} LKR) — ใบตั้งเบิก PDF และรูปบิลจะ<b>ไม่รวม</b>รายการเหล่านี้: ${rest.slice(0, 6).map(r => esc(`${r.building} ${r.desc} (${num(roundUp(r.amount))})`)).join(' · ')}${rest.length > 6 ? ` · และอีก ${rest.length - 6} รายการ` : ''}<div style="margin-top:6px"><button type="button" class="pm-btn primary" data-pm-selrest>☑ เลือกรายการที่เหลือทั้งหมด</button></div></div>`; })() : ''}
-        <label style="margin-top:8px">หมายเหตุด้านล่างใบ (บรรทัดละ 1 ข้อ — แสดงตัวอักษรสีแดงใต้ตาราง)<textarea data-pm-top="notes" rows="2">${esc(state.notes)}</textarea></label>
+        <label style="margin-top:8px">หมายเหตุด้านล่างใบ (บรรทัดละ 1 ข้อ — แสดงตัวอักษรสีแดงใต้ตาราง)<textarea data-pm-top="notes" rows="2" style="overflow:hidden;resize:none;min-height:52px">${esc(state.notes)}</textarea></label>
         <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-create ${picked.length && !state.busy ? '' : 'disabled'} title="บันทึกเป็นชุดตั้งเบิก (ไม่โหลดไฟล์) — ใช้กรณีตั้งเบิกไปแล้วและมาลงข้อมูลย้อนหลัง">📄 สร้างชุดตั้งเบิก</button>
             <button type="button" class="pm-btn" data-pm-dlsel ${picked.length && !state.busy ? '' : 'disabled'} title="โหลด PDF จากรายการที่เลือก โดยยังไม่สร้างชุด">⬇ ดาวน์โหลด PDF</button>
             <button type="button" class="pm-btn" data-pm-bills ${picked.length && !state.busy ? '' : 'disabled'} title="รวมรูปบิลของรายการที่เลือกเป็น PDF ไฟล์เดียว แยกตามบริษัท · บิลเดียวหลายรายการนับ 1 รูป · มีสรุปจำนวนบิล/รายการ/ยอดแต่ละหมวด">🖼 ดาวน์โหลดรูปบิล</button></div>
@@ -447,6 +447,8 @@
             ${!complete(g) && missing.length ? `<div class="pm-note" style="color:#b42318">ยังขาด: ${missing.map(esc).join(' · ')}</div>` : ''}</div>`; }).join('')}</div>`;
     }
 
+    // ช่องหมายเหตุขยายตามข้อความ (ยาวแค่ไหนก็ใหญ่ตาม ไม่มีแถบเลื่อน)
+    function fitNotes() { dialog.querySelectorAll('textarea[data-pm-top="notes"]').forEach(el => { el.style.height = 'auto'; el.style.height = Math.max(el.scrollHeight + 2, 52) + 'px'; }); }
     function render() {
         const b = batchOf(), st = stageState(b);
         const tabs = [['request', '① ตั้งเบิก', 'เลือกบิล · วิธีจ่าย · PDF · ยืนยันตั้งเบิก', st.request], ['receive', '② รับเงิน', 'หลักฐานรับเงิน · จัดก้อนตามจุดจ่าย', st.receive], ['deliver', '③ จ่าย + นำส่งหลักฐาน', 'ใบเสร็จ · Telegram · WhatsApp', st.deliver]];
@@ -458,6 +460,7 @@
             <p class="pm-msg ${state.bad ? 'bad' : ''}" role="status">${esc(state.msg)}</p>${body}</div>`;
         dialog.querySelector('.pm-wrap').scrollTop = keep;
         hydrate();
+        fitNotes(); requestAnimationFrame(fitNotes);
     }
 
     // ---------------------------------------------------------------- เหตุการณ์
@@ -640,7 +643,7 @@
         const t = event.target;
         const rowEl = t.closest('tr[data-key]');   // พิมพ์ในแถว: เก็บค่าเข้าตารางและร่างทันที (ไม่ต้องรอออกจากช่อง)
         if (rowEl && t.dataset.f && t.dataset.f !== 'method') { const r = state.rows.get(rowEl.dataset.key); if (r) { r[t.dataset.f] = t.value; noteEdit(r.key, t.dataset.f, t.value); saveDraft(); recalcTotals(); } return; }
-        if (t.matches('[data-pm-top]')) { state[t.dataset.pmTop] = t.value; state.topTouched = true; saveDraft(); return; }
+        if (t.matches('[data-pm-top]')) { state[t.dataset.pmTop] = t.value; state.topTouched = true; if (t.dataset.pmTop === 'notes') fitNotes(); saveDraft(); return; }
         if (t.matches('[data-pm-q]')) { state.q = t.value; const pos = t.selectionStart; render(); const q = dialog.querySelector('[data-pm-q]'); q.focus(); q.setSelectionRange(pos, pos); return; }
         if (t.matches('[data-pm-pastq]')) { readTop(dialog); state.pastQ = t.value; const pos = t.selectionStart; render(); const q = dialog.querySelector('[data-pm-pastq]'); q.focus(); q.setSelectionRange(pos, pos); return; }
         if (t.matches('[data-pm-ev-date]')) { state.dates[t.dataset.pmEvDate] = t.value; return; }

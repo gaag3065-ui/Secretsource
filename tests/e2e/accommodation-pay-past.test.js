@@ -75,7 +75,7 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             await page.waitForFunction(() => /สร้างชุดตั้งเบิกแล้ว/.test(document.querySelector('.pm-dialog').innerText), null, { timeout: 5000 }).catch(async e => { throw new Error('ข้อความในกล่อง: ' + (await dlg.innerText()).slice(0, 400) + ' | saved=' + s.saved.length); });
             assert.equal(s.saved.length, 1);
             assert.deepEqual(s.saved[0].items.map(i => i.key), ['1|water|2026-11'], 'ส่งเฉพาะบิลที่ติ๊ก');
-            assert.equal(s.saved[0].items[0].amount, '1500');
+            assert.equal(Number(s.saved[0].items[0].amount), 1500);   // ยอดที่ส่งเป็นจำนวนเต็มหลังปัดเศษขึ้น
             assert.deepEqual(await dialogProblems(page), []);
             assert.deepEqual(s.problems.filter(p => !/status of 5\d\d/.test(p)), []);
         } finally { await s.context.close(); }
@@ -98,7 +98,7 @@ test('ตั้งเบิก: บิลเดือนก่อนที่อ
         await dlg.locator('tr[data-key="1|water|2026-11"] [data-f="amount"]').fill('');
         await dlg.locator('tr[data-key="1|water|2026-11"] [data-pm-sel]').check();
         await dlg.locator('[data-pm-create]').click();
-        assert.match(await dlg.innerText(), /ยังไม่มียอด/);
+        assert.match(await dlg.locator('.pm-msg').first().innerText(), /ยังไม่มียอด/);   // ข้อความเตือนขึ้นทั้งบนและใต้ปุ่ม
         assert.equal(s.saved.length, 0, 'ไม่มียอดต้องไม่ส่งไปหลังบ้าน');
         await dlg.locator('[data-pm-past]').click();
         assert.deepEqual(await rowsText(page), ['1|water|2026-12'], 'ซ่อนแล้วเหลือเฉพาะรายการเดิม');
@@ -134,6 +134,6 @@ test('ตั้งเบิก: ยอดติดลบ (เครดิต/ส
         assert.match(await dlg.locator('#pmGrand').innerText(), /-2,349/);
         await dlg.locator('[data-pm-create]').click();
         await page.waitForFunction(() => /สร้างชุดตั้งเบิกแล้ว/.test(document.querySelector('.pm-dialog').innerText), null, { timeout: 5000 });
-        assert.equal(s.saved[0].items[0].amount, '-2379.04');
+        assert.equal(Number(s.saved[0].items[0].amount), -2379);   // ตั้งเบิกปัดเศษขึ้นทุกยอด: -2379.04 → -2379
     } finally { await s.context.close(); }
 });
