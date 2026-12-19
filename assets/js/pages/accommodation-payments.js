@@ -249,9 +249,9 @@
             const moLabel = m => `${THAI_MON[Number(m.slice(5, 7)) - 1]} ${Number(m.slice(0, 4)) + 543}`;
             let lastM = null;
             const moRow = r => { const m = mOf(r); if (!multiMonth || m === lastM) return ''; lastM = m; if (!m) return `<tr class="mo"><td colspan="6">❄ ค่าล้างแอร์</td></tr>`; const n = list.filter(x => mOf(x) === m).length, late = list.find(x => mOf(x) === m)?.past; return `<tr class="mo${late ? ' is-past' : ''}"><td colspan="6">📅 บิลเดือน ${esc(moLabel(m))} <small style="font-weight:400">· ${n} รายการ${late ? ' · ยังไม่ได้ลงเว็บ (เพิ่มจากเดือนก่อน)' : ' · ลงเว็บแล้ว'}</small></td></tr>`; };
-            return `<tr class="co"><td colspan="6">${esc(name)} <small style="font-weight:400">· ${list.length} รายการ</small></td></tr>` + list.map(r => moRow(r) + `<tr data-key="${esc(r.key)}">
+            return `<tr class="co"><td colspan="6">${esc(name)} <small style="font-weight:400">· ${list.length} รายการ</small>${name === AIR_GROUP ? '' : state.coGrp === name ? ` <input data-pm-cogrpin="${esc(name)}" list="pmCoList" placeholder="บริษัทใหม่ของทั้งกลุ่ม (กด Enter)" style="margin-left:10px;width:240px">` : ` <button type="button" class="pm-btn" data-pm-cogrp="${esc(name)}" style="margin-left:10px;padding:2px 8px;font-size:12px" title="เปลี่ยนบริษัทให้ทุกรายการในกลุ่มนี้พร้อมกัน">✎ เปลี่ยนบริษัททั้งกลุ่ม</button>`}</td></tr>` + list.map(r => moRow(r) + `<tr data-key="${esc(r.key)}">
                 <td><input type="checkbox" data-pm-sel ${state.sel.has(r.key) ? 'checked' : ''}></td>
-                <td><input data-f="desc" value="${esc(r.desc)}"><small class="pm-note">${esc(r.building)}${r.hint ? ` · ${esc(r.hint)}` : ''}${r.files ? ` · 📷 ${r.files}` : ''}</small>${String(r.company || '').trim() ? '' : `<input data-f="company" value="" placeholder="⚠ ยังไม่มีบริษัทของบ้านนี้ — พิมพ์เอง เช่น EC 365" style="margin-top:4px;border-color:#d97706">`}</td>
+                <td><input data-f="desc" value="${esc(r.desc)}"><small class="pm-note">${esc(r.building)}${r.hint ? ` · ${esc(r.hint)}` : ''}${r.files ? ` · 📷 ${r.files}` : ''}</small>${(state.coEdit === r.key || !String(r.company || '').trim()) ? `<input data-f="company" list="pmCoList" value="${esc(r.company)}" placeholder="${String(r.company || '').trim() ? 'บริษัท — เลือกหรือพิมพ์ใหม่' : '⚠ ยังไม่มีบริษัท — เลือกหรือพิมพ์ เช่น EC 365'}" style="margin-top:4px;${String(r.company || '').trim() ? '' : 'border-color:#d97706'}">` : `<button type="button" class="pm-btn" data-pm-co="${esc(r.key)}" style="margin-top:4px;padding:2px 8px;font-size:12px" title="เปลี่ยนบริษัทของรายการนี้">🏢 ${esc(String(r.company).trim().toUpperCase())} ✎ เปลี่ยน</button>`}</td>
                 <td><input data-f="amount" inputmode="decimal" value="${esc(r.amount)}" style="width:110px;text-align:right"></td>
                 <td><select data-f="method">${Object.entries(METHODS).map(([k, v]) => `<option value="${k}" ${r.method === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
                 <td>${r.method === 'bank' ? `<div class="pm-bankbox"><input data-f="bank" value="${esc(r.bank)}" placeholder="ธนาคารอะไร"><input data-f="acctNo" value="${esc(r.acctNo)}" placeholder="หมายเลขบัญชี"><input data-f="acctName" value="${esc(r.acctName)}" placeholder="ชื่อบัญชี"></div>`
@@ -270,6 +270,7 @@
             <span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-fill ${state.busy ? 'disabled' : ''} title="เติมบริษัท · จ่ายอย่างไร · ธนาคาร/เลขบัญชี/ชื่อบัญชี ให้ตามที่เคยตั้งเบิกรอบก่อนของแต่ละบ้าน (ติ๊กบางรายการไว้ = เติมเฉพาะที่ติ๊ก · ไม่ติ๊ก = เติมทั้งตาราง) — ตรวจแล้วค่อยกดตั้งเบิกเอง">✨ เติมช่องจ่ายตามรอบก่อน</button><button type="button" class="pm-btn" data-pm-past aria-expanded="${state.pastOpen}" ${state.busy ? 'disabled' : ''} title="เลือกบิลค่าน้ำ/ไฟของเดือนก่อนที่ยังไม่ได้ลงเว็บ มาตั้งเบิกพร้อมรอบนี้">🗓 ${state.pastOpen ? 'ซ่อนบิลเดือนก่อน' : 'เพิ่มบิลเดือนก่อน'}</button><button type="button" class="pm-btn air" data-pm-air aria-expanded="${air}" ${state.busy ? 'disabled' : ''} title="แสดงรอบล้างแอร์ที่ครบกำหนดภายใน 30 วันในตารางนี้ ให้ติ๊กตั้งเบิก">❄ ${air ? 'ซ่อนรายการค่าล้างแอร์' : 'ตั้งเบิกค่าล้างแอร์'}</button></span></div>`
         + `
         ${pastNote}${airNote}
+        <datalist id="pmCoList">${[...new Set(rows.filter(r => r.cat !== 'aircon_pay' || String(r.company || '').trim()).map(r => String(r.company || '').trim().toUpperCase()).filter(Boolean))].map(c => `<option value="${esc(c)}"></option>`).join('')}</datalist>
         <div class="pm-grid">
             <label>ประจำเดือน<input data-pm-top="period" value="${esc(state.period)}"></label>
             <label>รอบ<input data-pm-top="round" value="${esc(state.round)}"></label>
@@ -516,6 +517,10 @@
                 return 'ดาวน์โหลดรูปบิลแล้ว — แยกตามบริษัท บิลไม่ซ้ำ พร้อมสรุปยอดแต่ละหมวด';
             });
         }
+        const coBtn = t.closest('[data-pm-co]');
+        if (coBtn && !state.busy) { readTop(dialog); state.coEdit = coBtn.dataset.pmCo; state.coGrp = ''; render(); dialog.querySelector(`tr[data-key="${CSS.escape(state.coEdit)}"] [data-f="company"]`)?.focus(); return; }
+        const coGrp = t.closest('[data-pm-cogrp]');
+        if (coGrp && !state.busy) { readTop(dialog); state.coGrp = coGrp.dataset.pmCogrp; state.coEdit = null; render(); dialog.querySelector('[data-pm-cogrpin]')?.focus(); return; }
         if (t.closest('[data-pm-selrest]') && !state.busy) { readTop(dialog); listNow().forEach(c => state.sel.add(c.key)); commitDraft(); return render(); }
         const dlm = t.closest('[data-pm-dlmode]');
         if (dlm && !state.busy) { const m = dlm.dataset.pmDlmode; state.dlAsk = false; if (!m) return render(); return downloadSelected(m); }
@@ -619,6 +624,12 @@
             if (!keys.length && sc === 'rc') { state.msg = 'ยังแนบหลักฐานรับเงินไม่ได้ — ไม่มีบิลที่ "ยืนยันตั้งเบิก" แล้วในชุดนี้ (ตอนนี้ ' + bb.items.filter(i => idxOf(i.key) < 2).length + ' บิลยังอยู่ขั้นก่อนตั้งเบิก) · ไปที่แท็บ ① ตั้งเบิก → แนบหลักฐาน + กรอกวันที่ → กด "ยืนยันตั้งเบิก" ก่อน แล้วกลับมาแท็บนี้'; state.bad = true; return render(); }
             return act('กำลังอัปโหลด', () => uploadEvidence(files, keys, step));
         }
+        if (t.matches('[data-pm-cogrpin]')) {
+            readTop(dialog);
+            const val = t.value.trim().toUpperCase(), from = t.dataset.pmCogrpin; state.coGrp = '';
+            if (val) rowsNow().filter(r => groupOfRow(r) === from).forEach(r => { r.company = val; noteEdit(r.key, 'company', val); });
+            flushDraft(); return render();
+        }
         const row = t.closest('tr[data-key]');
         if (row) {
             readTop(dialog);
@@ -628,6 +639,7 @@
             r[f] = f === 'amount' ? roundUp(t.value) : f === 'company' ? t.value.trim().toUpperCase() : t.value;
             if (f === 'amount' && String(r[f]) !== t.value) t.value = r[f];   // พิมพ์ทศนิยมแล้วออกจากช่อง → ปัดขึ้นให้ทันที
             noteEdit(r.key, f, r[f]);
+            if (f === 'company') state.coEdit = null;
             if (f === 'method' && t.value === 'super' && !Number(r.fee)) { r.fee = 30; noteEdit(r.key, 'fee', 30); }
             flushDraft();
             if (f === 'method' || f === 'company') return render();

@@ -103,3 +103,30 @@ test('ตั้งเบิก: ปิดกล่องแล้วหน้า
         assert.equal(await page.evaluate(() => window.__overlay), 0, 'ไม่มีม่าน "กำลังโหลด" ขึ้นมาบังหน้า');
     } finally { await s.context.close(); }
 });
+
+test('ตั้งเบิก: ปุ่มเปลี่ยนบริษัท — รายแถวและทั้งกลุ่ม (ช่องไม่หาย เปลี่ยนแล้วย้ายกลุ่ม)', async () => {
+    const s = await start({ width: 1440, height: 900 });
+    try {
+        const { page } = s;
+        await s.openDialog();
+        const dlg = page.locator('.pm-dialog');
+        const rowOf = k => dlg.locator(`tr[data-key="${k}"]`);
+        // เริ่มต้นไม่มีบริษัท → มีช่องกรอกอยู่แล้ว กรอกให้ทั้งกลุ่มด้วยปุ่มหัวกลุ่ม
+        await dlg.locator('[data-pm-cogrp]').first().click();
+        await dlg.locator('[data-pm-cogrpin]').fill('ec 365');
+        await dlg.locator('[data-pm-cogrpin]').press('Enter');
+        // ทุกรายการในกลุ่มเดิมเปลี่ยนเป็น EC 365 (ตัวพิมพ์ใหญ่) และมีปุ่ม "เปลี่ยน" แทนช่อง
+        const btn = rowOf('1|water|2026-12').locator('[data-pm-co]');
+        await btn.waitFor();
+        assert.match(await btn.innerText(), /EC 365/);
+        // กดปุ่มเปลี่ยนรายแถว → ช่องกรอกโผล่พร้อมค่าเดิม → เปลี่ยนเป็นบริษัทอื่น → ย้ายกลุ่ม
+        await btn.click();
+        const inp = rowOf('1|water|2026-12').locator('[data-f="company"]');
+        assert.equal(await inp.inputValue(), 'EC 365');
+        await inp.fill('ec 88s');
+        await inp.press('Tab');
+        await rowOf('1|water|2026-12').locator('[data-pm-co]').waitFor();
+        assert.match(await rowOf('1|water|2026-12').locator('[data-pm-co]').innerText(), /EC 88S/);
+        assert.match(await rowOf('1|electric|2026-12').locator('[data-pm-co]').innerText(), /EC 365/, 'รายการอื่นไม่ถูกแตะ');
+    } finally { await s.context.close(); }
+});
