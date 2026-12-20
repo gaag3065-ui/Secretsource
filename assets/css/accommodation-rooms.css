@@ -51,7 +51,10 @@
 .ro-chips button.is-on b { color: #fff; }
 .ro-toolbar input { min-width: 220px; flex: 0 1 320px; border: 1px solid var(--as-line, #e1e7ea); border-radius: 10px; padding: 7px 10px; font: inherit; }
 .ro-table-wrap { overflow-x: auto; border: 1px solid var(--as-line, #e1e7ea); border-radius: 12px; }
-.ro-table { width: 100%; min-width: 1700px; border-collapse: collapse; font-size: 13px; } .ro-table .ro-nw { white-space: nowrap; } .ro-table th:nth-child(1), .ro-table td:nth-child(1) { min-width: 40px; } .ro-table th:nth-child(2), .ro-table td:nth-child(2) { min-width: 170px; } .ro-table th:nth-child(3), .ro-table td:nth-child(3) { min-width: 150px; } .ro-table th:nth-child(4), .ro-table td:nth-child(4) { min-width: 110px; } .ro-table th:nth-child(6), .ro-table td:nth-child(6) { min-width: 130px; } .ro-table th:nth-child(8), .ro-table td:nth-child(8) { min-width: 140px; }
+.ro-table { width: 100%; min-width: 1870px; border-collapse: collapse; font-size: 13px; } .ro-table .ro-nw { white-space: nowrap; } .ro-table th:nth-child(1), .ro-table td:nth-child(1) { min-width: 40px; } .ro-table th:nth-child(2), .ro-table td:nth-child(2) { min-width: 170px; } .ro-table th:nth-child(3), .ro-table td:nth-child(3) { min-width: 150px; } .ro-table th:nth-child(5), .ro-table td:nth-child(5) { min-width: 110px; } .ro-table th:nth-child(7), .ro-table td:nth-child(7) { min-width: 130px; } .ro-table th:nth-child(9), .ro-table td:nth-child(9) { min-width: 140px; }
+.ro-table th:nth-child(4), .ro-table td:nth-child(4) { min-width: 165px; }
+.ro-dist { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; color: var(--as-muted, #6b7785); font-size: 12px; } .ro-dist.is-on { color: var(--as-brand, #087f74); font-size: 13px; font-weight: 700; }
+.ro-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; } .ro-sort select { max-width: 100%; border: 1px solid var(--as-line, #e1e7ea); border-radius: 10px; padding: 7px 10px; background: #fff; font: inherit; }
 .ro-table th { position: sticky; top: 0; background: #f8fafb; color: #475467; font-size: 12px; text-align: left; }
 .ro-table th, .ro-table td { padding: 8px 10px; border-bottom: 1px solid #eef1f3; vertical-align: top; }
 .ro-table td small { display: block; color: var(--as-muted, #6b7785); font-size: 11.5px; }

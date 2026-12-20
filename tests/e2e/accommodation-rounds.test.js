@@ -108,6 +108,8 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             const dialog = page.locator('dialog.pm-dialog');
             await dialog.locator('[data-pm-create]').waitFor();
             const air = dialog.locator('[data-pm-air]');
+            // ปุ่มถูกวาดตั้งแต่ตอน "กำลังโหลด…" แล้วกล่องถูกวาดใหม่ทั้งกล่องเมื่อข้อมูลมา — รอรอบสุดท้ายก่อนวัดตำแหน่ง
+            await page.waitForFunction(() => { const m = document.querySelector('dialog.pm-dialog .pm-msg'); return m && !m.textContent.includes('กำลังโหลด'); });
             const [aTop, cTop] = [await air.boundingBox(), await dialog.locator('[data-pm-create]').boundingBox()];
             assert.ok(aTop.y < cTop.y, 'ปุ่มตั้งเบิกค่าล้างแอร์ต้องอยู่ด้านบน (เหนือปุ่มสร้างชุด)');
             assert.match(await air.textContent(), /ตั้งเบิกค่าล้างแอร์/);

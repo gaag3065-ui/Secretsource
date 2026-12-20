@@ -6,7 +6,7 @@
     const API = `${window.APP_CONFIG.API_BASE_URL}/api/accommodation-rooms`;
     const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const num = v => Number(v || 0).toLocaleString('th-TH');
-    const state = { data: null, filter: 'all', query: '' };
+    const state = { data: null, filter: 'all', query: '', sort: 'mt' };
     // สถานะของยูนิตในทะเบียน (ตัวเลือกเดียวกับช่อง "สถานะ" ในไฟล์ทะเบียนที่พักและแดชบอร์ดค่าไฟ)
     const STATUS_LIST = ['ทำสัญญาแล้ว', 'รอทำสัญญา', 'วางจองแล้ว', 'ตั้งเบิกแล้ว รอรับเงินวางจอง', 'ไม่มีการวางจอง', 'ได้รับเงินแล้ว รอวางจอง', 'จัดทำรายการ รอตั้งเบิกค่ามัดจำ', 'รอเข้าตรวจสอบก่อนวางมัดจำ', 'รอเข้าตรวจสอบก่อนเซ็นสัญญา'];
     const bedsOf = r => Number((/(\d+)\s*ห้องนอน/.exec(r.type || '') || [])[1] || 0);
@@ -45,10 +45,10 @@
         const q = window.AccommodationPeople.normalize(state.query);
         const matchingPeople = q ? (state.data.employeeDirectory || []).filter(e => window.AccommodationPeople.personText(e).includes(q)) : [];
         const byFilter = r => state.filter === 'all' || (state.filter.startsWith('st:') ? r.status === state.filter.slice(3) : state.filter === 'process' ? r.group === 'กำลังดำเนินการ' : r.group === state.filter);
-        const list = rooms.filter(r => byFilter(r)
+        const list = window.AccDistance.sort(rooms.filter(r => byFilter(r)
             && (!q || window.AccommodationPeople.normalize(`${r.project} ${r.unit} ${r.status} ${r.agent} ${r.companies.join(' ')}`).includes(q)
                 || [...(r.employeeList || []), ...pendingReviews(r)].some(e => window.AccommodationPeople.personText(e).includes(q))
-                || matchingPeople.some(e => e.roomNo === r.no)));
+                || matchingPeople.some(e => e.roomNo === r.no))), state.sort);
         const chip = (key, label, n) => `<button type="button" data-ro-filter="${key}" class="${state.filter === key ? 'is-on' : ''}">${label} <b>${num(n)}</b></button>`;
         root.querySelector('.ro-updated').textContent = `อัปเดต ${new Date(at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}`;
         root.querySelector('.ro-master').hidden = !masterUrl;
@@ -101,6 +101,7 @@
             </div>
             <div class="ro-toolbar">
                 <div class="ro-chips">${chip('all', 'ทั้งหมด', c.total)}${chip('มีพนักงาน', 'มีพนักงาน', c.existingOccupied)}${chip('ไม่มีพนักงาน', 'ไม่มีพนักงาน', c.existingEmpty)}${chip('process', 'กำลังดำเนินการ', c.process)}</div>
+                ${window.AccDistance.select(state.sort)}
                 <input type="search" data-ro-search placeholder="ค้นหาชื่อ ชื่อเล่น รหัสพนักงาน รหัสประกัน ที่พัก ยูนิต…" value="${esc(state.query)}">
             </div>
             ${matchingPeople.length ? `<div class="ro-person-results"><b>พบพนักงาน ${num(matchingPeople.length)} คน</b>${matchingPeople.map(e => {
@@ -108,11 +109,12 @@
                 return `<article><strong>${esc(e.name || e.nickname || '-')}</strong><small>${esc([e.nickname, e.employeeId, e.centralId, e.insuranceCode, e.company].filter(Boolean).join(' · '))}</small><span>${linked ? `✓ เชื่อมกับทะเบียน: ${esc(linked.project)} · ยูนิต ${esc(linked.unit)}` : `⚠ ยังเชื่อมยูนิตไม่ได้: ${esc(e.reason)}`}</span>${!linked ? `<small>ต้นทางระบุ: ${esc([e.building, e.floor, e.room].filter(Boolean).join(' · ') || 'ยังไม่ระบุที่พัก')}</small>` : ''}${linked ? `<button type="button" class="ro-btn ro-btn-sm" data-ro-detail="${linked.no}">ดูห้องและรายชื่อผู้พัก</button>` : ''}</article>`;
             }).join('')}</div>` : ''}
             <div class="ro-table-wrap"><table class="ro-table">
-                <thead><tr><th>#</th><th>ที่พัก / ยูนิต</th><th>ไฟล์สัญญาเช่า</th><th>สถานะสัญญา</th><th>พนักงาน</th><th>ประเภทห้อง</th><th>ค่าเช่า/เดือน</th><th>สัญญา</th><th>อินเตอร์เน็ต</th><th>ชื่อคนเซ็นสัญญา</th><th>ชื่อเอเย่นต์</th><th>ผู้จัดหา</th><th>จัดการ</th></tr></thead>
+                <thead><tr><th>#</th><th>ที่พัก / ยูนิต</th><th>ไฟล์สัญญาเช่า</th><th>ระยะทาง</th><th>สถานะสัญญา</th><th>พนักงาน</th><th>ประเภทห้อง</th><th>ค่าเช่า/เดือน</th><th>สัญญา</th><th>อินเตอร์เน็ต</th><th>ชื่อคนเซ็นสัญญา</th><th>ชื่อเอเย่นต์</th><th>ผู้จัดหา</th><th>จัดการ</th></tr></thead>
                 <tbody>${list.map(r => `<tr>
                     <td class="ro-nw">${esc(r.no)}</td>
                     <td><b>${esc(r.project)}</b><small>${esc(r.unit)}</small>${r.billCompany ? `<small class="ro-co" title="บริษัท (จากแท็บบันทึกค่าน้ำค่าไฟ)">${esc(r.billCompany)}</small>` : ''}</td>
                     <td class="ro-lease-cell">${(r.signedLeases || []).map((f, i, a) => `<button type="button" class="ro-lease ro-lease-signed" data-ro-sfile="${esc(f.id)}" title="สัญญาเช่าที่เซ็นแล้ว: ${esc(f.name)}${f.at ? ' · แนบ ' + esc(f.at) : ''}">✅ สัญญาเซ็นแล้ว${a.length > 1 ? ' ' + (i + 1) : ''}</button>`).join('')}${(r.contracts || []).map((c, i, a) => `<a class="ro-lease" href="${esc(c.url)}" target="_blank" rel="noopener" title="เปิดไฟล์สัญญาเช่า: ${esc(c.name)}">📄 สัญญา${a.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('') || ((r.signedLeases || []).length ? '' : '<span class="ro-lease-none">–</span>')}</td>
+                    <td class="ro-dist-cell">${window.AccDistance.cell(r, state.sort)}</td>
                     <td><span class="ro-pill ${r.status === STATUS_LIST[0] ? 'is-ok' : 'is-process'}">${esc(r.status)}</span>${r.statusNote ? `<small class="ro-snote" title="หมายเหตุสถานะ${r.statusNoteBy ? ' · ' + esc(r.statusNoteBy) : ''}">📝 ${esc(r.statusNote)}</small>` : ''}</td>
                     <td>${r.employees ? `${num(r.employees)} คน<small>${esc(r.companies.join(', '))}</small>${q ? `<small>${(r.employeeList || []).map(e => esc(e.name || e.nickname)).join(' · ')}</small>` : ''}` : (r.group === 'กำลังดำเนินการ' ? '-' : '<span class="ro-pill is-empty">ไม่มีพนักงาน</span>')}</td>
                     <td>${esc(r.type || '-')}</td>
@@ -122,7 +124,7 @@
                     <td class="ro-signer">${esc(r.leaseSigner || '-')}</td>
                     <td class="ro-lagent">${esc(r.leaseAgent || '-')}</td>
                     <td class="ro-nw">${esc(r.agent || '-')}</td>
-                    <td class="ro-actions-cell"><button type="button" class="ro-btn ro-btn-sm ${pendingReviews(r).length ? 'is-warn' : ''}" data-ro-detail="${esc(r.no)}">รายละเอียด${pendingReviews(r).length ? ` <span class="ro-badge" title="ต้องตรวจสอบที่พักพนักงาน">⚠ ${pendingReviews(r).length}</span>` : ''}</button> <button type="button" class="ro-btn ro-btn-sm" data-ro-edit="${esc(r.no)}">✏️ แก้ไข</button></td></tr>`).join('') || '<tr><td colspan="13" class="ro-empty">ไม่พบห้องตามเงื่อนไข</td></tr>'}</tbody>
+                    <td class="ro-actions-cell"><button type="button" class="ro-btn ro-btn-sm ${pendingReviews(r).length ? 'is-warn' : ''}" data-ro-detail="${esc(r.no)}">รายละเอียด${pendingReviews(r).length ? ` <span class="ro-badge" title="ต้องตรวจสอบที่พักพนักงาน">⚠ ${pendingReviews(r).length}</span>` : ''}</button> <button type="button" class="ro-btn ro-btn-sm" data-ro-edit="${esc(r.no)}">✏️ แก้ไข</button></td></tr>`).join('') || '<tr><td colspan="14" class="ro-empty">ไม่พบห้องตามเงื่อนไข</td></tr>'}</tbody>
             </table></div>`;
     }
 
@@ -325,6 +327,10 @@
             } catch (error) { alert(error.message); }
             finally { sync.disabled = false; sync.textContent = 'อัปเดตไฟล์หลักตอนนี้'; }
         }
+    });
+    root.addEventListener('change', event => {
+        if (!event.target.matches('[data-ro-sort]')) return;
+        state.sort = event.target.value; render(); root.querySelector('[data-ro-sort]').focus();
     });
     root.addEventListener('input', event => {
         if (!event.target.matches('[data-ro-search]')) return;

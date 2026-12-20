@@ -56,11 +56,11 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             const over = await rows.nth(3).locator('.ro-signer').evaluate(el => el.scrollWidth > el.clientWidth + 1);
             assert.equal(over, false, 'ข้อความยาวต้องตัดบรรทัดในช่อง');
             // ค่าเช่าและเลขลำดับต้องไม่ถูกตัดเป็นสองบรรทัด
-            const rentLines = await rows.nth(0).locator('td').nth(6).evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; });
+            const rentLines = await rows.nth(0).locator('td').nth(7).evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; });
             assert.equal(rentLines, 1, 'ค่าเช่าต้องอยู่บรรทัดเดียว');
-            assert.equal(await rows.nth(0).locator('td').nth(6).evaluate(el => getComputedStyle(el).whiteSpace), 'nowrap');
+            assert.equal(await rows.nth(0).locator('td').nth(7).evaluate(el => getComputedStyle(el).whiteSpace), 'nowrap');
             // คอลัมน์หลักต้องไม่ถูกบีบจนเหลือไม่กี่ตัวอักษรต่อบรรทัด (ที่พัก · ประเภทห้อง · ช่วงสัญญา)
-            for (const i of [1, 5, 7]) assert.ok(await rows.nth(0).locator('td').nth(i).evaluate(el => el.getBoundingClientRect().width) >= 120, `คอลัมน์ ${heads[i]} ถูกบีบแคบเกินไป`);
+            for (const i of [1, 6, 8]) assert.ok(await rows.nth(0).locator('td').nth(i).evaluate(el => el.getBoundingClientRect().width) >= 120, `คอลัมน์ ${heads[i]} ถูกบีบแคบเกินไป`);
             // ตารางกว้างต้องเลื่อนซ้าย-ขวาในกรอบของมันเอง ไม่ทำให้ทั้งหน้าล้นจอ
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true, 'ทั้งหน้าต้องไม่ล้นจอ');
             assert.deepEqual(s.problems.filter(p => !/status of 5\d\d/.test(p)), []);
