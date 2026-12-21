@@ -92,6 +92,8 @@
         .pm-kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); } .pm-kpi { border: 1px solid #e1e7ea; border-top: 4px solid #16a34a; border-radius: 12px; padding: 8px 12px; background: #fff; } .pm-kpi span { font-size: 12px; color: #667085; display: block; } .pm-kpi b { font-size: 20px; }
         .pm-groups { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
         .pm-group { border: 2px solid #e1e7ea; border-radius: 12px; padding: 10px 12px; background: #fff; display: grid; gap: 6px; align-content: start; } .pm-group.is-paid { border-color: #facc15; background: #fefce8; }
+        .pm-sec { border: 2px solid #cbd5e1; border-radius: 14px; padding: 10px 12px; background: #f8fafc; display: grid; gap: 10px; margin-bottom: 12px; } .pm-sec > h3 { margin: 0; font-size: 17px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; } .pm-sec > h3 b, .pm-sub > h5 b { margin-left: auto; white-space: nowrap; } .pm-sec small { color: #64748b; font-weight: 400; white-space: nowrap; }
+        .pm-sub { display: grid; gap: 8px; } .pm-sub > h5 { margin: 0; font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
         .pm-group h4 { margin: 0; font-size: 15px; } .pm-group .tot { font-size: 20px; font-weight: 800; }
         .pm-check { display: flex !important; align-items: center; gap: 8px; font-size: 13.5px !important; color: #18212f !important; } .pm-check small { color: #667085; font-weight: 400; }
         .pm-note { font-size: 12.5px; color: #667085; } .pm-warn { background: #fff4d6; border: 1px solid #f2cf93; color: #9a5b00; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
@@ -296,8 +298,7 @@
             <div class="pm-grid"><label>วันที่ตั้งเบิก<input data-pm-ev-date="rq-${esc(b.id)}" value="${esc(state.dates['rq-' + b.id] ?? todayDmy())}"></label>
                 <div><div class="pm-thumbs">${thumbs(ev, 'ev', 2)}</div><label class="pm-up" style="margin-top:4px">＋ แนบรูปแคปหน้าแชทตั้งเบิก<input type="file" hidden accept="image/*,application/pdf" multiple data-pm-evup="2" data-batch="${esc(b.id)}" data-scope="rq"></label></div></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-advance="request" data-batch="${esc(b.id)}" ${picks.length && ev.length && !state.busy ? '' : 'disabled'}>✔ ยืนยันตั้งเบิก ${picks.length} บิล</button>
-                <button type="button" class="pm-btn warn" data-pm-return="rq" data-batch="${esc(b.id)}" ${picks.length && !state.busy ? '' : 'disabled'}>↩ ส่ง ${picks.length} บิลที่เลือกกลับไปเลือกใหม่</button>
-                <button type="button" class="pm-btn" data-pm-pdf data-batch="${esc(b.id)}" title="รวมรูปบิลทั้งชุดเป็น PDF ไฟล์เดียว 3 รูปต่อหน้า แยกตามบริษัท — ส่งครั้งเดียวแทนส่งรูปทีละใบ">📨 ส่งสรุปการเบิก (PDF รูปบิล)</button></div></div>`;
+                <button type="button" class="pm-btn warn" data-pm-return="rq" data-batch="${esc(b.id)}" ${picks.length && !state.busy ? '' : 'disabled'}>↩ ส่ง ${picks.length} บิลที่เลือกกลับไปเลือกใหม่</button></div></div>`;
     }
     function readTop(root) { root.querySelectorAll('[data-pm-top]').forEach(el => { if (state[el.dataset.pmTop] !== el.value) state.topTouched = true; state[el.dataset.pmTop] = el.value; }); saveDraft(); }
     function validatePicked(picked) {
@@ -374,13 +375,35 @@
         if (!state.batches.length) return '<div class="pm-warn">ยังไม่มีชุดตั้งเบิก — เริ่มที่แท็บ ① ตั้งเบิก</div>';
         const b = batchOf();
         return `<div class="pm-grid"><label>ชุดตั้งเบิก<select data-pm-batch>${state.batches.map(x => `<option value="${esc(x.id)}" ${x.id === state.batchId ? 'selected' : ''}>${esc(x.label || x.period)} · ${x.items.length} รายการ · ${esc(STATUS[x.status] || x.status)}</option>`).join('')}</select></label>
-            <div class="pm-kpi"><span>ยอดตั้งเบิกรวม</span><b>LKR ${num(sum(b.items))}</b></div>
-            <div style="align-self:end"><button type="button" class="pm-btn" data-pm-pdf data-batch="${esc(b.id)}" title="รวมรูปบิลทั้งชุดเป็น PDF ไฟล์เดียว 3 รูปต่อหน้า แยกตามบริษัท — ส่งครั้งเดียวแทนส่งรูปทีละใบ">📨 ส่งสรุปการเบิก (PDF รูปบิล)</button></div></div>`;
+            <div class="pm-kpi"><span>ยอดตั้งเบิกรวม</span><b>LKR ${num(sum(b.items))}</b></div></div>`;
     }
     const pickBar = (scope, b) => { const n = b.items.filter(i => state.picks.has(scope + '|' + i.key)).length; return `<div class="pm-chips"><button type="button" class="pm-btn sm" data-pm-pickall="${scope}">เลือกทั้งหมด</button><button type="button" class="pm-btn sm" data-pm-pickclear="${scope}">ล้าง</button>
         <button type="button" class="pm-btn sm warn" data-pm-return="${scope}" data-batch="${esc(b.id)}" ${n && !state.busy ? '' : 'disabled'}>↩ ส่ง ${n} บิลที่เลือกกลับไปตั้งเบิกใหม่</button><span class="pm-note">ไม่ต้องโหลด PDF ซ้ำ — บิลกลับไปอยู่ในรายการเลือกตั้งเบิก</span></div>`; };
     const itemRow = (i, scope, extra = '') => `<div class="pm-item"><input type="checkbox" data-pm-pick="${scope}|${esc(i.key)}" ${state.picks.has(scope + '|' + i.key) ? 'checked' : ''}><span><b>${esc(i.building)}</b> — ${esc(i.desc)} · <b>${num(itemTotal(i))}</b></span>${stepChip(i.key)}${extra}</div>`;
 
+    // แท็บ ② แสดงเป็น "ช่องใหญ่ต่อประเภท" (ซุปเปอร์มาเก็ต / นิติบุคคล / ธนาคาร / อื่นๆ) → ในช่องธนาคารแยกต่อธนาคาร → ในแต่ละธนาคารเป็นก้อนต่อเลขบัญชี (ก้อน/คีย์จ่ายเงินเดิมไม่เปลี่ยน)
+    const SEC = { super: ['🛒', 'ซุปเปอร์มาเก็ต'], condo: ['🏢', 'นิติบุคคล'], bank: ['🏦', 'ธนาคาร'], other: ['📝', 'อื่นๆ'] };
+    function groupCard(b, g, received) {
+        const p = b.paid?.[g.key] || {};
+        const title = g.method === 'bank' ? `เลขบัญชี ${g.acctNo || '-'}` : g.title;
+        return `<div class="pm-group ${p.at ? 'is-paid' : ''}"><h4>${esc(title)}</h4>
+            ${g.method === 'bank' ? `<div class="pm-note">${esc(g.acctName)}</div>` : ''}
+            <div class="tot">LKR ${num(sum(g.items))}</div><div class="pm-note">${g.items.length} รายการ · ${esc([...new Set(g.items.map(i => i.company))].join(', '))}</div>
+            ${g.items.map(i => itemRow(i, 'rc')).join('')}
+            <label class="pm-check"><input type="checkbox" data-pm-paid="${esc(g.key)}" ${p.at ? 'checked' : ''} ${received ? '' : 'disabled'}><span>จ่ายก้อนนี้แล้ว ${p.at ? `<small>· ${esc(p.at)}</small>` : (received ? '' : '<small>(ต้องบันทึกรับเงินก่อน)</small>')}</span></label></div>`;
+    }
+    function sectionsHtml(b, shown, received) {
+        return Object.keys(SEC).map(m => {
+            const gs = shown.filter(g => g.method === m); if (!gs.length) return '';
+            const [ico, name] = SEC[m], total = sum(gs.flatMap(g => g.items));
+            let body;
+            if (m === 'bank') {
+                const byBank = new Map(); gs.forEach(g => { const k = (g.bank || '').trim() || '(ไม่ระบุธนาคาร)'; byBank.set(k, [...(byBank.get(k) || []), g]); });
+                body = [...byBank].map(([bank, list]) => `<div class="pm-sub" data-pm-bank="${esc(bank)}"><h5>🏦 ${esc(bank)} <small>${list.length} บัญชี</small> <b>LKR ${num(sum(list.flatMap(g => g.items)))}</b></h5><div class="pm-groups">${list.map(g => groupCard(b, g, received)).join('')}</div></div>`).join('');
+            } else body = `<div class="pm-groups">${gs.map(g => groupCard(b, g, received)).join('')}</div>`;
+            return `<section class="pm-sec" data-pm-sec="${m}"><h3>${ico} ${name} <small>${gs.length} ก้อน</small> <b>LKR ${num(total)}</b></h3>${body}</section>`;
+        }).join('');
+    }
     // ---------------------------------------------------------------- แท็บ ② รับเงิน
     function receiveHtml() {
         const b = batchOf(); if (!b) return batchPicker();
@@ -405,11 +428,7 @@
         <div class="pm-chips">${chip('all', `ทั้งหมด ${groups.length} ก้อน`)}${chip('super', 'ซุปเปอร์มาเก็ต')}${chip('condo', 'นิติบุคคล')}${chip('bank', 'ธนาคารทั้งหมด')}${chip('other', 'อื่นๆ')}${banks.map(x => chip('b:' + x, x)).join('')}
             <input data-pm-q placeholder="ค้นหาที่พัก / ธนาคาร / บริษัท…" value="${esc(state.q)}" style="max-width:260px"></div>
         ${pickBar('rc', b)}
-        <div class="pm-groups">${shown.map(g => { const p = b.paid?.[g.key] || {}; return `<div class="pm-group ${p.at ? 'is-paid' : ''}"><h4>${esc(g.title)}</h4>
-            ${g.method === 'bank' ? `<div class="pm-note">เลขบัญชี ${esc(g.acctNo)} · ${esc(g.acctName)}</div>` : ''}
-            <div class="tot">LKR ${num(sum(g.items))}</div><div class="pm-note">${g.items.length} รายการ · ${[...new Set(g.items.map(i => i.company))].join(', ')}</div>
-            ${g.items.map(i => itemRow(i, 'rc')).join('')}
-            <label class="pm-check"><input type="checkbox" data-pm-paid="${esc(g.key)}" ${p.at ? 'checked' : ''} ${received ? '' : 'disabled'}><span>จ่ายก้อนนี้แล้ว ${p.at ? `<small>· ${esc(p.at)}</small>` : (received ? '' : '<small>(ต้องบันทึกรับเงินก่อน)</small>')}</span></label></div>`; }).join('') || '<div class="pm-note">ไม่พบก้อนที่ตรงกับตัวกรอง</div>'}</div>`;
+        ${shown.length ? sectionsHtml(b, shown, received) : '<div class="pm-note">ไม่พบก้อนที่ตรงกับตัวกรอง</div>'}`;
     }
 
     // ---------------------------------------------------------------- แท็บ ③ จ่าย + นำส่งหลักฐาน
@@ -524,16 +543,6 @@
         if (t.closest('[data-pm-selrest]') && !state.busy) { readTop(dialog); listNow().forEach(c => state.sel.add(c.key)); commitDraft(); return render(); }
         const dlm = t.closest('[data-pm-dlmode]');
         if (dlm && !state.busy) { const m = dlm.dataset.pmDlmode; state.dlAsk = false; if (!m) return render(); return downloadSelected(m); }
-        const pdf = t.closest('[data-pm-pdf]');
-        if (pdf) {
-            const bb = state.batches.find(x => x.id === (pdf.dataset.batch || state.batchId));
-            return act('กำลังรวมรูปบิลเป็น PDF (อาจใช้เวลาสักครู่ตามจำนวนรูป)', async () => {
-                const blob = await request(`${PAY}/summary-pdf`, { method: 'POST', body: JSON.stringify({ batchId: bb.id }), blob: true });
-                const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `สรุปการเบิก ${bb.period} ${bb.round}.pdf`.replace(/[\\/:*?"<>|]/g, '-') });
-                document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-                return 'ดาวน์โหลดสรุปการเบิก (PDF รูปบิล) แล้ว — แนบส่งในแชทครั้งเดียว';
-            });
-        }
         const pa = t.closest('[data-pm-pickall]'); if (pa && b) { const sc = pa.dataset.pmPickall; (sc === 'rq' ? [] : b.items).forEach(i => state.picks.add(sc + '|' + i.key)); return render(); }
         const pc = t.closest('[data-pm-pickclear]'); if (pc && b) { const sc = pc.dataset.pmPickclear; b.items.forEach(i => state.picks.delete(sc + '|' + i.key)); return render(); }
         const ret = t.closest('[data-pm-return]');
