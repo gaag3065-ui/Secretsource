@@ -1,4 +1,4 @@
-// หน้า "สรุปรายตึก": ตัวเลขสรุป · กล่องต่อตึก (ประเภทห้อง/ค่าเช่า/บิลที่ตั้งเบิกแล้ว/ผู้พัก) · ยกเลิกเช่า → หน้าบ้านที่ยกเลิก → กู้คืน · ดาวน์โหลดรายงาน · โหลดไม่สำเร็จ
+// หน้า "สรุปรายตึก": ตัวเลขสรุป · กล่องต่อตึก (ประเภทห้อง/ค่าเช่า/บิลที่ตั้งเบิกแล้ว/ผู้พัก) · ยกเลิกเช่า → หน้าบ้านที่ยกเลิก → กู้คืน · ดาวน์โหลดรายงาน XLSX · โหลดไม่สำเร็จ
 //   ข้อมูลจำลองที่ดักคำขอไปหลังบ้านเท่านั้น — ไม่แตะข้อมูลจริง
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs');
 const { chromium, startStaticServer, newSession, edgePath, API_ORIGIN } = require('./helpers');
@@ -120,17 +120,38 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
     });
 }
 
-test('สรุปรายตึก: ดาวน์โหลดรายงาน CSV ได้จริง (ภาษาไทย · กันสูตรแฝง · ยอดตรงกับหน้า)', { skip }, async () => {
+// อ่าน .xlsx (ZIP ไม่บีบอัด) และตรวจ CRC ทุกไฟล์ → { ชื่อไฟล์: XML }
+function unzip(buf) {
+    const files = {};
+    for (let at = 0; buf.readUInt32LE(at) === 0x04034b50;) {
+        const size = buf.readUInt32LE(at + 18), n = buf.readUInt16LE(at + 26);
+        const data = buf.subarray(at + 30 + n, at + 30 + n + size);
+        assert.equal(require('zlib').crc32(data), buf.readUInt32LE(at + 14), 'CRC ตรง');
+        files[buf.toString('utf8', at + 30, at + 30 + n)] = data.toString('utf8');
+        at += 30 + n + size;
+    }
+    assert.equal(buf.readUInt32LE(buf.length - 22), 0x06054b50, 'มีสารบัญท้ายไฟล์ ZIP');
+    return files;
+}
+
+test('สรุปรายตึก: ดาวน์โหลดรายงาน XLSX ได้จริง (ภาษาไทย · ไม่มีสูตรแฝง · ยอดตรงกับหน้า)', { skip }, async () => {
     const s = await start({ width: 1440, height: 900 });
     try {
         const [download] = await Promise.all([s.page.waitForEvent('download'), s.page.locator('[data-bs-download]').click()]);
-        assert.match(download.suggestedFilename(), /^รายงานสรุปรายตึก \d{4}-\d{2}-\d{2}\.csv$/);
-        const text = fs.readFileSync(await download.path(), 'utf8');
-        assert.equal(text.charCodeAt(0), 0xFEFF);
-        assert.match(text, /ตึกทั้งหมด,2\r\n/); assert.match(text, /ห้องว่าง,1\r\n/);
-        assert.ok(text.includes('Summer 64,"=""4/7""",ทำสัญญาแล้ว'), 'เลขยูนิตไม่ถูก Excel แปลงเป็นวันที่'); assert.match(text, /ยังไม่มีบิลมา/);
-        assert.doesNotMatch(text, /(^|,)=HYPERLINK/m);
-        assert.match(text, /2000,/);
+        assert.match(download.suggestedFilename(), /^รายงานสรุปรายตึก \d{4}-\d{2}-\d{2}\.xlsx$/);
+        const files = unzip(fs.readFileSync(await download.path()));
+        assert.match(files['xl/workbook.xml'], /<sheet name="สรุป"[^>]*\/><sheet name="รายยูนิต"/);
+        for (const [name, xml] of Object.entries(files)) {
+            const bad = await s.page.evaluate(x => new DOMParser().parseFromString(x, 'application/xml').getElementsByTagName('parsererror').length, xml);
+            assert.equal(bad, 0, `${name} เป็น XML ที่ถูกต้อง`);
+            assert.doesNotMatch(xml, /<f>/, 'ไม่มีสูตรในไฟล์');
+        }
+        const sum = files['xl/worksheets/sheet1.xml'], units = files['xl/worksheets/sheet2.xml'];
+        assert.match(sum, /ตึกทั้งหมด<\/t><\/is><\/c><c r="B4" s="5"><v>2<\/v>/);
+        assert.match(sum, /ห้องว่าง<\/t><\/is><\/c><c r="B7" s="5"><v>1<\/v>/);
+        assert.match(units, /t="inlineStr"><is><t xml:space="preserve">4\/7</, 'เลขยูนิตเป็นข้อความ ไม่ใช่วันที่');
+        assert.match(units, /<v>2000<\/v>/); assert.match(units, /ยังไม่มีบิลมา/);
+        assert.match(units, /<pane ySplit="1"/); assert.match(units, /<autoFilter ref="A1:/);
     } finally { await s.context.close(); }
 });
 
@@ -177,9 +198,9 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             assert.equal(await c.locator('[data-pending]').count(), 1, 'คนที่จับคู่แล้ว (name) ไม่ขึ้นรอตรวจ');
             assert.deepEqual(await overflow(page), [], 'ไม่ล้นจอ');
             if (process.env.BS_SHOT) await unit.screenshot({ path: `${process.env.BS_SHOT}/bs-pending-${size.width}.png` });
-            const csv = await page.evaluate(([ro]) => window.AccBuildingsReport.csv(window.AccBuildingsModel.build(ro, null, []), '2026-12-22'), [{ rooms, employeeDirectory: PEOPLE }]);
-            assert.match(csv, /ยูนิตรอตรวจ[^,\r\n]*,1\r\n/);
-            assert.match(csv, /คนรอตรวจ <b> G9 — ลงไว้ Summer64 Apartment 99\/1/);
+            const sheets = await page.evaluate(([ro]) => window.AccBuildingsReport.sheets(window.AccBuildingsModel.build(ro, null, []), '2026-12-22'), [{ rooms, employeeDirectory: PEOPLE }]);
+            assert.equal(sheets[0].rows.find(r => r[0]?.v?.startsWith('ยูนิตรอตรวจ'))[1].v, 1);
+            assert.ok(sheets[1].rows.some(r => r.some(x => String(x.v).includes('คนรอตรวจ <b> G9 — ลงไว้ Summer64 Apartment 99/1'))));
             await c.locator('[data-bs-cancel]').click();
             assert.match(await page.locator('dialog.bs-dialog .bs-checks').textContent(), /อาจมีพนักงาน 1 คน \(รอตรวจ\)/);
             assert.deepEqual(s.problems, []);

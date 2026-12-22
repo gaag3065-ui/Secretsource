@@ -86,7 +86,7 @@
                 <div class="bs-tile" data-tile="vacant"><span>ห้องว่าง</span><b>${num(t.vacant)}</b><small>จากยูนิตที่ทำสัญญาแล้ว ${num(t.contracted)} · ไม่มีพนักงานใน DataBase${t.review ? ` · อีก ${num(t.review)} ยูนิตรอตรวจชื่อ/ยูนิต` : ''}</small></div>
             </div>
             <div class="bs-bar">
-                <button type="button" class="bs-btn primary" data-bs-download ${state.errors.rx || !state.rx ? 'disabled' : ''}>⬇ ดาวน์โหลดรายงาน (Excel/CSV)</button>
+                <button type="button" class="bs-btn primary" data-bs-download ${state.errors.rx || !state.rx ? 'disabled' : ''}>⬇ ดาวน์โหลดรายงาน (Excel)</button>
                 <button type="button" class="bs-btn" data-bs-reload ${state.loading ? 'disabled' : ''}>${state.loading ? 'กำลังโหลด…' : '↻ รีเฟรช'}</button>
                 <button type="button" class="bs-btn sm" data-bs-view="cancelled">บ้านที่ยกเลิกแล้ว (${m.cancelled.length})</button>
             </div>
