@@ -1,0 +1,159 @@
+// หน้า "สรุปรายตึก": ตัวเลขสรุป · กล่องต่อตึก (ประเภทห้อง/ค่าเช่า/บิลที่ตั้งเบิกแล้ว/ผู้พัก) · ยกเลิกเช่า → หน้าบ้านที่ยกเลิก → กู้คืน · ดาวน์โหลดรายงาน · โหลดไม่สำเร็จ
+//   ข้อมูลจำลองที่ดักคำขอไปหลังบ้านเท่านั้น — ไม่แตะข้อมูลจริง
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs');
+const { chromium, startStaticServer, newSession, edgePath, API_ORIGIN } = require('./helpers');
+const { goto } = require('./acc-nav');
+
+const EDGE = edgePath();
+const skip = EDGE ? false : 'ไม่พบ Microsoft Edge (ตั้ง EDGE_PATH ได้) — ข้ามการทดสอบรันจริง';
+const STEPS = ['ตามบิลกับเจ้าของบ้าน', 'ได้รับบิลและลงเว็บแล้ว', 'ตั้งเบิกแล้ว', 'ได้รับเงินแล้ว', 'จ่ายบิลและส่งหลักฐานครบ'];
+const room = (no, project, unit, extra = {}) => ({ no, project, unit, status: 'ทำสัญญาแล้ว', type: '3 ห้องนอน 2 ห้องน้ำ', rent: 400000, start: '01/01/2026', end: '31/12/2026', agent: 'A', ...extra });
+const ROOMS = [room(1, 'Summer 64', '4/7'), room(2, 'Summer 64', '5/7', { type: '2 ห้องนอน 1 ห้องน้ำ', rent: 250000 }), room(3, 'Summer 64', '6/1', { status: 'รอทำสัญญา' }), room(4, 'Allium <Tower> ชื่อยาวมากๆ เพื่อทดสอบการตัดบรรทัดในกล่อง', '4B')];
+const emp = (roomNo, name, employeeId) => ({ roomNo, name, employeeId, company: 'EC 88s', nickname: 'น', englishName: '', centralId: '' });
+const PEOPLE = [emp(1, 'สมชาย ใจดี', 'G1'), emp(1, '=HYPERLINK("x")', 'G2'), emp(4, 'สมหญิง', 'G3'), emp(null, 'อยู่ปอยเปต', 'G4')];
+const rec = (no, cat, period, amount, status, extra = {}) => ({ no, cat, period, amount: String(amount), status, note: '', kind: '', ...extra });
+const FLOW = [
+    rec(1, 'water', '2026-10', 111, 'จ่ายบิลและส่งหลักฐานครบ'), rec(1, 'water', '2026-11', 2000, 'ตั้งเบิกแล้ว'),
+    rec(2, 'water', '2026-11', 500, 'ได้รับเงินแล้ว'), rec(1, 'water', '2026-12', 999, 'ได้รับบิลและลงเว็บแล้ว'),   // ยังไม่ตั้งเบิก = ไม่นับ
+    rec(1, 'other', '2026-11', 15000, 'ตั้งเบิกแล้ว', { note: 'ค่าส่วนกลาง พ.ย.' }), rec(1, 'other2', '2026-11', '7,990', 'ตั้งเบิกแล้ว', { kind: 'internet' })
+];
+
+let shared = null;
+const env = () => shared ||= (async () => ({ browser: await chromium.launch({ executablePath: EDGE, headless: true }), ...(await startStaticServer()) }))();
+test.after(async () => { if (!shared) return; const { browser, server } = await shared; await browser.close(); server.close(); });
+
+async function start(size, { failExpenses = false, edit = true } = {}) {
+    const { browser, origin } = await env();
+    const s = await newSession(browser, size);
+    s.cancelled = []; s.puts = []; s.failPut = false;
+    const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' };
+    const perms = { SearchData: true, ManageAccommodation: true, EditAccommodation: edit };
+    await s.context.route(`${API_ORIGIN}/**`, route => {
+        const req = route.request(), url = new URL(req.url());
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+        const json = (body, status = 200) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        if (url.pathname === '/api/session') return json({ success: true, user: { username: 'u', name: 'ผู้ใช้', role: edit ? 'ADMIN' : 'USER' }, permissions: perms, csrfToken: 't' });
+        if (url.pathname === '/api/accommodation-rooms/overview') return json({ success: true, at: new Date().toISOString(), rooms: ROOMS, employeeDirectory: PEOPLE, counts: {}, issues: [], unmatched: [] });
+        if (url.pathname === '/api/accommodation-rooms/expenses') return failExpenses ? json({ success: false, message: 'ชีตไม่ตอบ' }, 502) : json({ success: true, month: '2026-12', flowSteps: STEPS, flow: FLOW, records: [], units: [], flowReq: [], history: { rows: [] }, cats: {} });
+        if (url.pathname === '/api/accommodation-rooms/cancelled') {
+            if (req.method() === 'GET') return json({ success: true, units: s.cancelled });
+            const body = req.postDataJSON(); s.puts.push([req.method(), body]);
+            if (s.failPut) return json({ success: false, message: 'บันทึกไม่ได้' }, 500);
+            if (req.method() === 'PUT') s.cancelled = body.units.map(u => ({ ...u, key: (u.project + '|' + u.unit).normalize('NFKC').toLowerCase().replace(/[()\s]+/g, ''), id: (u.project + '|' + u.unit).normalize('NFKC').toLowerCase().replace(/[()\s]+/g, '') + '|' + u.no, date: body.date, note: body.note, by: 'u' }));
+            else s.cancelled = s.cancelled.filter(x => !body.keys.includes(x.id));
+            return json({ success: true, units: s.cancelled });
+        }
+        return json({ success: true });
+    });
+    await s.page.goto(origin + '/accommodation.html');
+    await s.page.waitForSelector('.dx-hub-card', { timeout: 25000 });
+    await goto(s.page, 'houses');
+    await s.page.locator('[data-sub-open="houses-buildings"]').click();
+    await s.page.locator('#buildingSummary .bs-tile').first().waitFor();
+    return s;
+}
+const tile = (page, key) => page.locator(`[data-tile="${key}"] b`).textContent();
+const card = (page, name) => page.locator('.bs-card', { has: page.locator(`h3:text-is("${name}")`) });
+const overflow = page => page.evaluate(() => [...document.querySelectorAll('#buildingSummary *')].filter(e => e.offsetParent && e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map(e => e.className).slice(0, 5));
+
+for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], ['มือถือ', { width: 390, height: 800 }]]) {
+    test(`สรุปรายตึก (${name}): ตัวเลขสรุป + กล่องตึก + รายห้อง`, { skip }, async () => {
+        const s = await start(size);
+        try {
+            const { page } = s;
+            assert.deepEqual([await tile(page, 'buildings'), await tile(page, 'employees'), await tile(page, 'vacant')], ['2', '3', '1']);
+            const c = card(page, 'Summer 64');
+            assert.match(await c.locator('.bs-types').textContent(), /3 ห้องนอน 2 ห้องน้ำ × 2.*2 ห้องนอน 1 ห้องน้ำ × 1/);
+            assert.match(await c.locator('.bs-rent b').textContent(), /650,000/);
+            assert.match(await c.locator('[data-bill="water"] b').textContent(), /^2,500$/, 'งวดล่าสุดที่ตั้งเบิกแล้ว (ไม่นับ ต.ค. และบิลที่ยังไม่ตั้งเบิก)');
+            assert.match(await c.locator('[data-bill="common"] b').textContent(), /15,000/);
+            assert.match(await c.locator('[data-bill="other"] b').textContent(), /7,990/);
+            assert.match(await c.locator('[data-bill="electric"] em').textContent(), /ยังไม่มีบิลมา/);
+            assert.match(await c.locator('.bs-sum b').textContent(), /25,490/);
+            await c.locator('[data-bs-toggle]').click();
+            assert.equal(await c.locator('.bs-unit').count(), 3);
+            assert.match(await c.locator('.bs-unit').first().textContent(), /สมชาย ใจดี/);
+            assert.deepEqual(await overflow(page), [], 'ไม่ล้นจอ');
+            await c.locator('[data-bs-toggle]').click();
+            assert.equal(await c.locator('.bs-unit').count(), 0);
+            if (process.env.BS_SHOT) await page.screenshot({ path: `${process.env.BS_SHOT}/bs-${size.width}.png` });
+            assert.deepEqual(s.problems, []);
+        } finally { await s.context.close(); }
+    });
+
+    test(`สรุปรายตึก (${name}): ยกเลิกเช่า → หน้าบ้านที่ยกเลิก → กู้คืน · บันทึกไม่ได้แจ้งในกล่อง`, { skip }, async () => {
+        const s = await start(size);
+        try {
+            const { page } = s;
+            await card(page, 'Summer 64').locator('[data-bs-cancel]').click();
+            const dlg = page.locator('dialog.bs-dialog');
+            assert.equal(await dlg.locator('[name="unit"]').count(), 3);
+            if (process.env.BS_SHOT) await page.screenshot({ path: `${process.env.BS_SHOT}/bs-dlg-${size.width}.png` });
+            for (const box of await dlg.locator('[name="unit"]').all()) await box.uncheck();
+            await dlg.locator('[data-bs-confirm]').click();
+            assert.match(await dlg.locator('[data-bs-error]').textContent(), /อย่างน้อย 1/);
+            assert.equal(s.puts.length, 0);
+            for (const box of await dlg.locator('[name="unit"]').all()) await box.check();
+            s.failPut = true;
+            await dlg.locator('[data-bs-confirm]').click();
+            await page.waitForFunction(() => /บันทึกไม่ได้/.test(document.querySelector('[data-bs-error]')?.textContent || ''));
+            assert.equal(await dlg.evaluate(d => d.open), true);
+            s.failPut = false;
+            await dlg.locator('[name="note"]').fill('หมดสัญญา');
+            await dlg.locator('[data-bs-confirm]').click();
+            await page.waitForSelector('dialog.bs-dialog:not([open])', { state: 'attached' });
+            assert.equal(await card(page, 'Summer 64').count(), 0, 'กล่องตึกหายไป');
+            assert.equal(await tile(page, 'buildings'), '1');
+            await page.locator('[data-bs-view="cancelled"]').click();
+            assert.equal(await page.locator('.bs-card.is-gone').count(), 3);
+            assert.match(await page.locator('.bs-card.is-gone').first().textContent(), /หมดสัญญา/);
+            assert.deepEqual(await overflow(page), []);
+            if (process.env.BS_SHOT) await page.screenshot({ path: `${process.env.BS_SHOT}/bs-gone-${size.width}.png` });
+            page.on('dialog', d => d.accept());
+            await page.locator('[data-bs-restore]').first().click();
+            await page.waitForFunction(() => document.querySelectorAll('.bs-card.is-gone').length === 2);
+            await page.locator('[data-bs-view="main"]').click();
+            assert.equal(await card(page, 'Summer 64').count(), 1);
+            await page.locator('[data-bs-legacy]').click();
+            assert.equal(await page.locator('.accommodation-shell').isVisible(), true, 'มุมมองเดิมยังเปิดได้');
+        } finally { await s.context.close(); }
+    });
+}
+
+test('สรุปรายตึก: ดาวน์โหลดรายงาน CSV ได้จริง (ภาษาไทย · กันสูตรแฝง · ยอดตรงกับหน้า)', { skip }, async () => {
+    const s = await start({ width: 1440, height: 900 });
+    try {
+        const [download] = await Promise.all([s.page.waitForEvent('download'), s.page.locator('[data-bs-download]').click()]);
+        assert.match(download.suggestedFilename(), /^รายงานสรุปรายตึก \d{4}-\d{2}-\d{2}\.csv$/);
+        const text = fs.readFileSync(await download.path(), 'utf8');
+        assert.equal(text.charCodeAt(0), 0xFEFF);
+        assert.match(text, /ตึกทั้งหมด,2\r\n/); assert.match(text, /ห้องว่าง,1\r\n/);
+        assert.ok(text.includes('Summer 64,"=""4/7""",ทำสัญญาแล้ว'), 'เลขยูนิตไม่ถูก Excel แปลงเป็นวันที่'); assert.match(text, /ยังไม่มีบิลมา/);
+        assert.doesNotMatch(text, /(^|,)=HYPERLINK/m);
+        assert.match(text, /2000,/);
+    } finally { await s.context.close(); }
+});
+
+test('สรุปรายตึก: บิลโหลดไม่สำเร็จ → บอกว่าโหลดไม่สำเร็จ (ไม่ใช่ "ยังไม่มีบิล") และปิดปุ่มดาวน์โหลด · ไม่มีสิทธิ์แก้ → ไม่มีปุ่มยกเลิกเช่า', { skip }, async () => {
+    const s = await start({ width: 1440, height: 900 }, { failExpenses: true, edit: false });
+    try {
+        assert.match(await s.page.locator('.bs-alert').textContent(), /ชีตไม่ตอบ/);
+        assert.match(await s.page.locator('[data-bill="water"] em').first().textContent(), /โหลดบิลไม่สำเร็จ/);
+        assert.equal(await s.page.locator('[data-bs-download]').isDisabled(), true);
+        assert.equal(await s.page.locator('[data-bs-cancel]').count(), 0);
+    } finally { await s.context.close(); }
+});
+
+test('สรุปรายตึก: ยูนิตซ้ำ/ปล่อยเช่าใหม่ไม่หาย · แถวทะเบียนที่เขียนว่ายกเลิกไม่กลบแถวใหม่', { skip }, async () => {
+    const s = await start({ width: 1440, height: 900 });
+    try {
+        const out = await s.page.evaluate(() => {
+            const M = window.AccBuildingsModel, r = (no, unit, status, start) => ({ no, project: 'A', unit, status, start, rent: 1 });
+            const rooms = [r(1, '1/1', 'ยกเลิกเช่า', '1'), r(2, '1/1', 'ทำสัญญาแล้ว', '2'), r(3, '2/2', 'ทำสัญญาแล้ว', '3'), r(4, '2/2', 'ทำสัญญาแล้ว', '3'), r(6, '3/3', 'ทำสัญญาแล้ว', 'NEW'), r(8, '4/4', 'ทำสัญญาแล้ว', 'S')];
+            const c = (no, unit, start) => ({ id: M.unitKey('A', unit) + '|' + no, key: M.unitKey('A', unit), no, project: 'A', unit, start, date: '2026-01-01' });
+            const m = M.build({ rooms, employeeDirectory: [] }, null, [c(3, '2/2', '3'), c(5, '3/3', 'OLD'), c(7, '4/4', 'S')]);
+            return m.buildings.flatMap(b => b.units.map(u => u.no));
+        });
+        assert.deepEqual(out.sort(), [2, 4, 6], '2 = แถวใหม่ของยูนิตที่เคยยกเลิก · 4 = แถวซ้ำที่ไม่ได้ยกเลิก · 6 = สัญญาใหม่ · 8 = ลำดับเลื่อน ยังถือว่ายกเลิก');
+    } finally { await s.context.close(); }
+});

@@ -1,0 +1,58 @@
+/* หน้า "สรุปรายตึก" */
+.bs { display: grid; gap: 14px; min-width: 0; overflow-wrap: anywhere; color: #102a43; min-height: 40px; }
+.bs h2, .bs h3, .bs h4, .bs p, .bs ul, .bs dl, .bs dd { margin: 0; padding: 0; }
+.bs-tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.bs-tile { display: grid; gap: 4px; align-content: start; padding: 16px 18px; border-radius: 16px; background: #fff; border: 2px solid #0f766e; }
+.bs-tile span { font-size: 18px; font-weight: 700; }
+.bs-tile b { font-size: 52px; line-height: 1.05; font-weight: 800; color: #0f766e; }
+.bs-tile small { color: #64748b; font-size: 13px; }
+.bs-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bs-btn { min-height: 40px; padding: 8px 14px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: #102a43; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.bs-btn.sm { min-height: 34px; padding: 5px 10px; font-size: 13px; }
+.bs-btn.primary { background: #0f766e; border-color: #0f766e; color: #fff; }
+.bs-btn.danger { color: #b91c1c; border-color: #fecaca; }
+.bs-btn:disabled { opacity: .5; cursor: not-allowed; }
+.bs-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); align-items: start; }
+.bs-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; padding: 14px; border-radius: 16px; background: #fff; border: 1px solid #dbe4e8; min-width: 0; }
+.bs-card.is-gone { background: #f8fafc; }
+.bs-card > header, .bs-unit > header { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.bs-card h3 { font-size: 17px; }
+.bs-card h4 { font-size: 13px; color: #475569; }
+.bs-types { display: flex; flex-wrap: wrap; gap: 6px; }
+.bs-types span { padding: 3px 9px; border-radius: 999px; background: #e6f4f1; color: #0f766e; font-size: 13px; font-weight: 700; }
+.bs-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bs-counts div { border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px 8px; }
+.bs-counts dt { font-size: 12px; color: #64748b; }
+.bs-counts dd { font-size: 22px; font-weight: 800; }
+.bs-rent, .bs-sum { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.bs-rent b { font-size: 20px; color: #0f766e; white-space: nowrap; }
+.bs-sum { border-top: 2px solid #e2e8f0; padding-top: 6px; font-weight: 800; }
+.bs-bills { list-style: none; display: grid; gap: 4px; }
+.bs-bills li { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; border-bottom: 1px dashed #e2e8f0; padding-bottom: 4px; }
+.bs-bills li > span { min-width: 0; }
+.bs-bills small { display: block; font-size: 12px; color: #64748b; }
+.bs-bills b { white-space: nowrap; }
+.bs-bills em { font-style: normal; font-size: 13px; color: #94a3b8; white-space: nowrap; }
+.bs-units { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.bs-unit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; background: #f8fafc; }
+.bs-unit p { font-size: 13px; color: #475569; }
+.bs-badge { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #e2e8f0; }
+.bs-badge.is-ok { background: #dcfce7; color: #166534; }
+.bs-badge.is-vacant { background: #fef3c7; color: #92400e; }
+.bs-people { list-style: none; display: grid; gap: 4px; }
+.bs-people li small { display: block; font-size: 12px; color: #64748b; }
+.bs-none { color: #94a3b8; }
+.bs-note { font-size: 13px; color: #64748b; }
+.bs-warn { color: #b45309; font-weight: 700; font-size: 13px; }
+.bs-alert { padding: 10px 12px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+.bs-msg { padding: 10px 12px; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-weight: 700; }
+.bs-dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; border: 0; border-radius: 16px; padding: 16px; overflow-wrap: anywhere; box-sizing: border-box; }
+.bs-dialog::backdrop { background: rgba(15, 23, 42, .5); }
+.bs-dialog form, .bs-dialog label { display: grid; gap: 8px; }
+.bs-dialog h3, .bs-dialog p { margin: 0; }
+.bs-dialog input[type="date"], .bs-dialog textarea { width: 100%; box-sizing: border-box; min-height: 40px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+.bs-checks { display: grid; gap: 6px; max-height: 30vh; overflow: auto; }
+.bs-dialog .bs-checks label { display: flex; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: center; flex-wrap: wrap; min-height: 32px; margin: 0; }
+.bs-dialog .bs-checks input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; padding: 0; }
+.bs-checks em { font-style: normal; color: #b45309; font-size: 13px; }
+.accommodation-shell[hidden] { display: none !important; }

@@ -32,7 +32,7 @@
             ['houses-all', '🏘️', 'ภาพรวมห้องพักทั้งหมด', 'ทะเบียนห้องและผู้พักของทุกยูนิต'],
             ['houses-lease', '📄', 'สัญญาเช่า (รายปี)', 'วันหมดสัญญา · แจ้งยกเลิกล่วงหน้า 3 เดือน'],
             ['houses-people', '👥', 'พนักงานและผู้พัก', 'ค้นหาพนักงาน · ตรวจกับส่วนกลางและอินเทอร์เน็ต'],
-            ['houses-buildings', '🏢', 'สรุปรายตึก', 'จำนวนชั้น / ห้อง / พนักงานของแต่ละตึก']
+            ['houses-buildings', '🏢', 'สรุปรายตึก', 'ห้องว่าง · ค่าเช่า · บิล · ผู้พักของแต่ละตึก']
         ],
         sourcing: stages.list.map(s => [s.id, s.icon, s.label, s.desc]),
         overview: [
@@ -59,7 +59,7 @@
         subPage('houses-all', 'ภาพรวมห้องพักทั้งหมด', [$('roomOverview')]),
         subPage('houses-lease', 'สัญญาเช่า (รายปี)', [$('roomLease')]),
         subPage('houses-people', 'พนักงานและผู้พัก', [$('asStats'), head.querySelector('.as-filters'), head.querySelector('.as-toolbar'), $('asResults'), $('roomChecks')], true),
-        subPage('houses-buildings', 'สรุปรายตึก', [document.querySelector('.accommodation-shell')], true)
+        subPage('houses-buildings', 'สรุปรายตึก', [$('buildingSummary'), document.querySelector('.accommodation-shell')], true)
     ];
     // ลำดับ = ลำดับกล่องบนหน้าโถง
     const TABS = [
