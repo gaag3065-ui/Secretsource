@@ -56,3 +56,5 @@
 .bs-dialog .bs-checks input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; padding: 0; }
 .bs-checks em { font-style: normal; color: #b45309; font-size: 13px; }
 .accommodation-shell[hidden] { display: none !important; }
+/* หน้านี้ไม่ตรึงแถบ "← กลับบ้านพัก / สรุปรายตึก" ไว้บนจอ */
+.accommodation-layout[data-sub="houses-buildings"] .dx-pagebar { position: static; }

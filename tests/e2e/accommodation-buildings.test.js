@@ -114,8 +114,8 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             await page.waitForFunction(() => document.querySelectorAll('.bs-card.is-gone').length === 2);
             await page.locator('[data-bs-view="main"]').click();
             assert.equal(await card(page, 'Summer 64').count(), 1);
-            await page.locator('[data-bs-legacy]').click();
-            assert.equal(await page.locator('.accommodation-shell').isVisible(), true, 'มุมมองเดิมยังเปิดได้');
+            assert.equal(await page.locator('[data-bs-legacy]').count(), 0, 'ไม่มีปุ่มมุมมองเดิมแล้ว');
+            assert.equal(await page.locator('.accommodation-shell').isVisible(), false);
         } finally { await s.context.close(); }
     });
 }
@@ -186,3 +186,41 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         } finally { await s.context.close(); }
     });
 }
+for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], ['มือถือ', { width: 390, height: 800 }]]) {
+    test(`สรุปรายตึก (${name}): รายชื่อไม่ซ้ำข้อมูลด้านบน · หลายยูนิตแยกยอด · แถบบนไม่ตรึง`, { skip }, async () => {
+        const s = await start(size);
+        try {
+            const { page } = s;
+            assert.equal(await page.locator('#dxBar').evaluate(e => getComputedStyle(e).position), 'static');
+            const one = card(page, 'Allium <Tower> ชื่อยาวมากๆ เพื่อทดสอบการตัดบรรทัดในกล่อง'), many = card(page, 'Summer 64');
+            assert.doesNotMatch(await one.textContent(), /รวมทุกยูนิต/);
+            assert.equal((await one.locator('[data-bs-toggle]').textContent()).trim(), '▼ ดูรายชื่อพนักงาน');
+            await one.locator('[data-bs-toggle]').click();
+            const only = one.locator('.bs-unit');
+            assert.match(await only.textContent(), /ห้อง 4B.*G3 · สมหญิง/s);
+            assert.equal(await only.locator('.bs-bills, .bs-badge, h4').count(), 0, 'ยูนิตเดียว: ไม่โชว์บิล/สถานะซ้ำ');
+            assert.doesNotMatch(await only.textContent(), /ค่าเช่า|ห้องนอน/);
+            assert.match(await many.locator('.bs-rent span').textContent(), /รวมทุกยูนิต/);
+            assert.match(await many.locator(':scope > .bs-sum span').textContent(), /^รวมทุกยูนิต$/);
+            await many.locator('[data-bs-toggle]').click();
+            const u1 = many.locator('.bs-unit', { hasText: 'ห้อง 4/7' }), u2 = many.locator('.bs-unit', { hasText: 'ห้อง 5/7' });
+            assert.match(await u1.locator('[data-bill="water"] b').textContent(), /^2,000$/);
+            assert.match(await u2.locator('[data-bill="water"] b').textContent(), /^500$/);
+            assert.match(await u2.textContent(), /HR ยังไม่จัดพนักงานลง/);
+            assert.match(await u2.locator('.bs-sum b').textContent(), /^500$/);
+            assert.doesNotMatch(await page.locator('#buildingSummary').textContent(), /ไม่มีพนักงานในไฟล์/);
+            assert.deepEqual(await overflow(page), [], 'ไม่ล้นจอ');
+            if (process.env.BS_SHOT) { await many.screenshot({ path: `${process.env.BS_SHOT}/bs-many-${size.width}.png` }); await one.screenshot({ path: `${process.env.BS_SHOT}/bs-one-${size.width}.png` }); }
+            assert.deepEqual(s.problems, []);
+        } finally { await s.context.close(); }
+    });
+}
+test('สรุปรายตึก: ยูนิตเดียวที่ยังไม่ทำสัญญา ยังเห็นค่าเช่าและสถานะ', { skip }, async () => {
+    const s = await start({ width: 390, height: 800 }, { rooms: [{ ...ROOMS[2], no: 9, project: 'Luna', rent: 250000 }] });
+    try {
+        const c = card(s.page, 'Luna');
+        assert.match(await c.locator('.bs-rent b').textContent(), /250,000/);
+        assert.match(await c.textContent(), /สถานะ: รอทำสัญญา/);
+        assert.deepEqual(s.problems, []);
+    } finally { await s.context.close(); }
+});

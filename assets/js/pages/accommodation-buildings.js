@@ -41,30 +41,33 @@
         return `<li data-bill="${type}"><span>${label}<small>${esc(M.periodText(b))}${names ? ' · ' + esc(names) : ''}</small></span><b>${num(b.amount)}</b></li>`;
     }).join('');
 
-    const person = e => `<li><b>${esc(e.name || e.englishName || '-')}</b><small>${esc([e.nickname, e.company, e.employeeId || e.centralId].filter(Boolean).join(' · '))}</small></li>`;
-    const pendingPerson = e => `<li><b>${esc(e.name || e.englishName || '-')}</b><small>${esc([e.nickname, e.company, e.employeeId || e.centralId].filter(Boolean).join(' · '))}</small><small>ลงไว้ว่า: ${esc([e.building, e.floor, e.room].filter(Boolean).join(' · '))}</small></li>`;
+    const person = e => `<li><b>${esc(e.employeeId || e.centralId || '-')} · ${esc(e.name || e.englishName || '-')}</b><small>${esc([e.nickname, e.company].filter(Boolean).join(' · '))}</small></li>`;
+    const pendingPerson = e => person(e).replace('</li>', `<small>ลงไว้ว่า: ${esc([e.building, e.floor, e.room].filter(Boolean).join(' · '))}</small></li>`);
     const badge = u => u.status !== 'ทำสัญญาแล้ว' ? ['is-wait', u.status] : u.people.length ? ['is-ok', `มีผู้พัก ${u.people.length} คน`] : u.pending.length ? ['is-wait', 'รอตรวจ'] : ['is-vacant', 'ว่าง'];
-    const peopleHtml = u => `${u.people.length ? `<ul class="bs-people">${u.people.map(person).join('')}</ul>` : u.pending.length ? '' : '<p class="bs-none">ไม่มีพนักงานในไฟล์ DataBase</p>'}
+    const peopleHtml = u => `${u.people.length ? `<ul class="bs-people">${u.people.map(person).join('')}</ul>` : u.pending.length ? '' : '<p class="bs-none">HR ยังไม่จัดพนักงานลง</p>'}
         ${u.pending.length ? `<p class="bs-warn">อาจอยู่ห้องนี้ ${u.pending.length} คน — ยูนิตใน DataBase ไม่ตรงกับทะเบียน (แก้ได้ที่ <a href="hr-housing.html" target="_blank" rel="noopener">หน้า HR ที่พักพนักงาน</a>)</p><ul class="bs-people" data-pending>${u.pending.map(pendingPerson).join('')}</ul>` : ''}`;
-    const unitHtml = u => `<article class="bs-unit" data-unit="${esc(u.key)}">
-        <header><b>ห้อง ${esc(u.unit || '-')}</b><span class="bs-badge ${badge(u)[0]}">${esc(badge(u)[1])}</span></header>
-        <p>${esc(u.type || 'ไม่ระบุประเภทห้อง')} · ค่าเช่า ${u.rent ? 'LKR ' + num(u.rent) + ' / เดือน' : 'ไม่ระบุ'}</p>
+    const sumHtml = (bills, total, label) => Object.keys(bills).length && !state.errors.rx && state.rx ? `<div class="bs-sum"><span>${label}</span><b>${num(total)}</b></div>` : '';
+    // ตึกที่มียูนิตเดียว: กล่องด้านบนบอกค่าเช่า/บิลครบแล้ว ในรายชื่อจึงเหลือแค่เลขห้องกับพนักงาน · หลายยูนิต: แยกยอดของแต่ละยูนิตให้ดู
+    const unitHtml = (u, multi) => `<article class="bs-unit" data-unit="${esc(u.key)}">
+        <header><b>ห้อง ${esc(u.unit || '-')}</b>${multi ? `<span class="bs-badge ${badge(u)[0]}">${esc(badge(u)[1])}</span>` : ''}</header>
+        ${multi ? `<p>${esc(u.type || 'ไม่ระบุประเภทห้อง')} · ค่าเช่า ${u.rent ? 'LKR ' + num(u.rent) + ' / เดือน' : 'ไม่ระบุ'}</p>` : ''}
         ${peopleHtml(u)}
-        <ul class="bs-bills">${billRows(u.bills)}</ul></article>`;
+        ${multi ? `<h4>บิลของยูนิตนี้ (LKR)</h4><ul class="bs-bills">${billRows(u.bills)}</ul>${sumHtml(u.bills, M.billTotal(u.bills), 'รวมยูนิตนี้')}` : ''}</article>`;
 
     const cardHtml = b => {
-        const open = state.open.has(b.key);
+        const open = state.open.has(b.key), multi = b.units.length > 1, all = multi ? 'รวมทุกยูนิต' : '';
         return `<article class="bs-card" data-building="${esc(b.key)}">
             <header><h3>${esc(b.name)}</h3>${state.canEdit ? `<button type="button" class="bs-btn sm danger" data-bs-cancel="${esc(b.key)}">ยกเลิกเช่า</button>` : ''}</header>
             <div class="bs-types">${b.types.map(([t, n]) => `<span>${esc(t)} × ${n}</span>`).join('')}</div>
             <dl class="bs-counts"><div><dt>ยูนิต</dt><dd>${b.units.length}</dd></div><div><dt>พนักงาน</dt><dd>${b.employees}</dd></div><div><dt>ห้องว่าง</dt><dd>${b.vacant}</dd></div></dl>
             ${b.review ? `<p class="bs-warn" data-review>รอตรวจ ${b.review} ยูนิต — มีพนักงานลงชื่อที่พักนี้แต่ยูนิตไม่ตรง (ไม่นับเป็นห้องว่าง)</p>` : ''}
             ${b.units.length > b.contracted ? `<p class="bs-note">ยังไม่ทำสัญญา ${b.units.length - b.contracted} ยูนิต</p>` : ''}
-            <div class="bs-rent"><span>ค่าเช่าต่อเดือน</span><b>LKR ${num(b.rent)}</b></div>
-            <h4>บิลปัจจุบันที่ตั้งเบิกแล้ว (LKR)</h4><ul class="bs-bills">${billRows(b.bills)}</ul>
-            ${Object.keys(b.bills).length && !state.errors.rx ? `<div class="bs-sum"><span>รวม</span><b>${num(b.total)}</b></div>` : ''}
-            <button type="button" class="bs-btn sm" data-bs-toggle="${esc(b.key)}" aria-expanded="${open}">${open ? '▲ ซ่อนรายห้อง' : '▼ ดูรายห้องและพนักงาน'}</button>
-            ${open ? `<div class="bs-units">${b.units.map(unitHtml).join('')}</div>` : ''}</article>`;
+            <div class="bs-rent"><span>ค่าเช่าต่อเดือน${all ? ` (${all})` : ''}</span><b>${b.contracted ? 'LKR ' + num(b.rent) : !multi && b.units[0].rent ? 'LKR ' + num(b.units[0].rent) : '-'}</b></div>
+            ${!multi && !b.contracted ? `<p class="bs-note">สถานะ: ${esc(b.units[0].status || '-')}</p>` : ''}
+            <h4>บิลปัจจุบันที่ตั้งเบิกแล้ว (LKR)${all ? ` · ${all}` : ''}</h4><ul class="bs-bills">${billRows(b.bills)}</ul>
+            ${sumHtml(b.bills, b.total, all || 'รวม')}
+            <button type="button" class="bs-btn sm" data-bs-toggle="${esc(b.key)}" aria-expanded="${open}">${open ? '▲ ซ่อนรายชื่อ' : multi ? '▼ ดูรายชื่อพนักงานและยอดแต่ละยูนิต' : '▼ ดูรายชื่อพนักงาน'}</button>
+            ${open ? `<div class="bs-units">${b.units.map(u => unitHtml(u, multi)).join('')}</div>` : ''}</article>`;
     };
 
     const cancelledHtml = m => `<div class="bs-bar"><button type="button" class="bs-btn" data-bs-view="main">← กลับสรุปรายตึก</button><h2>บ้านที่ยกเลิกไปแล้ว (${m.cancelled.length})</h2></div>
@@ -86,7 +89,6 @@
                 <button type="button" class="bs-btn primary" data-bs-download ${state.errors.rx || !state.rx ? 'disabled' : ''}>⬇ ดาวน์โหลดรายงาน (Excel/CSV)</button>
                 <button type="button" class="bs-btn" data-bs-reload ${state.loading ? 'disabled' : ''}>${state.loading ? 'กำลังโหลด…' : '↻ รีเฟรช'}</button>
                 <button type="button" class="bs-btn sm" data-bs-view="cancelled">บ้านที่ยกเลิกแล้ว (${m.cancelled.length})</button>
-                <button type="button" class="bs-btn sm" data-bs-legacy>${shell()?.hidden === false ? 'ซ่อนมุมมองเดิม' : 'มุมมองเดิม (ตึก PP / GE)'}</button>
             </div>
             <div class="bs-grid">${m.buildings.map(cardHtml).join('') || '<p class="bs-none">ยังไม่มีตึกในทะเบียน</p>'}</div>`;
     }
@@ -144,9 +146,8 @@
         if (d.bsRestore !== undefined) return restore(d.bsRestore);
         if ('bsReload' in d) { state.msg = ''; return load(); }
         if ('bsDownload' in d) { const m = model(); if (m) window.AccBuildingsReport.download(m, today()); return; }
-        if ('bsLegacy' in d && shell()) { shell().hidden = !shell().hidden; t.textContent = shell().hidden ? 'มุมมองเดิม (ตึก PP / GE)' : 'ซ่อนมุมมองเดิม'; if (!shell().hidden) shell().scrollIntoView({ block: 'start' }); }
     });
-    if (shell()) shell().hidden = true;
+    if (shell()) shell().hidden = true;   // รายการตึกแบบเดิมเลิกใช้บนหน้านี้แล้ว
     // โหลดเมื่อผู้ใช้เปิดหน้านี้ (ข้อมูลเก่ากว่า 1 นาทีโหลดใหม่)
     new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting) && Date.now() - state.at > 60 * 1000) load(); }).observe(root);
 })();
