@@ -68,7 +68,8 @@
             const key = unitKey(room.project, room.unit);
             const entry = entryFor(room, key);
             if (entry) { entry.employees.push(...(people.get(room.no) || [])); continue; }
-            const unit = { ...room, key: key + '|' + room.no, people: people.get(room.no) || [], bills: unitBills(byNo.get(room.no) || []) };
+            // "รอตรวจ" = DataBase ลงชื่อที่พักนี้ไว้ แต่ยูนิตไม่ตรงกับทะเบียน (หลังบ้านส่งมาใน room.review) — อาจอยู่ห้องนี้ จึงยังไม่นับว่าว่าง
+            const unit = { ...room, key: key + '|' + room.no, people: people.get(room.no) || [], pending: (room.review || []).filter(x => x.kind === 'unit'), bills: unitBills(byNo.get(room.no) || []) };
             // สถานะในทะเบียนที่เขียนว่า "ยกเลิก…" = ยกเลิกไปแล้ว (แก้กลับได้ที่ทะเบียน)
             if (/ยกเลิก/.test(room.status || '')) gone.push({ id: unit.key, key, no: room.no, project: room.project, unit: room.unit, type: room.type, rent: room.rent, start: room.start, end: room.end, agent: room.agent, date: '', note: `สถานะในทะเบียน: ${room.status}`, by: '', source: 'register', employees: unit.people });
             else active.push(unit);
@@ -80,13 +81,14 @@
             const contracted = units.filter(u => u.status === CONTRACTED);
             const types = new Map(); units.forEach(u => types.set(u.type || 'ไม่ระบุประเภทห้อง', (types.get(u.type || 'ไม่ระบุประเภทห้อง') || 0) + 1));
             const bills = mergeBills(units.map(u => u.bills));
-            return { key, name: units[0].project, units, contracted: contracted.length, vacant: contracted.filter(u => !u.people.length).length,
+            const empty = contracted.filter(u => !u.people.length);
+            return { key, name: units[0].project, units, contracted: contracted.length, vacant: empty.filter(u => !u.pending.length).length, review: empty.filter(u => u.pending.length).length,
                 employees: units.reduce((n, u) => n + u.people.length, 0), rent: contracted.reduce((n, u) => n + (u.rent || 0), 0), types: [...types.entries()], bills, total: billTotal(bills) };
         }).sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }));
         const sum = f => buildings.reduce((n, b) => n + f(b), 0);
         const employees = sum(b => b.employees);
         return { buildings, cancelled: gone.sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.project.localeCompare(b.project)),
-            totals: { buildings: buildings.length, contractedBuildings: buildings.filter(b => b.contracted).length, units: sum(b => b.units.length), contracted: sum(b => b.contracted), vacant: sum(b => b.vacant),
+            totals: { buildings: buildings.length, contractedBuildings: buildings.filter(b => b.contracted).length, units: sum(b => b.units.length), contracted: sum(b => b.contracted), vacant: sum(b => b.vacant), review: sum(b => b.review),
                 employees, onWork: (ro.employeeDirectory || []).length, outside: (ro.employeeDirectory || []).filter(e => !e.roomNo).length, rent: sum(b => b.rent), bills: Math.round(sum(b => b.total) * 100) / 100 } };
     }
     window.AccBuildingsModel = { build, unitKey, BILLS, billTotal, periodText };

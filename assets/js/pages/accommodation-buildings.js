@@ -42,10 +42,14 @@
     }).join('');
 
     const person = e => `<li><b>${esc(e.name || e.englishName || '-')}</b><small>${esc([e.nickname, e.company, e.employeeId || e.centralId].filter(Boolean).join(' · '))}</small></li>`;
+    const pendingPerson = e => `<li><b>${esc(e.name || e.englishName || '-')}</b><small>${esc([e.nickname, e.company, e.employeeId || e.centralId].filter(Boolean).join(' · '))}</small><small>ลงไว้ว่า: ${esc([e.building, e.floor, e.room].filter(Boolean).join(' · '))}</small></li>`;
+    const badge = u => u.status !== 'ทำสัญญาแล้ว' ? ['is-wait', u.status] : u.people.length ? ['is-ok', `มีผู้พัก ${u.people.length} คน`] : u.pending.length ? ['is-wait', 'รอตรวจ'] : ['is-vacant', 'ว่าง'];
+    const peopleHtml = u => `${u.people.length ? `<ul class="bs-people">${u.people.map(person).join('')}</ul>` : u.pending.length ? '' : '<p class="bs-none">ไม่มีพนักงานในไฟล์ DataBase</p>'}
+        ${u.pending.length ? `<p class="bs-warn">อาจอยู่ห้องนี้ ${u.pending.length} คน — ยูนิตใน DataBase ไม่ตรงกับทะเบียน (แก้ได้ที่ <a href="hr-housing.html" target="_blank" rel="noopener">หน้า HR ที่พักพนักงาน</a>)</p><ul class="bs-people" data-pending>${u.pending.map(pendingPerson).join('')}</ul>` : ''}`;
     const unitHtml = u => `<article class="bs-unit" data-unit="${esc(u.key)}">
-        <header><b>ห้อง ${esc(u.unit || '-')}</b><span class="bs-badge ${u.status === 'ทำสัญญาแล้ว' ? (u.people.length ? 'is-ok' : 'is-vacant') : 'is-wait'}">${esc(u.status !== 'ทำสัญญาแล้ว' ? u.status : u.people.length ? `มีผู้พัก ${u.people.length} คน` : 'ว่าง')}</span></header>
+        <header><b>ห้อง ${esc(u.unit || '-')}</b><span class="bs-badge ${badge(u)[0]}">${esc(badge(u)[1])}</span></header>
         <p>${esc(u.type || 'ไม่ระบุประเภทห้อง')} · ค่าเช่า ${u.rent ? 'LKR ' + num(u.rent) + ' / เดือน' : 'ไม่ระบุ'}</p>
-        ${u.people.length ? `<ul class="bs-people">${u.people.map(person).join('')}</ul>` : '<p class="bs-none">ไม่มีพนักงานในไฟล์ DataBase</p>'}
+        ${peopleHtml(u)}
         <ul class="bs-bills">${billRows(u.bills)}</ul></article>`;
 
     const cardHtml = b => {
@@ -54,6 +58,7 @@
             <header><h3>${esc(b.name)}</h3>${state.canEdit ? `<button type="button" class="bs-btn sm danger" data-bs-cancel="${esc(b.key)}">ยกเลิกเช่า</button>` : ''}</header>
             <div class="bs-types">${b.types.map(([t, n]) => `<span>${esc(t)} × ${n}</span>`).join('')}</div>
             <dl class="bs-counts"><div><dt>ยูนิต</dt><dd>${b.units.length}</dd></div><div><dt>พนักงาน</dt><dd>${b.employees}</dd></div><div><dt>ห้องว่าง</dt><dd>${b.vacant}</dd></div></dl>
+            ${b.review ? `<p class="bs-warn" data-review>รอตรวจ ${b.review} ยูนิต — มีพนักงานลงชื่อที่พักนี้แต่ยูนิตไม่ตรง (ไม่นับเป็นห้องว่าง)</p>` : ''}
             ${b.units.length > b.contracted ? `<p class="bs-note">ยังไม่ทำสัญญา ${b.units.length - b.contracted} ยูนิต</p>` : ''}
             <div class="bs-rent"><span>ค่าเช่าต่อเดือน</span><b>LKR ${num(b.rent)}</b></div>
             <h4>บิลปัจจุบันที่ตั้งเบิกแล้ว (LKR)</h4><ul class="bs-bills">${billRows(b.bills)}</ul>
@@ -75,7 +80,7 @@
         return `<div class="bs-tiles">
                 <div class="bs-tile" data-tile="buildings"><span>ตึกทั้งหมด</span><b>${num(t.buildings)}</b><small>ทำสัญญาแล้ว ${num(t.contractedBuildings)} ตึก · ${num(t.units)} ยูนิต</small></div>
                 <div class="bs-tile" data-tile="employees"><span>จำนวนพนักงานทั้งหมด</span><b>${num(t.employees)}</b><small>ในตึกตามทะเบียน · on work ทั้งบริษัท ${num(t.onWork)} คน (ไม่ได้อยู่ห้องในทะเบียน ${num(t.outside)})</small></div>
-                <div class="bs-tile" data-tile="vacant"><span>ห้องว่าง</span><b>${num(t.vacant)}</b><small>จากยูนิตที่ทำสัญญาแล้ว ${num(t.contracted)} · ไม่มีพนักงานใน DataBase</small></div>
+                <div class="bs-tile" data-tile="vacant"><span>ห้องว่าง</span><b>${num(t.vacant)}</b><small>จากยูนิตที่ทำสัญญาแล้ว ${num(t.contracted)} · ไม่มีพนักงานใน DataBase${t.review ? ` · อีก ${num(t.review)} ยูนิตรอตรวจชื่อ/ยูนิต` : ''}</small></div>
             </div>
             <div class="bs-bar">
                 <button type="button" class="bs-btn primary" data-bs-download ${state.errors.rx || !state.rx ? 'disabled' : ''}>⬇ ดาวน์โหลดรายงาน (Excel/CSV)</button>
@@ -100,7 +105,7 @@
     function askCancel(key) {
         const b = model()?.buildings.find(x => x.key === key); if (!b) return;
         dialog.innerHTML = `<form method="dialog"><h3>ยกเลิกเช่า — ${esc(b.name)}</h3><p>เลือกยูนิตที่ยกเลิก ระบบจะย้ายไปหน้า "บ้านที่ยกเลิกแล้ว" (กู้คืนได้ · ไม่แก้ทะเบียนในชีต)</p>
-            <div class="bs-checks">${b.units.map((u, i) => `<label><input type="checkbox" name="unit" value="${i}" checked> ห้อง ${esc(u.unit || '-')}${u.people.length ? ` <em>ยังมีพนักงาน ${u.people.length} คน</em>` : ''}</label>`).join('')}</div>
+            <div class="bs-checks">${b.units.map((u, i) => `<label><input type="checkbox" name="unit" value="${i}" checked> ห้อง ${esc(u.unit || '-')}${u.people.length ? ` <em>ยังมีพนักงาน ${u.people.length} คน</em>` : u.pending.length ? ` <em>อาจมีพนักงาน ${u.pending.length} คน (รอตรวจ)</em>` : ''}</label>`).join('')}</div>
             <label>วันที่ยกเลิกเช่า<input type="date" name="date" value="${today()}" required></label>
             <label>หมายเหตุ<textarea name="note" rows="2" maxlength="500"></textarea></label>
             <p class="bs-warn" data-bs-error hidden></p>

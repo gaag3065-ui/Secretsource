@@ -17,13 +17,13 @@
         const t = model.totals;
         const out = [
             ['รายงานสรุปรายตึก', `ข้อมูล ณ ${today}`], [],
-            ['ตึกทั้งหมด', t.buildings], ['ยูนิตทั้งหมด', t.units], ['ยูนิตที่ทำสัญญาแล้ว', t.contracted], ['ห้องว่าง', t.vacant], ['จำนวนพนักงานในตึกตามทะเบียน', t.employees],
+            ['ตึกทั้งหมด', t.buildings], ['ยูนิตทั้งหมด', t.units], ['ยูนิตที่ทำสัญญาแล้ว', t.contracted], ['ห้องว่าง', t.vacant], ['ยูนิตรอตรวจ (ยูนิตใน DataBase ไม่ตรงทะเบียน)', t.review], ['จำนวนพนักงานในตึกตามทะเบียน', t.employees],
             ['ค่าเช่ารวมต่อเดือน (LKR)', t.rent], ['ยอดบิลปัจจุบันที่ตั้งเบิกแล้วรวม (LKR)', t.bills], [],
-            ['ตึก', 'ยูนิต', 'สถานะ', 'ประเภทห้อง', 'ค่าเช่า/เดือน (LKR)', 'จำนวนพนักงาน', 'รายชื่อพนักงาน', ...M.BILLS.flatMap(([, label]) => [label, `งวด ${label}`]), 'รายการค่าส่วนกลาง/อื่นๆ', 'รวมบิลปัจจุบัน (LKR)']
+            ['ตึก', 'ยูนิต', 'สถานะ', 'ประเภทห้อง', 'ค่าเช่า/เดือน (LKR)', 'จำนวนพนักงาน', 'รายชื่อพนักงาน', ...M.BILLS.flatMap(([, label]) => [label, `งวด ${label}`]), 'รายการค่าส่วนกลาง/อื่นๆ', 'รวมบิลปัจจุบัน (LKR)', 'รายชื่อรอตรวจ (อาจอยู่ห้องนี้)']
         ];
         for (const b of model.buildings) for (const u of b.units) {
             out.push([b.name, unitText(u.unit), u.status, u.type, u.rent || 0, u.people.length, u.people.map(personText).join(' | '), ...billCells(u.bills),
-                [...(u.bills.common?.names || []), ...(u.bills.other?.names || [])].join(' | '), M.billTotal(u.bills)]);
+                [...(u.bills.common?.names || []), ...(u.bills.other?.names || [])].join(' | '), M.billTotal(u.bills), u.pending.map(e => `${personText(e)} — ลงไว้ ${[e.building, e.floor, e.room].filter(Boolean).join(' ')}`).join(' | ')]);
         }
         if (model.cancelled.length) {
             out.push([], ['ยูนิตที่ยกเลิกเช่าแล้ว (ไม่นับในยอดด้านบน)'], ['ตึก', 'ยูนิต', 'ประเภทห้อง', 'ค่าเช่า/เดือน (LKR)', 'วันที่ยกเลิก', 'หมายเหตุ', 'บันทึกโดย']);
