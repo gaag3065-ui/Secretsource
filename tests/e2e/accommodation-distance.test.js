@@ -58,3 +58,23 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         } finally { await s.close(); }
     });
 }
+
+test('ช่องค้นหาภาพรวมห้อง: ค้นเฉพาะชื่อที่พัก (ไม่ค้นยูนิต สถานะ หรือชื่อพนักงาน)', { skip }, async () => {
+    ROOMS[0].employeeList = [{ name: 'สมชาย ใจดี', nick: 'ชาย' }];
+    const s = await open({ width: 1440, height: 900 });
+    try {
+        const { page } = s;
+        const box = page.locator('[data-ro-search]');
+        const rows = () => page.locator('.ro-table tbody tr td:first-child').allTextContents();
+        assert.equal(await box.getAttribute('placeholder'), 'ค้นหาชื่อที่พัก…');
+        await box.fill('อาคารทดสอบ 3');
+        assert.deepEqual(await rows(), ['3']);
+        for (const text of ['U3', 'ทำสัญญาแล้ว', 'สมชาย']) {
+            await box.fill(text);
+            assert.equal(await page.locator('.ro-table tbody tr', { hasText: 'อาคารทดสอบ' }).count(), 0, `"${text}" ต้องไม่เจอ`);
+        }
+        await box.fill('');
+        assert.equal((await rows()).length, 5);
+        assert.deepEqual(s.problems, []);
+    } finally { await s.close(); delete ROOMS[0].employeeList; }
+});
