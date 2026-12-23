@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>รีเซ็ตรหัสผ่าน</title>
+<link rel="stylesheet" href="assets/css/reset.css?v=20261223-reset1">
+<link rel="icon" href="icons/icon-192.png">
+</head>
+<body>
+<main class="reset-card">
+    <h1>รีเซ็ตรหัสผ่าน</h1>
+    <p id="resetStatus" class="status" role="status" aria-live="polite">กำลังตรวจสอบลิงก์…</p>
+
+    <section id="askPanel" hidden>
+        <p><strong>ลืมรหัสผ่าน หรือเปลี่ยนโทรศัพท์?</strong> แจ้งผู้ดูแลระบบเพื่อขอลิงก์รีเซ็ต ลิงก์ใช้ได้ครั้งเดียวภายใน 30 นาที</p>
+        <form id="pasteForm">
+            <label for="pasteLink">ได้ลิงก์แล้ว วางที่นี่</label>
+            <input id="pasteLink" autocomplete="off" required>
+            <button type="submit">ใช้ลิงก์นี้</button>
+        </form>
+    </section>
+
+    <form id="resetForm" hidden>
+        <p id="resetWho" class="who"></p>
+        <div id="passwordFields">
+            <label for="newPassword">รหัสผ่านใหม่ (อย่างน้อย 12 ตัวอักษร)</label>
+            <input id="newPassword" type="password" autocomplete="new-password">
+            <label for="newPassword2">พิมพ์รหัสผ่านใหม่อีกครั้ง</label>
+            <input id="newPassword2" type="password" autocomplete="new-password">
+            <label class="show"><input id="showPassword" type="checkbox"> แสดงรหัสผ่าน</label>
+        </div>
+        <p id="mfaNote" class="note">ระบบจะล้าง Authenticator เดิมและ Recovery Code เดิม หลังจากนั้นให้เข้าสู่ระบบ แล้วสแกน QR Code ด้วยโทรศัพท์เครื่องใหม่</p>
+        <button id="resetSubmit" type="submit">ยืนยันรีเซ็ต</button>
+    </form>
+
+    <a class="back" href="index.html">กลับหน้าเข้าสู่ระบบ</a>
+</main>
+<script src="assets/js/core/api-url.js?v=20261223-reset1"></script>
+<script src="assets/js/core/config.js?v=20261223-reset1"></script>
+<script src="assets/js/pages/reset.js?v=20261223-reset1"></script>
+</body>
+</html>

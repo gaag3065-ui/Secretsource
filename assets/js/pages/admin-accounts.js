@@ -24,6 +24,7 @@
             <td>${a.mfa ? '✅ ตั้งแล้ว' : '⏳ ยังไม่ตั้ง'}</td>
             <td class="acc-act"><button type="button" class="btn" data-edit="${esc(a.username)}">แก้ไข</button>
                 <button type="button" class="btn" data-pass="${esc(a.username)}">ตั้งรหัสผ่านใหม่</button>
+                <button type="button" class="btn" data-reset="${esc(a.username)}">ลิงก์รีเซ็ต</button>
                 <button type="button" class="btn acc-del" data-del="${esc(a.username)}" ${a.username.toLowerCase() === me.toLowerCase() ? 'disabled' : ''}>ลบ</button></td></tr>`).join('')
             || '<tr><td colspan="5">ยังไม่มีบัญชี</td></tr>';
     }
@@ -81,7 +82,8 @@
     };
 
     $('accRows').onclick = async event => {
-        const edit = event.target.closest('[data-edit]'), pass = event.target.closest('[data-pass]'), del = event.target.closest('[data-del]');
+        const edit = event.target.closest('[data-edit]'), pass = event.target.closest('[data-pass]'), del = event.target.closest('[data-del]'), reset = event.target.closest('[data-reset]');
+        if (reset) window.openResetLinkDialog?.(accounts.find(a => a.username === reset.dataset.reset));
         if (edit) openForm(accounts.find(a => a.username === edit.dataset.edit));
         if (pass) {
             const username = pass.dataset.pass;

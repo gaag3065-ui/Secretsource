@@ -129,6 +129,10 @@
     </form>
     <div id="message"></div>
 
+<div class="forgot-entry" style="margin-top:12px;text-align:center">
+    <a id="forgotLink" href="reset.html">ลืมรหัสผ่าน / เปลี่ยนโทรศัพท์</a>
+</div>
+
 <div class="admin-entry">
 <button
     type="submit"
@@ -467,6 +471,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         loginArea;
 
                     loginForm.hidden = true;
+                    document.querySelector('.forgot-entry').hidden = true;
 
                     document
                         .querySelector('.admin-entry')
@@ -696,6 +701,7 @@ mfaForm.addEventListener(
 
                 mfaPanel.hidden = true;
                 loginForm.hidden = false;
+                document.querySelector('.forgot-entry').hidden = false;
 
                 document
                     .querySelector('.admin-entry')
