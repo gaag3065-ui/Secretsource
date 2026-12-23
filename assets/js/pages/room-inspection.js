@@ -27,7 +27,8 @@
     const EQUIPMENT_OPTIONS = ['มี ใช้งานได้', 'มี แต่ใช้งานไม่ได้', 'ไม่มี'];
     const defaultMaps = () => [
         { workplace: 'Mireka Tower, Colombo, Sri Lanka', residence: '', distance: '', duration: '', caption: 'เส้นทางจากสถานที่ทำงานแห่งที่ 1 มายังที่พัก', mapImage: '' },
-        { workplace: 'Orion City, Colombo, Sri Lanka', residence: '', distance: '', duration: '', caption: 'เส้นทางจากสถานที่ทำงานแห่งที่ 2 มายังที่พัก', mapImage: '' }
+        { workplace: 'Orion City, Colombo, Sri Lanka', residence: '', distance: '', duration: '', caption: 'เส้นทางจากสถานที่ทำงานแห่งที่ 2 มายังที่พัก', mapImage: '' },
+        { workplace: 'Marina Square - Uptown Colombo, Sri Lanka', residence: '', distance: '', duration: '', caption: 'เส้นทางจากสถานที่ทำงานแห่งที่ 3 มายังที่พัก', mapImage: '' }
     ];
     const blankPhoto = () => ({ url: '', category: '', title: '', description: '' });
 
@@ -367,7 +368,8 @@
         $('riProject').value = data?.project || '';
         $('riInspectionDate').value = data?.inspectionDate || '';
         state.photos = data?.photos?.length ? data.photos.map(photo => ({ ...blankPhoto(), ...photo })) : [blankPhoto()];
-        state.maps = data?.mapSlots?.length ? data.mapSlots.map((slot, i) => ({ ...defaultMaps()[i] || defaultMaps()[0], ...slot })) : defaultMaps();
+        // แบบร่างเก่ามีแค่ 2 จุด — เติมจุดที่ขาดจากค่าเริ่มต้นให้ครบ
+        state.maps = defaultMaps().map((slot, i) => ({ ...slot, ...data?.mapSlots?.[i] }));
         renderPhotos(); renderMaps();
     }
 

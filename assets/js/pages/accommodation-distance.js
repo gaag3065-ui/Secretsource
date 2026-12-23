@@ -1,9 +1,9 @@
-// ระยะทางจากที่พักถึงที่ทำงาน (กม. จากทะเบียนห้องพัก ช่อง mt / or): เรียงใกล้ → ไกล + ช่องแสดงในตารางภาพรวมห้องพัก
+// ระยะทางจากที่พักถึงที่ทำงาน (กม. จากทะเบียนห้องพัก ช่อง mt / or / ms): เรียงใกล้ → ไกล + ช่องแสดงในตารางภาพรวมห้องพัก
 //   ฟังก์ชันล้วน ไม่แตะ DOM · ใช้โดย accommodation-rooms.js
 (() => {
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const PLACES = [['mt', 'Mireka Tower'], ['or', 'Orion City']];
-    const SORTS = [['mt', 'ใกล้ → ไกล จาก Mireka Tower'], ['or', 'ใกล้ → ไกล จาก Orion City'], ['no', 'ตามลำดับที่ (#)']];
+    const PLACES = [['mt', 'Mireka Tower'], ['or', 'Orion City'], ['ms', 'Marina Square']];
+    const SORTS = [['mt', 'ใกล้ → ไกล จาก Mireka Tower'], ['or', 'ใกล้ → ไกล จาก Orion City'], ['ms', 'ใกล้ → ไกล จาก Marina Square'], ['no', 'ตามลำดับที่ (#)']];
     // อ่านเป็นกิโลเมตร: รับ "1.8", "1,8", "1.8 กม.", "500 ม." · ว่างหรืออ่านไม่ได้ = null
     function km(value) {
         const m = /^(\d+(?:[.,]\d+)?)\s*(กม\.?|km|ม\.?|m)?$/i.exec(String(value ?? '').trim());
@@ -13,7 +13,7 @@
     }
     // ไม่แก้อาร์เรย์เดิม · ห้องที่ไม่มีระยะของจุดที่เลือกอยู่ท้ายเสมอ · ระยะเท่ากันคงลำดับทะเบียน
     function sort(rooms, key) {
-        if (key !== 'mt' && key !== 'or') return rooms.slice();
+        if (!PLACES.some(([k]) => k === key)) return rooms.slice();
         const at = r => km(r[key]) ?? Infinity;
         return rooms.slice().sort((a, b) => (at(a) === at(b) ? 0 : at(a) < at(b) ? -1 : 1));
     }

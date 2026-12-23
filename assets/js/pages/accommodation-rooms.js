@@ -51,6 +51,7 @@
         root.querySelector('.ro-master').hidden = !masterUrl;
         if (masterUrl) root.querySelector('.ro-master').href = masterUrl;
         root.querySelector('.ro-body').innerHTML = `
+            ${state.data.msPending ? `<div class="ro-msfill"><span>📍 มีระยะทาง Marina Square ที่วัดจาก Google Maps แล้ว ยังไม่ได้บันทึกลงทะเบียน <b>${num(state.data.msPending)}</b> ห้อง</span><button type="button" class="ro-btn" data-ro-msfill>บันทึกลงชีตทะเบียน</button></div>` : ''}
             <div class="ro-cards">
                 ${(() => {
                     const beds = rooms.reduce((n, r) => n + bedsOf(r), 0), baths = rooms.reduce((n, r) => n + bathsOf(r), 0), unknown = rooms.filter(r => !bedsOf(r)).length;
@@ -127,7 +128,7 @@
     const fieldsOf = () => [['project', 'ชื่อที่พัก / โครงการ'], ['unit', 'ยูนิต'], ['agent', 'ผู้จัดหา (Agent)'], ['type', 'ประเภทห้อง (เช่น 3 ห้องนอน 2 ห้องน้ำ)'], ['rent', 'ค่าเช่า/เดือน (บาท)'],
         ['status', 'สถานะ'],
         ...DATE_KEYS.map((k, i) => [k, (state.data?.dateHeaders?.[k] || DATE_FALLBACK[i]) + ' (วัน/เดือน/ปี)']),
-        ['start', 'วันเริ่มสัญญา (วัน/เดือน/ปี)'], ['end', 'วันสิ้นสุดสัญญา (วัน/เดือน/ปี)'], ['mt', 'ระยะทางถึง Mireka Tower (กม.)'], ['or', 'ระยะทางถึง Orion City (กม.)']];
+        ['start', 'วันเริ่มสัญญา (วัน/เดือน/ปี)'], ['end', 'วันสิ้นสุดสัญญา (วัน/เดือน/ปี)'], ['mt', 'ระยะทางถึง Mireka Tower (กม.)'], ['or', 'ระยะทางถึง Orion City (กม.)'], ['ms', 'ระยะทางถึง Marina Square (กม.)']];
     const dialog = document.createElement('dialog');
     dialog.className = 'ro-dialog';
     root.appendChild(dialog);
@@ -309,6 +310,14 @@
         if (filter) { state.filter = filter.dataset.roFilter; render(); return; }
         if (event.target.closest('[data-ro-toggle-check]')) { const list = root.querySelector('.ro-check-list'); list.hidden = !list.hidden; return; }
         if (event.target.closest('[data-ro-refresh]')) { load(true); return; }
+        const msfill = event.target.closest('[data-ro-msfill]');
+        if (msfill) {
+            if (!confirm(`บันทึกระยะทางถึง Marina Square ลงชีตทะเบียนห้องพัก ${state.data.msPending} ห้อง?\nเขียนเฉพาะช่องที่ว่าง ไม่ทับข้อมูลเดิม`)) return;
+            msfill.disabled = true; msfill.textContent = 'กำลังบันทึกลงชีต…';
+            try { await send('POST', '/marina-distance/fill', {}); await load(true); }
+            catch (error) { alert(error.message); msfill.disabled = false; msfill.textContent = 'บันทึกลงชีตทะเบียน'; }
+            return;
+        }
         const sync = event.target.closest('[data-ro-sync]');
         if (sync) {
             sync.disabled = true; sync.textContent = 'กำลังอัปเดต…';

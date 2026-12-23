@@ -10,9 +10,9 @@
         ['haslease', '📄 มีไฟล์สัญญา', ''], ['hasins', '🖼️ มี PDF ตรวจห้อง', ''], ['empty', 'ไม่มีพนักงานพัก', '']
     ];
     // ลำดับการเรียงการ์ด (ค่าที่ไม่มี = ไปท้ายสุดเสมอ)
-    const SORTS = { no: 'ลำดับที่ (#)', mt: 'ระยะทาง: ใกล้ Mireka Tower ก่อน', or: 'ระยะทาง: ใกล้ Orion City ก่อน', rentAsc: 'ค่าเช่า: ต่ำ → สูง', rentDesc: 'ค่าเช่า: สูง → ต่ำ', end: 'วันหมดสัญญา: เร็วที่สุดก่อน' };
+    const SORTS = { no: 'ลำดับที่ (#)', mt: 'ระยะทาง: ใกล้ Mireka Tower ก่อน', or: 'ระยะทาง: ใกล้ Orion City ก่อน', ms: 'ระยะทาง: ใกล้ Marina Square ก่อน', rentAsc: 'ค่าเช่า: ต่ำ → สูง', rentDesc: 'ค่าเช่า: สูง → ต่ำ', end: 'วันหมดสัญญา: เร็วที่สุดก่อน' };
     const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; };
-    const sortKey = (u, sort) => sort === 'mt' ? num(u.mt) : sort === 'or' ? num(u.or) : sort === 'rentAsc' ? (Number(u.rent) > 0 ? Number(u.rent) : null)
+    const sortKey = (u, sort) => sort === 'mt' ? num(u.mt) : sort === 'or' ? num(u.or) : sort === 'ms' ? num(u.ms) : sort === 'rentAsc' ? (Number(u.rent) > 0 ? Number(u.rent) : null)
         : sort === 'rentDesc' ? (Number(u.rent) > 0 ? -Number(u.rent) : null) : sort === 'end' ? (parseDmy(u.end)?.getTime() ?? null) : u.no;
     const SIGNED = 'ทำสัญญาแล้ว';
     function parseDmy(text) {
@@ -62,6 +62,7 @@
                 <div class="hh-key-rent"><dt>💰 ค่าเช่า / เดือน</dt><dd>${rent ? `${rent} <small class="hh-unit">บาท</small>` : '<span class="hr-none">–</span>'}</dd></div>
                 <div title="ระยะทางถึง Mireka Tower"><dt>📍 Mireka Tower</dt><dd>${km(u.mt)}</dd></div>
                 <div title="ระยะทางถึง Orion City"><dt>📍 Orion City</dt><dd>${km(u.or)}</dd></div>
+                <div title="ระยะทางถึง Marina Square - Uptown Colombo"><dt>📍 Marina Square</dt><dd>${km(u.ms)}</dd></div>
             </dl>
             <p class="hh-people"><span>👥 ผู้เข้าพัก</span> ${ppl.length ? `<b>${ppl.length} คน</b> <small>${esc(companies)}</small>` : '<span class="hr-pill is-empty">ไม่มีพนักงาน</span>'}</p>
             ${leaseBlock(u, left)}

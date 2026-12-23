@@ -14,16 +14,18 @@ let shared = null;
 const env = () => shared ||= (async () => ({ browser: await chromium.launch({ executablePath: EDGE, headless: true }), ...(await startStaticServer()) }))();
 test.after(async () => { if (!shared) return; const { browser, server } = await shared; await browser.close(); server.close(); });
 
-async function open(size) {
+async function open(size, extra = {}) {
     const { browser, origin } = await env();
-    const session = await newSession(browser, size);
+    const session = await newSession(browser, size), fills = [];
+    let pending = extra.msPending || 0;
     const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS' };
     await session.context.route(`${API_ORIGIN}/**`, route => {
         const req = route.request(), url = new URL(req.url());
         if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
         const json = body => route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
         if (url.pathname === '/api/session') return json({ success: true, user: { username: 'admin', name: 'ผู้ดูแล', role: 'ADMIN' }, permissions: Object.fromEntries(perms.map(p => [p, true])), csrfToken: 't' });
-        if (url.pathname === '/api/accommodation-rooms/overview') return json({ success: true, rooms: ROOMS, counts: { total: 5 }, issues: [], unmatched: [], employeeDirectory: [] });
+        if (url.pathname === '/api/accommodation-rooms/overview') return json({ success: true, msPending: pending, rooms: ROOMS, counts: { total: 5 }, issues: [], unmatched: [], employeeDirectory: [] });
+        if (url.pathname === '/api/accommodation-rooms/marina-distance/fill') { fills.push(1); pending = 0; return json({ success: true, written: 3 }); }
         return json({ success: true });
     });
     await session.page.goto(origin + '/accommodation.html');
@@ -31,7 +33,7 @@ async function open(size) {
     await goto(session.page, 'houses');
     await session.page.locator('[data-sub-open="houses-all"]').click();
     await session.page.locator('.ro-table tbody tr').first().waitFor({ timeout: 15000 });
-    return { ...session, close: () => session.context.close() };
+    return { ...session, fills, close: () => session.context.close() };
 }
 
 for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], ['มือถือ', { width: 390, height: 800 }]]) {
@@ -77,4 +79,32 @@ test('ช่องค้นหาภาพรวมห้อง: ค้นเฉ
         assert.equal((await rows()).length, 5);
         assert.deepEqual(s.problems, []);
     } finally { await s.close(); delete ROOMS[0].employeeList; }
+});
+
+test('Marina Square: แสดงในตาราง เรียงได้ และปุ่มบันทึกลงชีตถามยืนยันก่อน (จอคอม + มือถือ)', { skip }, async () => {
+    const saved = ROOMS.map(r => r.ms);
+    ROOMS.forEach((r, i) => { r.ms = ['7.1', '', '0', '12.5', '4.7'][i]; });
+    try {
+        for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 800 }]) {
+            const s = await open(size, { msPending: 3 });
+            try {
+                const { page } = s;
+                const first = () => page.locator('.ro-table tbody tr td:first-child').allTextContents();
+                await page.selectOption('[data-ro-sort]', 'ms');
+                assert.deepEqual(await first(), ['3', '5', '1', '4', '2']);
+                assert.match(await page.locator('.ro-table tbody tr').first().locator('.ro-dist-cell').innerText(), /Marina Square\s*0 กม\./);
+                const button = page.locator('[data-ro-msfill]');
+                page.once('dialog', d => d.dismiss());
+                await button.click();
+                assert.equal(s.fills.length, 0, 'กดยกเลิก = ไม่บันทึก');
+                if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ms-${size.width}.png` });
+                page.once('dialog', d => d.accept());
+                await button.click();
+                await page.locator('[data-ro-msfill]').waitFor({ state: 'detached' });
+                assert.equal(s.fills.length, 1);
+                assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true);
+                assert.deepEqual(s.problems, []);
+            } finally { await s.close(); }
+        }
+    } finally { ROOMS.forEach((r, i) => { r.ms = saved[i]; }); }
 });
