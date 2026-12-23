@@ -140,18 +140,42 @@ test('สรุปรายตึก: ดาวน์โหลดรายงา
         const [download] = await Promise.all([s.page.waitForEvent('download'), s.page.locator('[data-bs-download]').click()]);
         assert.match(download.suggestedFilename(), /^รายงานสรุปรายตึก \d{4}-\d{2}-\d{2}\.xlsx$/);
         const files = unzip(fs.readFileSync(await download.path()));
-        assert.match(files['xl/workbook.xml'], /<sheet name="สรุป"[^>]*\/><sheet name="รายยูนิต"/);
+        assert.deepEqual([...files['xl/workbook.xml'].matchAll(/<sheet name="([^"]+)"/g)].map(m => m[1]).slice(0, 5), ['สรุป', 'รายเดือน', 'รายยูนิต', 'พนักงานรายห้อง', 'รายการบิล']);
         for (const [name, xml] of Object.entries(files)) {
             const bad = await s.page.evaluate(x => new DOMParser().parseFromString(x, 'application/xml').getElementsByTagName('parsererror').length, xml);
             assert.equal(bad, 0, `${name} เป็น XML ที่ถูกต้อง`);
             assert.doesNotMatch(xml, /<f>/, 'ไม่มีสูตรในไฟล์');
         }
-        const sum = files['xl/worksheets/sheet1.xml'], units = files['xl/worksheets/sheet2.xml'];
-        assert.match(sum, /ตึกทั้งหมด<\/t><\/is><\/c><c r="B4" s="5"><v>2<\/v>/);
-        assert.match(sum, /ห้องว่าง<\/t><\/is><\/c><c r="B7" s="5"><v>1<\/v>/);
-        assert.match(units, /t="inlineStr"><is><t xml:space="preserve">4\/7</, 'เลขยูนิตเป็นข้อความ ไม่ใช่วันที่');
-        assert.match(units, /<v>2000<\/v>/); assert.match(units, /ยังไม่มีบิลมา/);
-        assert.match(units, /<pane ySplit="1"/); assert.match(units, /<autoFilter ref="A1:/);
+        const sheet = n => files[`xl/worksheets/sheet${n}.xml`];
+        const names = [...files['xl/workbook.xml'].matchAll(/<sheet name="([^"]+)"/g)].map(m => m[1]);
+        // อ่านกลับเป็นตาราง เพื่อเทียบยอดข้ามแท็บ
+        const grid = await s.page.evaluate(list => list.map(xml => [...new DOMParser().parseFromString(xml, 'application/xml').getElementsByTagName('row')].map(row => [...row.getElementsByTagName('c')].map(c => {
+            const v = c.getElementsByTagName('v')[0];
+            return v ? Number(v.textContent) : c.textContent;
+        }))), names.map((_, i) => sheet(i + 1)));
+        const of = name => grid[names.indexOf(name)];
+        const line = (name, label) => of(name).find(r => String(r[0]).startsWith(label));
+        assert.equal(line('สรุป', 'ตึกทั้งหมด')[2], 2); assert.equal(line('สรุป', 'ห้องว่าง')[2], 1);
+        const grand = line('สรุป', 'รวมทั้งสิ้น')[3], units = line('รายยูนิต', 'รวมทั้งหมด');
+        assert.equal(units[13], grand, 'ยอดรวมแท็บรายยูนิต = แท็บสรุป');
+        assert.equal(units[5] + units[12], grand, 'ค่าเช่า + บิล = รวมทั้งสิ้น');
+        const people = of('พนักงานรายห้อง').slice(4);
+        assert.equal(Math.round(people.reduce((n, r) => n + (typeof r[9] === 'number' ? r[9] : 0), 0) * 100) / 100, grand, 'ยอดต่อยูนิตไม่ถูกนับซ้ำตามจำนวนคน');
+        const month = of('รายเดือน'), monthTotal = line('รายเดือน', 'รวมทั้งสิ้น'), billTotal = of('รายการบิล').at(-1).at(-1);
+        assert.equal(monthTotal.at(-1), billTotal, 'ยอดรายเดือน = ผลรวมรายการบิล');
+        assert.equal(month.find(r => r[0] === 'รวมทุกยูนิต').at(-1), billTotal);
+        const aircon = await s.page.evaluate(() => {
+            const rx = { month: '2026-12', flowSteps: ['a', 'b', 'c'], flow: [{ no: 1, cat: 'water', period: '2026-12', amount: '100', status: 'c' }],
+                records: ['2025-02-10', '2026-11-05'].map(period => ({ no: 1, cat: 'aircon_pay', period, amount: '700', status: 'c' })) };
+            const list = window.AccBuildingsReport.sheets(window.AccBuildingsModel.build({ rooms: [{ no: 1, project: 'A', unit: '1', status: 'ทำสัญญาแล้ว', rent: 1 }] }, rx, []), '2026-12-23');
+            return ['รายเดือน', 'รายการบิล'].map(n => list.find(x => x.name === n).rows.at(-1).at(-1).v).concat(list[1].rows[3].length);
+        });
+        assert.deepEqual(aircon, [800, 800, 5], 'ค่าล้างแอร์ปีเก่าไม่ปนในช่วงงวดของบิลอื่น');
+        const unitsXml = sheet(names.indexOf('รายยูนิต') + 1);
+        assert.match(unitsXml, /t="inlineStr"><is><t xml:space="preserve">4\/7</, 'เลขยูนิตเป็นข้อความ ไม่ใช่วันที่');
+        assert.match(unitsXml, /<v>2000<\/v>/);
+        assert.match(unitsXml, /<pane xSplit="3" ySplit="4"/); assert.match(unitsXml, /<autoFilter ref="A4:O\d+"\/><mergeCells/);
+        if (process.env.XLSX_OUT) fs.copyFileSync(await download.path(), process.env.XLSX_OUT);
     } finally { await s.context.close(); }
 });
 
@@ -199,8 +223,9 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
             assert.deepEqual(await overflow(page), [], 'ไม่ล้นจอ');
             if (process.env.BS_SHOT) await unit.screenshot({ path: `${process.env.BS_SHOT}/bs-pending-${size.width}.png` });
             const sheets = await page.evaluate(([ro]) => window.AccBuildingsReport.sheets(window.AccBuildingsModel.build(ro, null, []), '2026-12-22'), [{ rooms, employeeDirectory: PEOPLE }]);
-            assert.equal(sheets[0].rows.find(r => r[0]?.v?.startsWith('ยูนิตรอตรวจ'))[1].v, 1);
-            assert.ok(sheets[1].rows.some(r => r.some(x => String(x.v).includes('คนรอตรวจ <b> G9 — ลงไว้ Summer64 Apartment 99/1'))));
+            assert.equal(sheets[0].rows.find(r => r[0]?.v?.startsWith('ยูนิตรอตรวจ'))[2].v, 1);
+            const waiting = sheets.find(x => x.name === 'รอตรวจชื่อ').rows.slice(4).map(r => r.map(x => x.v));
+            assert.deepEqual(waiting, [[1, 'G9', 'คนรอตรวจ <b>', '', 'EC', 'Summer 64', '5/7', 'Summer64 Apartment 99/1']]);
             await c.locator('[data-bs-cancel]').click();
             assert.match(await page.locator('dialog.bs-dialog .bs-checks').textContent(), /อาจมีพนักงาน 1 คน \(รอตรวจ\)/);
             assert.deepEqual(s.problems, []);

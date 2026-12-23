@@ -85,11 +85,15 @@
             return { key, name: units[0].project, units, contracted: contracted.length, vacant: empty.filter(u => !u.pending.length).length, review: empty.filter(u => u.pending.length).length,
                 employees: units.reduce((n, u) => n + u.people.length, 0), rent: contracted.reduce((n, u) => n + (u.rent || 0), 0), types: [...types.entries()], bills, total: billTotal(bills) };
         }).sort((a, b) => a.name.localeCompare(b.name, 'th', { numeric: true }));
+        const rooms_ = new Map(rooms.map(r => [r.no, { project: String(r.project || ''), unit: String(r.unit || '') }]));
+        const roomOf = no => rooms_.get(no) || { project: `ลำดับ ${no}`, unit: '' };
         const sum = f => buildings.reduce((n, b) => n + f(b), 0);
         const employees = sum(b => b.employees);
-        return { buildings, cancelled: gone.sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.project.localeCompare(b.project)),
+        return { buildings, records: rx ? claimedRecords(rx) : [], month: rx?.month || '', roomOf, cancelled: gone.sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.project.localeCompare(b.project)),
             totals: { buildings: buildings.length, contractedBuildings: buildings.filter(b => b.contracted).length, units: sum(b => b.units.length), contracted: sum(b => b.contracted), vacant: sum(b => b.vacant), review: sum(b => b.review),
                 employees, onWork: (ro.employeeDirectory || []).length, outside: (ro.employeeDirectory || []).filter(e => !e.roomNo).length, rent: sum(b => b.rent), bills: Math.round(sum(b => b.total) * 100) / 100 } };
     }
-    window.AccBuildingsModel = { build, unitKey, BILLS, billTotal, periodText };
+    // ชื่อคอลัมน์ Excel (0 = A)
+    const colName = i => (i >= 26 ? colName(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
+    window.AccBuildingsModel = { build, unitKey, BILLS, billTotal, periodText, billType, amountOf, colName };
 })();
