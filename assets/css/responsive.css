@@ -3136,6 +3136,10 @@ tr.has-bill { outline: 2px solid #fb923c; outline-offset: -2px; }
 .intake-cancel .ib-msg { color: #b91c1c; }
 .intake-cancel-go { padding: 8px 16px; border: 0; border-radius: 8px; background: #b91c1c; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .intake-alert .intake-cancel button { margin-top: 0; }
+/* ปุ่มยกเลิกต้องไม่สีเดียวกับปุ่มยืนยัน · ช่องที่สั่งซ่อน (hidden) ต้องซ่อนจริง */
+.intake-alert .intake-cancel button.intake-end { border: 1px solid #d1d5db; background: #fff; color: #374151; }
+#intakeCloseDialog [hidden], .intake-cancel [hidden] { display: none; }
+.bill-status-pop { scroll-margin-bottom: 96px; }   /* ปุ่มลอยมุมขวาล่างไม่บังปุ่มยกเลิกบนมือถือ */
 /* ปุ่มแก้ไขทุกรายละเอียด (ประวัติการรักษา) */
 .btn-edit-full { margin-left: 4px; padding: 2px 8px; border: 1px solid #6366f1; border-radius: 4px; background: #eef2ff; color: #3730a3; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .btn-edit-full:hover { background: #e0e7ff; }

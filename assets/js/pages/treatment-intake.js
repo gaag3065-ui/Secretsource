@@ -117,6 +117,7 @@
                     await load();
                 } else {
                     pop.remove();
+                    go.disabled = false;   // saveBillStatus ข้ามปุ่มที่ถูกปิดไว้ — ไม่เปิดคืน = ไม่บันทึกอะไรเลย
                     await saveBillStatus(null, r, go, statusText, { approved_amount: approved, approved_reason: reason });
                 }
             } catch (error) { out.textContent = '⚠️ ' + error.message; go.disabled = false; }
@@ -177,7 +178,8 @@
         const followUp = event.target.closest('[data-bill-followup]');
         if (followUp) { event.stopPropagation(); return addFollowUp(followUp); }
         const billClose = event.target.closest('[data-bill-close]');
-        if (billClose) return closeBillFromButton(billClose);
+        if (billClose) return billClose.closest('#billBoard') ? goToBill(billClose) : closeBillFromButton(billClose);
+        if (event.target.closest('[data-board-restore]')) { boardHiddenFor = null; return renderBillBoard(lastBills); }
         const button = event.target.closest('[data-intake-close-ready]');
         if (!button) return;
         const r = state.records.find(r => r.id === closeContext?.id);
@@ -319,6 +321,8 @@
     const keyOf = r => String(r.insurance_code || r.employee_id || '').toUpperCase();
     let lastBills = [];
     let loadSequence = 0;
+    let boardHiddenFor = null;   // บิลที่กำลังทำอยู่ด้านล่าง → ยุบกระดานไว้ชั่วคราว
+    let statusPick = null;       // ตัวเลือกสถานะที่เปิดค้างไว้ { id, value } — อัปเดตอัตโนมัติต้องไม่ปิด
     function renderBillBoard(bills) {
         lastBills = bills;
         const wrap = historyBoards();
@@ -327,6 +331,11 @@
         const groups = new Map();
         bills.forEach(r => { const k = keyOf(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
         board.hidden = !bills.length;
+        if (!bills.some(r => r.id === boardHiddenFor)) boardHiddenFor = null;   // ปิดเคส/ยกเลิกแล้ว → กระดานกลับมาเอง
+        if (boardHiddenFor) {
+            board.innerHTML = `<button type="button" class="bill-status-cancel" data-board-restore>🧾 แสดงกล่องบิลรอปิดเคส (${bills.length})</button>`;
+            return markCards();
+        }
         board.innerHTML = `<header><b>🧾 พนักงานส่งบิลค่ารักษาแล้ว — รอปิดเคส</b><span class="bill-board-count">${bills.length}</span><small>กดชื่อเพื่อเปิดประวัติของพนักงานคนนั้น · เคสที่มีบิลใหม่จะขึ้นป้ายแจ้งเตือน</small></header>
             <div class="bill-board-list">${[...groups.entries()].map(([k, list]) => `
                 <div class="bill-item-group"><button type="button" class="bill-item" data-bill-open="${esc(k)}">
@@ -336,6 +345,33 @@
                     <span class="bill-item-cases">${list.map(r => `${r.case_id ? `เคส #${esc(r.case_label || r.case_id)}` : 'ส่งบิลย้อนหลัง (ยังไม่มีเลขเคส)'} · ${esc(String(val(r, 'treat_type') || '').split(' ')[0] || '-')} · ${esc(money(val(r, 'amount')))} ฿`).join('<br>')}</span>
                 </button><div class="bill-item-actions">${list.map(r => `<div>${billReadiness(r)}<button type="button" class="bill-status-cancel" data-cancel-open="${r.id}">ยกเลิกบิล${r.case_id ? ` เคส #${esc(r.case_label || r.case_id)}` : ' (ยังไม่มีเลขเคส)'}</button></div>`).join('')}</div></div>`).join('')}</div>`;
         markCards();
+    }
+    // ปุ่ม "สามารถปิดเคสได้" บนกระดาน → เลื่อนลงไปที่เคสในประวัติ แล้วยุบกระดานให้เห็นแต่รายการด้านล่าง
+    const billFlag = id => document.querySelector(`.bill-flag[data-bill="${id}"]`);
+    let jumping = false;   // กำลังพาไปอยู่ — ไม่รับคลิกซ้อน (กระดานอาจวาดใหม่ได้ปุ่มใหม่ระหว่างโหลด)
+    async function goToBill(button) {
+        if (jumping) return;
+        const r = state.records.find(x => String(x.id) === button.dataset.billClose);
+        if (!r) return;
+        const shownFlag = () => billFlag(r.id)?.offsetParent ? billFlag(r.id) : null;
+        jumping = true; button.disabled = true;
+        markCards();
+        if (!shownFlag()) {
+            const done = busy(button.closest('.bill-item-group'), `กำลังโหลดประวัติการรักษาของ ${r.fullname}…`);
+            try {
+                await loadHistoryFor(r.insurance_code || r.employee_id);
+                await waitFor(() => {
+                    // มุมมองกระชับแสดงทีละหน้า: เคสยังไม่ถูกวาด → กด "แสดงเพิ่ม" ให้เอง
+                    if (!document.querySelector(`#hcBody tr.hc-row[data-case="${r.case_id}"]`)) document.querySelector('[data-hc-more]')?.click();
+                    return shownFlag();
+                }, 5000);
+            } finally { done(); jumping = false; }
+        }
+        jumping = false; button.disabled = false;
+        if (!shownFlag()) return window.showInsuranceToast?.(`ไม่พบเคส #${r.case_id} ในประวัติที่แสดงอยู่ กรุณาค้นหาเคสอีกครั้ง หรือตรวจว่าเลขเคสถูกต้อง`, 'warning', 8000);
+        boardHiddenFor = r.id;
+        renderBillBoard(lastBills);
+        billFlag(r.id)?.closest('tr')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     // ที่ห่อกระดานบนกล่องประวัติ: ตรวจสุขภาพ (บน) + บิลรอปิดเคส (ล่าง)
     function historyBoards() {
@@ -518,10 +554,17 @@
     });
 
     // ป้ายบนการ์ดเคสในประวัติ: "🧾 พนักงานส่งบิลแล้ว" + เอกสาร + ปุ่มปิดเคสแล้ว
+    const billSig = r => JSON.stringify([r.case_id, r.case_label, r.status, r.fields, r.files, r.close_readiness, r.follow_ups, r.requested_docs]);
     function markCards() {
-        document.querySelectorAll('.bill-flag').forEach(n => n.remove());
+        if (statusPick && !lastBills.some(r => r.id === statusPick.id)) statusPick = null;
+        // ป้ายที่เปิดตัวเลือกสถานะอยู่และข้อมูลไม่เปลี่ยน → ไม่แตะ (ไม่งั้นรายการที่กางอยู่จะหุบ)
+        const open = document.querySelector('.bill-status-pop')?.closest('.bill-flag');
+        const keep = open?.offsetParent && lastBills.some(r => String(r.id) === open.dataset.bill && billSig(r) === open.dataset.sig) ? open : null;
+        document.querySelectorAll('.bill-flag').forEach(n => { if (n !== keep) n.remove(); });
         document.querySelectorAll('#tableBodyResult tr.has-bill, #hcBody tr.has-bill').forEach(n => n.classList.remove('has-bill'));
-        document.querySelectorAll('#hcBody .hc-flags-row').forEach(n => { n.hidden = true; });
+        document.querySelectorAll('#hcBody .hc-flags-row').forEach(n => { if (!keep || !n.contains(keep)) n.hidden = true; });
+        const keepRow = keep?.closest('tr');
+        (keepRow?.classList.contains('hc-flags-row') ? keepRow.previousElementSibling : keepRow)?.classList.add('has-bill');
         const cells = [...document.querySelectorAll('#tableBodyResult .txt-case-id')];
         const hcRows = [...document.querySelectorAll('#hcBody tr.hc-row')];
         lastBills.forEach(r => {
@@ -532,8 +575,11 @@
             const host = hcHost ? hcHost.firstElementChild : cell?.closest('td');
             if (!host) return;
             if (hcHost) { hcHost.hidden = false; hcRow.classList.add('has-bill'); }
+            if (keep && keep.dataset.bill === String(r.id)) return;
             const flag = document.createElement('div');
             flag.className = 'bill-flag';
+            flag.dataset.bill = r.id;
+            flag.dataset.sig = billSig(r);
             flag.innerHTML = `<span class="bill-flag-dot">1</span><b>🧾 พนักงานส่งบิลแล้ว</b> เลขที่ ${r.id} · ${esc(val(r, 'treat_type') || '-')} · ยอด ${esc(money(val(r, 'amount')))} ฿ · ${esc(val(r, 'pay') || '')}
                 <button type="button" class="intake-take" data-bill-status="${r.id}">✓ บันทึกลงเคส / เลือกสถานะ ▾</button>${billReadiness(r)}${evidenceGallery(r)}`;
             flag.addEventListener('click', event => {
@@ -543,13 +589,16 @@
                 const file = event.target.closest('[data-intake-file], [data-annual-file]');
                 if (file) return openFile(file.dataset.intakeFile || file.dataset.annualFile, file.dataset.mime);
                 const pick = event.target.closest('[data-bill-status]');
-                if (pick) return openBillStatus(flag, r);
+                if (pick) { openBillStatus(flag, r); return flag.querySelector('.bill-status-pop')?.scrollIntoView({ block: 'nearest' }); }
                 const go = event.target.closest('[data-bill-go]');
                 if (go) return saveBillStatus(flag, r, go);
-                if (event.target.closest('[data-bill-cancel]')) flag.querySelector('.bill-status-pop')?.remove();
+                if (event.target.closest('[data-bill-cancel]')) { statusPick = null; flag.querySelector('.bill-status-pop')?.remove(); }
             });
-            host.append(flag);
+            // คงลำดับป้ายตามบิล แม้มีป้ายที่เก็บไว้ (เปิดตัวเลือกอยู่) ในช่องเดียวกัน
+            if (keep?.parentElement === host && lastBills.indexOf(r) < lastBills.findIndex(x => String(x.id) === keep.dataset.bill)) keep.before(flag);
+            else host.append(flag);
             if (!hcHost) host.closest('tr')?.classList.add('has-bill');
+            if (statusPick?.id === r.id) openBillStatus(flag, r);
         });
         hydratePreviews();
     }
@@ -560,13 +609,16 @@
         return list.includes(close) ? list : [...list, close];
     }
     function openBillStatus(flag, r) {
-        flag.querySelector('.bill-status-pop')?.remove();
+        document.querySelectorAll('.bill-status-pop').forEach(n => n.remove());   // เปิดทีละอัน
         const pop = document.createElement('div');
         pop.className = 'bill-status-pop';
+        const chosen = statusPick?.id === r.id ? statusPick.value : 'ปิดเคส เอกสารและบัญชีครบถ้วน';
+        statusPick = { id: r.id, value: chosen };
         pop.innerHTML = `<label>สถานะของเคส #${esc(r.case_id)} หลังลงบิลนี้</label>
-            <select data-bill-select>${statusOptions().map(v => `<option value="${esc(v)}"${v === 'ปิดเคส เอกสารและบัญชีครบถ้วน' ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>
+            <select data-bill-select>${statusOptions().map(v => `<option value="${esc(v)}"${v === chosen ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>
             <small>ระบบคัดลอกใบเสร็จ / ใบรับรองแพทย์ / เอกสารอื่นที่พนักงานส่ง เข้าเคสด้วยชื่อมาตรฐาน และเพิ่มรายการตามสถานะที่เลือก (ยอดวงเงินคงตามเดิม) · พนักงานเห็นสถานะ "รอประกันตรวจสอบและโอนเงินคืน"</small>
             <span><button type="button" class="intake-take" data-bill-go>บันทึก</button><button type="button" class="bill-status-cancel" data-bill-cancel>ยกเลิก</button></span>`;
+        pop.querySelector('[data-bill-select]').addEventListener('change', event => { statusPick = { id: r.id, value: event.target.value }; });
         flag.append(pop);
     }
     async function saveBillStatus(flag, r, button, forcedStatus, extra) {
@@ -585,6 +637,7 @@
             return;
         }
         // Apply only the confirmed bill; another pending bill for this employee must stay visible.
+        statusPick = null;
         ++loadSequence; // Ignore polling responses started before the successful save.
         state.records = state.records.map(item => String(item.id) === String(r.id) ? { ...item, status: 'insurance' } : item);
         render();

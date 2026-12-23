@@ -15,7 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ระบบบริหารจัดการพนักงานและบันทึกข้อมูลการเข้ารักษา</title>
   <link rel="stylesheet" href="assets/css/style.css?v=20260831-insurance-25">
-  <link rel="stylesheet" href="assets/css/responsive.css?v=20261106-intake-11">
+  <link rel="stylesheet" href="assets/css/responsive.css?v=20261223-bill">
   <link rel="stylesheet" href="assets/css/insurance-combined.css?v=20261104-1">
   <link rel="stylesheet" href="assets/css/history-compact.css?v=20261123-1">
   <link rel="stylesheet" href="assets/css/history-claim-reports.css?v=20261124-1">
@@ -479,7 +479,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 if (canCreate) {
                 await loadScript('assets/js/pages/recordtreatment.js');
-                await loadScript('assets/js/pages/treatment-intake.js');   // แจ้งเข้ารักษาจากพนักงาน + ส่งข้อความผ่าน LINE / Telegram
+                await loadScript('assets/js/pages/treatment-intake.js?v=20261223-bill');   // แจ้งเข้ารักษาจากพนักงาน + ส่งข้อความผ่าน LINE / Telegram
 
                 if (typeof initHospitalEvents === 'function') {
                     initHospitalEvents();
