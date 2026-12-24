@@ -137,3 +137,14 @@ for (const [name, options] of [['จอคอม', { viewport: { width: 1440, he
         } finally { await s.context.close(); }
     });
 }
+
+test('ช่องยอดเงินในป๊อปอัปมีขอบครบทุกด้าน', async () => {
+    const browser = await chromium.launch({ executablePath: edgePath(), headless: true });
+    try {
+        const page = await browser.newPage();
+        await page.setContent('<div id="outcomeUpdateModal"><input type="number"></div>');
+        await page.addStyleTag({ content: require('node:fs').readFileSync(require('node:path').join(__dirname, '../../assets/css/responsive.css'), 'utf8') });
+        const border = await page.$eval('input', el => { const s = getComputedStyle(el); return ['Top', 'Right', 'Bottom', 'Left'].map(side => `${s[`border${side}Width`]} ${s[`border${side}Style`]}`); });
+        assert.deepEqual(border, Array(4).fill('1px solid'));
+    } finally { await browser.close(); }
+});
