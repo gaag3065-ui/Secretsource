@@ -31,7 +31,7 @@
 
     const stageOf = text => {
         const t = String(text || '');
-        if (/ปิดเคส|เอกสารและบัญชีครบถ้วน/.test(t)) return 'closed';
+        if (/^\s*ปิดเคส|เอกสารและบัญชีครบถ้วน/.test(t)) return 'closed';   // ต้องขึ้นต้นด้วย "ปิดเคส" — "เปิดเคส…" และ "…รอ GA ตรวจและปิดเคส" ยังไม่ปิด
         if (/รักษาเสร็จ|บิล|เอกสาร|เคลม|เงินคืน|เคลียร์บัญชี|สำรองจ่าย/.test(t)) return 'docs';
         if (/ติดตาม|นัด|กลับบ้าน|รักษาต่อ|หัตถการ/.test(t)) return 'follow';
         if (/ระหว่าง|กำลัง|นอน|เฝ้าดู|รอผลตรวจ|แผนการรักษา/.test(t)) return 'active';
@@ -268,7 +268,10 @@
         if (typeof window.populateOutcomeToModal !== 'function') return alert('ฟอร์มอัปเดตเคสยังไม่พร้อม กรุณารีเฟรชหน้า');
         closeDetail();
         const latest = (typeof latestCaseEvent === 'function' ? latestCaseEvent(c.events) : null) || c.latest;
-        window.populateOutcomeToModal({ ...latest, ...(state.mode === 'filtered' && c.status ? { statusText: c.status } : {}) });
+        // โหมดกรองเห็นเฉพาะบางแถว — ยอด/วันที่ต้องมาจากแถวล่าสุดของทั้งเคส
+        const all = state.mode === 'filtered' ? window.currentCaseTreatmentEvents?.[c.id] : null;
+        const newest = all?.length && typeof latestCaseEvent === 'function' ? latestCaseEvent(all) : null;
+        window.populateOutcomeToModal({ ...latest, ...(newest || {}), ...(state.mode === 'filtered' && c.status ? { statusText: c.status } : {}) });
     }
 
     // ---------------------------------------------------------------- แก้ไขแบบ inline ในหน้าต่างที่มองเห็น

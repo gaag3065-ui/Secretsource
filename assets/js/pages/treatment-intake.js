@@ -816,10 +816,15 @@
         toggle(false);   // ปิดแผงให้เห็นฟอร์มเปิดเคส
         const keyword = document.getElementById('keywordInput');
         if (!keyword || typeof performEmployeeSearch !== 'function') return alert('บัญชีนี้ไม่มีสิทธิ์ค้นหาพนักงาน — ค้นหาและกรอกเองได้');
-        keyword.value = r.insurance_code || r.employee_id;
-        performEmployeeSearch();
-        const option = await waitFor(() => document.querySelector('#resultsList .employee-result-option'));
-        if (!option) return alert(`ไม่พบพนักงาน ${r.fullname} (${keyword.value}) — ค้นหาด้วยชื่อแทนได้`);
+        const code = String(r.insurance_code || '').trim() === '-' ? '' : r.insurance_code;
+        keyword.value = code || r.employee_id;
+        await performEmployeeSearch();
+        // ค้นหาเป็นแบบ "มีคำนี้อยู่" จึงต้องเลือกเฉพาะคนที่รหัสหรือชื่อตรงทั้งคำ ห้ามหยิบคนแรก
+        const options = await waitFor(() => { const all = [...document.querySelectorAll('#resultsList .employee-result-option')]; return all.length ? all : null; });
+        const same = text => String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const has = (item, wanted) => !!same(wanted) && [...item.querySelectorAll('.employee-summary-line span')].some(span => same(span.textContent) === same(wanted));
+        const option = options && (options.find(item => has(item, code)) || options.find(item => has(item, r.fullname)) || options.find(item => has(item, r.employee_id)));
+        if (!option) return alert(`ไม่พบพนักงานที่ตรงกับ ${r.fullname} (${keyword.value}) — ค้นหาแล้วเลือกเองได้`);
         option.click();
         await waitFor(() => document.getElementById('hiddenInsuranceId')?.value);
         await wait(200);

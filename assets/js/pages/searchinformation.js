@@ -181,6 +181,8 @@ function applySelectedEmployee(employee, selectedItem, options = {}) {
     const resultsList = document.getElementById('resultsList');
     if (!resultsList) return;
     selectedLimitEmployee = { employee, item: selectedItem };
+    const instruction = document.querySelector('.employee-selection-instruction');
+    if (instruction && instruction.textContent.includes('กรุณาคลิกเลือก')) instruction.hidden = true;   // เลือกแล้ว ไม่ค้างข้อความให้เลือก
 
     resultsList
         .querySelectorAll('.employee-result-option')
@@ -207,6 +209,14 @@ function applySelectedEmployee(employee, selectedItem, options = {}) {
         const element = document.getElementById(elementId);
         if (element) element.value = value;
     });
+
+    // เปลี่ยนคน → ล้างรูป/อาการ/รายการรับเคสของคนก่อน กันเอกสารติดไปผิดคน
+    const formKey = `${employee.colC || ''}|${employee.colG || ''}`;
+    if (window.__formEmployeeKey && window.__formEmployeeKey !== formKey) {
+        window.__treatmentIntake = null;
+        if (typeof clearTreatmentFormForNextCase === 'function') clearTreatmentFormForNextCase();
+    }
+    window.__formEmployeeKey = formKey;
 
     const canOpenNewCase = employee.canOpenNewCase !== false;
     setTreatmentFormLocked(!canOpenNewCase);
@@ -398,9 +408,9 @@ function buildLimitSummary(employee) {
     const money = `
         <div class="limit-money-table">
             <span></span><b>วงเงิน</b><b>ใช้ไป (จากประวัติ)</b><b>คงเหลือ</b>
-            <b class="limit-row">OPD (รวมทำฟัน)</b><span>${limitMoney(a.opdLimit)}</span><span>${limitMoney(a.opdUsed)}</span><span class="limit-balance${a.low.some(([t]) => t === 'OPD') ? ' is-low' : ''}">${escapeSearchHtml(employee.colBA || '-')}</span>
-            <b class="limit-row">IPD</b><span>${limitMoney(a.ipdLimit)}</span><span>${limitMoney(a.ipdUsed)}</span><span class="limit-balance${a.low.some(([t]) => t === 'IPD') ? ' is-low' : ''}">${escapeSearchHtml(employee.colBB || '-')}</span>
-            ${a.hasOther ? `<b class="limit-row limit-other" title="แยกต่างหาก ไม่รวมกับ OPD / IPD / ทำฟัน">วงเงินอื่นๆ</b><span>${limitMoney(a.otherLimit)}</span><span>${limitMoney(a.otherUsed)}</span><span class="limit-balance${a.low.some(([t]) => t === 'วงเงินอื่นๆ') ? ' is-low' : ''}">${escapeSearchHtml(employee.colBM || '-')}</span>` : ''}
+            <b class="limit-row">OPD (รวมทำฟัน)</b><span>${limitMoney(a.opdLimit)}</span><span>${limitMoney(a.opdUsed)}</span><span class="limit-balance${a.low.some(([t]) => t === 'OPD') ? ' is-low' : ''}">${hasLimitValue(employee.colBA) ? limitMoney(employee.colBA) : '-'}</span>
+            <b class="limit-row">IPD</b><span>${limitMoney(a.ipdLimit)}</span><span>${limitMoney(a.ipdUsed)}</span><span class="limit-balance${a.low.some(([t]) => t === 'IPD') ? ' is-low' : ''}">${hasLimitValue(employee.colBB) ? limitMoney(employee.colBB) : '-'}</span>
+            ${a.hasOther ? `<b class="limit-row limit-other" title="แยกต่างหาก ไม่รวมกับ OPD / IPD / ทำฟัน">วงเงินอื่นๆ</b><span>${limitMoney(a.otherLimit)}</span><span>${limitMoney(a.otherUsed)}</span><span class="limit-balance${a.low.some(([t]) => t === 'วงเงินอื่นๆ') ? ' is-low' : ''}">${hasLimitValue(employee.colBM) ? limitMoney(employee.colBM) : '-'}</span>` : ''}
         </div>`;
 
     return `
@@ -637,7 +647,7 @@ async function performCaseSearch() {
 
     // ไม่ใช่ตัวเลขล้วน (ชื่อ / รหัสพนักงาน / รหัสประกัน) → ค้นหาพนักงานแบบเดียวกับช่องค้นหาด้านบน
     // พบคนเดียว → เลือกให้อัตโนมัติ (ประวัติขึ้นเลย) · พบหลายคน → เลื่อนขึ้นไปให้เลือกจากรายการด้านบน
-    if (!/^d{1,10}$/.test(caseId)) {
+    const byEmployee = async () => {
         const keywordInput = document.getElementById('keywordInput');
         if (!keywordInput) return;
         keywordInput.value = caseId;
@@ -653,8 +663,8 @@ async function performCaseSearch() {
         } else {
             setCaseSearchStatus(`ไม่พบ "${caseId}"`, 'error');
         }
-        return;
-    }
+    };
+    if (!/^\d{1,10}$/.test(caseId)) return byEmployee();
 
     if (!/^[A-Za-z0-9_-]{1,50}$/.test(caseId)) {
         setInsuranceSearchMessage('รูปแบบ Case ID ไม่ถูกต้อง', 'error');
@@ -687,6 +697,9 @@ async function performCaseSearch() {
         const employees = Array.isArray(data.employees)
             ? data.employees
             : [];
+
+        // ตัวเลขที่ไม่ใช่เลขเคส อาจเป็นรหัสพนักงาน → ค้นหาพนักงานต่อ
+        if ((response.ok || response.status === 404) && /^\d{1,10}$/.test(caseId) && employees.length === 0) return await byEmployee();
 
         if (!response.ok || !data.success || employees.length === 0) {
             throw new Error(data.message || `ไม่พบ Case ID ${caseId}`);

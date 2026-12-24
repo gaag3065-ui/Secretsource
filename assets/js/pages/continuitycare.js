@@ -20,7 +20,7 @@ const CONTINUITY_AUTO_REFRESH_MS = 30000;
 
 function continuityStatusCategory(statusText) {
     const value = String(statusText || '');
-    if (/ปิดเคส|เอกสารและบัญชีครบถ้วน/i.test(value)) return 'closed';
+    if (/^\s*ปิดเคส|เอกสารและบัญชีครบถ้วน/i.test(value)) return 'closed';   // ต้องขึ้นต้นด้วย "ปิดเคส" — "เปิดเคส…" และ "…รอ GA ตรวจและปิดเคส" ยังไม่ปิด
     if (/รักษาเสร็จ|บิล|เอกสาร|เคลม|เงินคืน|เคลียร์บัญชี|สำรองจ่าย/i.test(value)) return 'billing';
     if (/ติดตาม|นัด|กลับบ้าน|รักษาต่อ|หัตถการ/i.test(value)) return 'followUp';
     if (/ระหว่าง|กำลัง|นอน|เฝ้าดู|รอผลตรวจ|แผนการรักษา/i.test(value)) return 'active';

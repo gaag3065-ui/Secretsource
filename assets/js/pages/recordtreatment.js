@@ -438,6 +438,7 @@ document.getElementById('claimForm').addEventListener('submit', async (e) => {
             alert('⚠️ กรุณาค้นหาและเลือกพนักงานก่อนบันทึกเคสครับ');
             return;
         }
+        if (value('hiddenInsuranceId').trim() === '-' && !confirm('⚠️ พนักงานคนนี้ยังไม่มีรหัสประกัน เคสจะไม่ผูกกับประวัติและวงเงินของพนักงาน\nยืนยันบันทึกต่อหรือไม่?')) return;
         const employeeName = value('hiddenEmpName') || value('employeeName') || 'Unknown';
         const manualDate = value('manualDate');
         const manualTime = value('manualTime');

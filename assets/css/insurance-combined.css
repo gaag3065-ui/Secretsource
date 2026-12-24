@@ -66,6 +66,9 @@ body.insurance-all-mode .history-table-shell {
     position: sticky;
     top: 0;
     z-index: 60;
+    align-self: stretch;
+    width: 100%;
+    box-sizing: border-box;
     display: flex;
     gap: 6px;
     padding: 8px 0;
@@ -159,4 +162,13 @@ body #table-box-placeholder .history-table-shell .responsive-table-wrapper {
     height: auto !important;
     max-height: none !important;
     overflow: visible !important;
+}
+
+/* ป้าย "วันเวลาในระบบปัจจุบัน" เดิมเป็นสีมินต์อ่อนบนพื้นขาว อ่านไม่ออก */
+.insurance-workspace-layout .treatment-panel-heading.panel-dark-header #headerDateTimeContainer > span { color: #344f91 !important; }
+/* มือถือ: ปุ่มเพิ่มรูปไม่ล้นฟอร์ม · ตัวเลือกกรองเต็มแถว · ปุ่มลอยเล็กลงไม่บังช่องกรอก */
+@media (max-width: 680px) {
+    #openCaseAdditional .ae-add { width: auto; max-width: 100%; box-sizing: border-box; flex-wrap: wrap; justify-content: center; white-space: normal; }
+    #table-box-placeholder .history-filter-toolbar select { width: 100%; }
+    .intake-box .intake-fab { width: 48px; height: 48px; font-size: 20px; }
 }

@@ -1,3 +1,8 @@
+// ข้อความจากชีต (อาการ หมายเหตุ ฯลฯ) ต้องแสดงเป็นตัวอักษรเท่านั้น ห้ามถูกตีความเป็น HTML
+function escapeHistoryText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+}
+
 // 🎯 วางกลุ่มนี้ไว้บนสุดของไฟล์ insuranceclaimhistory.js
 let currentEditingRowIndex = -1;
 let currentDomRowIndex = -1;
@@ -117,7 +122,7 @@ async function manualLogout() {
 function getTreatmentStatusBadgeStyle(statusText) {
     const value = String(statusText || '');
 
-    if (/ปิดเคส|เอกสารและบัญชีครบถ้วน/i.test(value)) {
+    if (/^\s*ปิดเคส|เอกสารและบัญชีครบถ้วน/i.test(value)) {   // ต้องขึ้นต้นด้วย "ปิดเคส" — "เปิดเคส…" และ "…รอ GA ตรวจและปิดเคส" ยังไม่ปิด
         return 'background-color:#dcfce7;color:#166534;padding:4px 8px;border-radius:4px;';
     }
 
@@ -300,17 +305,17 @@ function renderHistoryTable(historyData) {
             <td class="text-center font-bold">
                 <div class="case-cell"><span class="txt-case-id">${caseId}</span><span class="toggle-arrow" style="margin-left:5px;">▼</span></div>
             </td>
-            <td class="text-center" data-label="เวลาและวันที่เข้ารักษา">${latestEvent.treatmentDateTime || '-'}</td>
-            <td class="text-center" data-label="ขั้นตอนการรักษา"><span style="${badgeStyle}">${latestEvent.statusText || 'รอดำเนินการ'}</span></td>
-            <td class="text-left" data-label="อาการป่วย" style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${latestEvent.symptoms || '-'}</td>
-            <td class="text-left" data-label="สถานที่ทำงาน">${getDisplayWorkLocation(latestEvent)}</td>
-            <td class="text-left" data-label="สถานที่รักษา">${latestEvent.hospital || '-'}</td>
+            <td class="text-center" data-label="เวลาและวันที่เข้ารักษา">${escapeHistoryText(latestEvent.treatmentDateTime || '-')}</td>
+            <td class="text-center" data-label="ขั้นตอนการรักษา"><span style="${badgeStyle}">${escapeHistoryText(latestEvent.statusText || 'รอดำเนินการ')}</span></td>
+            <td class="text-left" data-label="อาการป่วย" style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHistoryText(latestEvent.symptoms || '-')}</td>
+            <td class="text-left" data-label="สถานที่ทำงาน">${escapeHistoryText(getDisplayWorkLocation(latestEvent))}</td>
+            <td class="text-left" data-label="สถานที่รักษา">${escapeHistoryText(latestEvent.hospital || '-')}</td>
             ${insuranceMoneyCellsHtml(latestEvent, { style: 'background:#f9fff9;', lkrStyle: 'background:#fffdf0;' })}
-            <td class="text-left" data-label="ผลการรักษา">${latestEvent.ClinicianReportedOutcomes || '-'}</td>
-            <td class="text-left">${latestEvent.DocumentsAttached || '-'}</td>
-            <td class="text-left" data-label="หมายเหตุ">${latestEvent.notes || '-'}</td>
-            <td class="text-center" data-label="เวลาและวันที่บันทึกข้อมูล">${latestEvent.autoDateTime || '-'}</td>
-            <td class="text-center" data-label="แอดมินที่บันทึกข้อมูล">${latestEvent.adminName || '-'}</td>
+            <td class="text-left" data-label="ผลการรักษา">${escapeHistoryText(latestEvent.ClinicianReportedOutcomes || '-')}</td>
+            <td class="text-left">${escapeHistoryText(latestEvent.DocumentsAttached || '-')}</td>
+            <td class="text-left" data-label="หมายเหตุ">${escapeHistoryText(latestEvent.notes || '-')}</td>
+            <td class="text-center" data-label="เวลาและวันที่บันทึกข้อมูล">${escapeHistoryText(latestEvent.autoDateTime || '-')}</td>
+            <td class="text-center" data-label="แอดมินที่บันทึกข้อมูล">${escapeHistoryText(latestEvent.adminName || '-')}</td>
             <td class="text-center" style="background:#f8f9fa; font-size:11px; color:#6c757d;">- คลิกเพื่อดูไทม์ไลน์ -</td>
         `;
         const combinedCaseEvidence =
@@ -355,17 +360,17 @@ function renderHistoryTable(historyData) {
 
             childTr.innerHTML = `
                 <td class="text-center font-bold" style="color:#0b5ed7; background:#eef1f6;">${caseId}</td>
-                <td class="text-center" data-label="เวลาและวันที่เข้ารักษา" style="font-size:12px; color:#555;">${event.treatmentDateTime || '-'}</td>
-                <td class="text-center" data-label="ขั้นตอนการรักษา" style="font-size:12px; color:#555;">${event.statusText || '-'}</td>
-                <td class="text-left" data-label="อาการป่วย" style="white-space:normal !important; max-width:200px;">${event.symptoms || '-'}</td>
-                <td class="text-center" data-label="สถานที่ทำงาน">${getDisplayWorkLocation(event)}</td>
-                <td class="text-left" data-label="สถานที่รักษา">${event.hospital || '-'}</td>
+                <td class="text-center" data-label="เวลาและวันที่เข้ารักษา" style="font-size:12px; color:#555;">${escapeHistoryText(event.treatmentDateTime || '-')}</td>
+                <td class="text-center" data-label="ขั้นตอนการรักษา" style="font-size:12px; color:#555;">${escapeHistoryText(event.statusText || '-')}</td>
+                <td class="text-left" data-label="อาการป่วย" style="white-space:normal !important; max-width:200px;">${escapeHistoryText(event.symptoms || '-')}</td>
+                <td class="text-center" data-label="สถานที่ทำงาน">${escapeHistoryText(getDisplayWorkLocation(event))}</td>
+                <td class="text-left" data-label="สถานที่รักษา">${escapeHistoryText(event.hospital || '-')}</td>
                 ${insuranceMoneyCellsHtml(event, { style: 'background:#edf7ed;', lkrStyle: 'background:#fffbe6;' })}
-                <td class="text-left" data-label="ผลการรักษา">${event.ClinicianReportedOutcomes || '-'}</td>
-                <td class="text-left">${event.DocumentsAttached || '-'}</td>
-                <td class="text-left" data-label="หมายเหตุ">${event.notes || '-'}</td>
-                <td class="text-center" data-label="เวลาและวันที่บันทึกข้อมูล" style="font-size:12px;">${event.autoDateTime || '-'}</td>
-                <td class="text-center" data-label="แอดมินที่บันทึกข้อมูล" style="font-size:12px;">${event.adminName || '-'}</td>
+                <td class="text-left" data-label="ผลการรักษา">${escapeHistoryText(event.ClinicianReportedOutcomes || '-')}</td>
+                <td class="text-left">${escapeHistoryText(event.DocumentsAttached || '-')}</td>
+                <td class="text-left" data-label="หมายเหตุ">${escapeHistoryText(event.notes || '-')}</td>
+                <td class="text-center" data-label="เวลาและวันที่บันทึกข้อมูล" style="font-size:12px;">${escapeHistoryText(event.autoDateTime || '-')}</td>
+                <td class="text-center" data-label="แอดมินที่บันทึกข้อมูล" style="font-size:12px;">${escapeHistoryText(event.adminName || '-')}</td>
                 <td class="text-center" style="background:#fff;">
                     ${window.hasPermission?.('EditTreatment') === true ? `<button type="button" class="btn-edit-minimal" data-permission="EditTreatment" onclick="event.stopPropagation(); const decodedData = JSON.parse(decodeURIComponent(escape(window.atob('${window.btoa(unescape(encodeURIComponent(JSON.stringify(event))))}')))); populateDataToForm(decodedData, event.currentTarget);">✏️ แก้ไข</button><button type="button" class="btn-edit-full" data-permission="EditTreatment" title="แก้ไขทุกรายละเอียดของรายการนี้ (วันเวลา สถานะ อาการ สถานพยาบาล ยอดวงเงินทุกช่อง ผลการรักษา เอกสาร หมายเหตุ)" onclick="event.stopPropagation(); window.openFullEdit(this);">📝 แก้ไขทุกรายละเอียด</button>` : ''}
                     ${window.hasPermission?.('DeleteTreatment') === true ? `<button type="button" data-permission="DeleteTreatment" style="padding: 2px 8px; background: transparent; border: 1px solid #dc3545; color: #dc3545; border-radius: 4px; font-size: 11px; cursor: pointer;" onclick="event.stopPropagation(); executeDeleteRow(${event.targetRowNumber}, '${caseId}')">🗑️ ลบ</button>` : ''}
@@ -729,6 +734,8 @@ window.toggleOcOtherInput = function (selectedValue) {
 window.injectNewRowToTableRealtime = function (payloadData) {
     const tableBody = document.getElementById('tableBodyResult');
     if (!tableBody || !payloadData) return;
+    // โหมดดูทั้งหมด/กรอง: ตารางมาจากรายการของเซิร์ฟเวอร์ ต้องโหลดใหม่ ไม่เช่นนั้นยอดเก่าค้างจนคนกดบันทึกซ้ำ
+    if (window.historyDisplayMode === 'filtered' && typeof loadFilteredAllHistory === 'function') { void loadFilteredAllHistory(); return; }
 
     if (tableBody.innerHTML.includes("ยังไม่มีประวัติ") || tableBody.innerHTML.includes("กรุณาค้นหา")) {
         tableBody.innerHTML = '';
@@ -748,6 +755,10 @@ window.injectNewRowToTableRealtime = function (payloadData) {
     const mockEventItem = {
         targetRowNumber: targetRowNo, 
         CaseIdNew: caseId,
+        employeeName: payloadData.employeeName || '-',
+        company: payloadData.company || '-',
+        insuranceId: payloadData.insuranceId || '-',
+        size: payloadData.size || 'M',
         treatmentDateTime: payloadData.treatmentDateTime || '-',
         statusText:
             payloadData.statusText ||
@@ -803,17 +814,17 @@ window.injectNewRowToTableRealtime = function (payloadData) {
         <td class="text-center font-bold" style="color:#198754;">
             <div class="case-cell"><span class="txt-case-id">${caseId}</span><span class="toggle-arrow" style="margin-left:5px;">▼</span></div>
         </td>
-        <td class="text-center" data-label="เวลาและวันที่เข้ารักษา">${mockEventItem.treatmentDateTime}</td>
-        <td class="text-center" data-label="ขั้นตอนการรักษา"><span style="${getTreatmentStatusBadgeStyle(mockEventItem.statusText)}">${mockEventItem.statusText}</span></td>
-        <td class="text-left" data-label="อาการป่วย" style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${mockEventItem.symptoms || '-'}</td>
-        <td data-label="สถานที่ทำงาน">${getDisplayWorkLocation(mockEventItem)}</td>
-        <td class="text-left" data-label="สถานที่รักษา">${mockEventItem.hospital || '-'}</td>
+        <td class="text-center" data-label="เวลาและวันที่เข้ารักษา">${escapeHistoryText(mockEventItem.treatmentDateTime)}</td>
+        <td class="text-center" data-label="ขั้นตอนการรักษา"><span style="${getTreatmentStatusBadgeStyle(mockEventItem.statusText)}">${escapeHistoryText(mockEventItem.statusText)}</span></td>
+        <td class="text-left" data-label="อาการป่วย" style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHistoryText(mockEventItem.symptoms || '-')}</td>
+        <td data-label="สถานที่ทำงาน">${escapeHistoryText(getDisplayWorkLocation(mockEventItem))}</td>
+        <td class="text-left" data-label="สถานที่รักษา">${escapeHistoryText(mockEventItem.hospital || '-')}</td>
         ${insuranceMoneyCellsHtml(mockEventItem, { format: formatMoney, style: 'font-weight:bold;' })}
-        <td class="text-left" data-label="ผลการรักษา">${mockEventItem.ClinicianReportedOutcomes}</td>
-        <td class="text-left">${mockEventItem.DocumentsAttached}</td>
-        <td class="text-left" data-label="หมายเหตุ">${mockEventItem.notes}</td>
-        <td class="text-center" data-label="เวลาและวันที่บันทึกข้อมูล">${mockEventItem.autoDateTime}</td>
-        <td class="text-center" data-label="แอดมินที่บันทึกข้อมูล">${mockEventItem.adminName}</td>
+        <td class="text-left" data-label="ผลการรักษา">${escapeHistoryText(mockEventItem.ClinicianReportedOutcomes)}</td>
+        <td class="text-left">${escapeHistoryText(mockEventItem.DocumentsAttached)}</td>
+        <td class="text-left" data-label="หมายเหตุ">${escapeHistoryText(mockEventItem.notes)}</td>
+        <td class="text-center" data-label="เวลาและวันที่บันทึกข้อมูล">${escapeHistoryText(mockEventItem.autoDateTime)}</td>
+        <td class="text-center" data-label="แอดมินที่บันทึกข้อมูล">${escapeHistoryText(mockEventItem.adminName)}</td>
         <td class="text-center" style="background:#f8f9fa; font-size:11px; color:#6c757d;">- ไทม์ไลน์เรียลไทม์ -</td>
     `;
 
@@ -834,17 +845,17 @@ window.injectNewRowToTableRealtime = function (payloadData) {
 
     childTr.innerHTML = `
         <td class="text-center font-bold" style="color:#0b5ed7; background:#eef1f6;">${caseId}</td>
-        <td class="text-center" data-label="เวลาและวันที่เข้ารักษา" style="font-size:12px; color:#555;">${mockEventItem.treatmentDateTime}</td>
-        <td class="text-center" data-label="ขั้นตอนการรักษา" style="font-size:12px; color:#555;">${mockEventItem.statusText}</td>
-        <td class="text-left" data-label="อาการป่วย" style="white-space:normal !important; max-width:200px;">${mockEventItem.symptoms || '-'}</td>
-        <td data-label="สถานที่ทำงาน">${getDisplayWorkLocation(mockEventItem)}</td>
-        <td class="text-left" data-label="สถานที่รักษา">${mockEventItem.hospital || '-'}</td>
+        <td class="text-center" data-label="เวลาและวันที่เข้ารักษา" style="font-size:12px; color:#555;">${escapeHistoryText(mockEventItem.treatmentDateTime)}</td>
+        <td class="text-center" data-label="ขั้นตอนการรักษา" style="font-size:12px; color:#555;">${escapeHistoryText(mockEventItem.statusText)}</td>
+        <td class="text-left" data-label="อาการป่วย" style="white-space:normal !important; max-width:200px;">${escapeHistoryText(mockEventItem.symptoms || '-')}</td>
+        <td data-label="สถานที่ทำงาน">${escapeHistoryText(getDisplayWorkLocation(mockEventItem))}</td>
+        <td class="text-left" data-label="สถานที่รักษา">${escapeHistoryText(mockEventItem.hospital || '-')}</td>
         ${insuranceMoneyCellsHtml(mockEventItem, { format: formatMoney })}
-        <td class="text-left" data-label="ผลการรักษา">${mockEventItem.ClinicianReportedOutcomes}</td>
-        <td class="text-left">${mockEventItem.DocumentsAttached}</td>
-        <td class="text-left" data-label="หมายเหตุ">${mockEventItem.notes}</td>
-        <td class="text-center" data-label="เวลาและวันที่บันทึกข้อมูล" style="font-size:12px;">${mockEventItem.autoDateTime}</td>
-        <td class="text-center" data-label="แอดมินที่บันทึกข้อมูล" style="font-size:12px;">${mockEventItem.adminName}</td>
+        <td class="text-left" data-label="ผลการรักษา">${escapeHistoryText(mockEventItem.ClinicianReportedOutcomes)}</td>
+        <td class="text-left">${escapeHistoryText(mockEventItem.DocumentsAttached)}</td>
+        <td class="text-left" data-label="หมายเหตุ">${escapeHistoryText(mockEventItem.notes)}</td>
+        <td class="text-center" data-label="เวลาและวันที่บันทึกข้อมูล" style="font-size:12px;">${escapeHistoryText(mockEventItem.autoDateTime)}</td>
+        <td class="text-center" data-label="แอดมินที่บันทึกข้อมูล" style="font-size:12px;">${escapeHistoryText(mockEventItem.adminName)}</td>
         <td class="text-center" style="background:#fff; white-space: nowrap;">
             ${window.hasPermission?.('EditTreatment') === true ? `<button type="button" class="btn-edit-minimal" data-permission="EditTreatment" onclick="event.stopPropagation(); const decodedData = JSON.parse(decodeURIComponent(escape(window.atob('${safeEncodedBase64}')))); populateDataToForm(decodedData, event.currentTarget);">✏️ แก้ไข</button><button type="button" class="btn-edit-full" data-permission="EditTreatment" title="แก้ไขทุกรายละเอียดของรายการนี้ (วันเวลา สถานะ อาการ สถานพยาบาล ยอดวงเงินทุกช่อง ผลการรักษา เอกสาร หมายเหตุ)" onclick="event.stopPropagation(); window.openFullEdit(this);">📝 แก้ไขทุกรายละเอียด</button>` : ''}
             ${window.hasPermission?.('DeleteTreatment') === true ? `<button type="button" data-permission="DeleteTreatment" style="padding: 2px 8px; background: transparent; border: 1px solid #dc3545; color: #dc3545; border-radius: 4px; font-size: 11px; cursor: pointer;" onclick="event.stopPropagation(); executeDeleteRow(${targetRowNo}, '${caseId}')">🗑️ ลบ</button>` : ''}
@@ -1096,6 +1107,8 @@ window.injectNewRowToTableRealtime = function (payloadData) {
                     ? document.activeElement
                     : null;
             currentActiveEventItem = eventItem;
+            // ล้างผล/หมายเหตุ/ลิงก์ที่ค้างจากเคสก่อน ไม่ให้บันทึกไปผิดคน
+            ['ocInpClinician', 'ocNotesInput', 'ocInpDocs'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
             currentActiveCaseId = String(
                 eventItem.CaseIdNew ||
                 eventItem.caseId ||
@@ -1553,13 +1566,13 @@ async function saveInlineRowEdit(row, eventItem) {
             autoDateTime: new Date().toLocaleString('th-TH'),
             adminName: loggedInAdminName || 'System Admin',
             treatmentDateTime: (getField('treatmentDateTime')?.value || eventItem.treatmentDateTime || '-').trim(),
-            company: document.getElementById('hiddenCompany')?.value || 'CALL 365',
+            company: eventItem.company || document.getElementById('hiddenCompany')?.value || 'CALL 365',
             workLocation: eventItem.workLocation || document.getElementById('hiddenWorkLocation')?.value || '-',
             hospital: getField('hospital')?.value || eventItem.hospital || '-',
             symptoms,
-            insuranceId: document.getElementById('hiddenInsuranceId')?.value || '-',
-            size: document.getElementById('hiddenSize')?.value || 'M',
-            employeeName: document.getElementById('hiddenEmpName')?.value || eventItem.employeeName || '-',
+            insuranceId: eventItem.insuranceId || document.getElementById('hiddenInsuranceId')?.value || '-',
+            size: eventItem.size || document.getElementById('hiddenSize')?.value || 'M',
+            employeeName: eventItem.employeeName || document.getElementById('hiddenEmpName')?.value || '-',
             statusText: eventItem.statusText || '-',
             DentalOPD: getField('DentalOPD')?.value || '0',
             PPUsageOPD: getField('PPUsageOPD')?.value || '0',
@@ -2137,6 +2150,9 @@ async function executeDeleteRow(
 
     if (!confirmed) return false;
 
+    const target = [...(window.historyDisplayMode === 'filtered' ? window.currentFilteredHistory || [] : window.currentIndividualHistory || [])]
+        .find(item => Number(item.targetRowNumber) === Number(sheetRowIndex));
+
     try {
         const response = await window.authFetch(
             `${window.APP_CONFIG.API_BASE_URL}/api/delete-treatment`,
@@ -2149,6 +2165,8 @@ async function executeDeleteRow(
                 body: JSON.stringify({
                     sheetRowIndex,
                     CaseIdNew: caseId,
+                    insuranceId: target?.insuranceId || '',
+                    expectedStatus: target?.statusText || '',
                     autoDateTime:
                         new Date().toISOString()
                 })
@@ -3526,7 +3544,7 @@ function createCaseMoneyCell(events) {
 // ขั้นตอนการรักษา → กลุ่มสีเดียวกับการ์ดสรุปด้านบน (Pending / Active / In Progress / Billing / Closed)
 function historyStepStage(text) {
     const step = String(text || '');
-    if (/ปิดเคส/.test(step)) return 'closed';
+    if (/^\s*ปิดเคส/.test(step)) return 'closed';
     if (/สำรองจ่าย|เอกสารเคลม|รับเงินคืน|เงินคืน|บิล|ยืนยันยอด|รอเอกสาร/.test(step)) return 'billing';
     if (/กลับบ้าน|ติดตาม|นัดตรวจ|รักษาต่อ|หัตถการ/.test(step)) return 'progress';
     if (/เข้ารับการรักษาแล้ว|นอนโรงพยาบาล|เฝ้าดู|รอผลตรวจ/.test(step)) return 'active';
