@@ -16,9 +16,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ระบบบริหารจัดการพนักงานและบันทึกข้อมูลการเข้ารักษา</title>
   <link rel="stylesheet" href="assets/css/style.css?v=20260831-insurance-25">
-  <link rel="stylesheet" href="assets/css/responsive.css?v=20261223-bill">
+  <link rel="stylesheet" href="assets/css/responsive.css?v=20261224-opd">
   <link rel="stylesheet" href="assets/css/insurance-combined.css?v=20261224-ipad">
-  <link rel="stylesheet" href="assets/css/history-compact.css?v=20261123-1">
+  <link rel="stylesheet" href="assets/css/history-compact.css?v=20261224-opd">
   <link rel="stylesheet" href="assets/css/history-claim-reports.css?v=20261124-1">
       <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -462,6 +462,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         // =====================================================
             if (canSearch || canViewHistory) await loadScript('assets/js/core/treatment-rounds.js?v=20261203-lkr');
             await loadScript('assets/js/core/insurance-rate.js?v=20261203-lkr');
+            if (canSearch || canViewHistory) await loadScript('assets/js/pages/ipd-share-choice.js');
             if (canSearch) {
                 await loadScript('assets/js/pages/searchinformation.js');
 
@@ -500,13 +501,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         // 6. โหลด Script ฝั่งล่าง
         // =====================================================
             if (canViewHistory) {
-                await loadScript('assets/js/pages/insuranceclaimhistory.js?v=20261224-ipad');
+                await loadScript('assets/js/pages/insuranceclaimhistory.js?v=20261224-guard2');
                 await loadScript('assets/js/pages/history-claim-preview.js?v=20261124-1');
                 await loadScript('assets/js/pages/history-claim-jobs.js?v=20261203-2');
                 await loadScript('assets/js/pages/history-claim-report.js?v=20261203-lkr');
                 await loadScript('assets/js/pages/history-claim-reports.js?v=20261124-1');
                 await loadScript('assets/js/pages/history-date-text.js?v=20261124-1');
-                await loadScript('assets/js/pages/history-compact.js?v=20261224-ipad');
+                await loadScript('assets/js/pages/history-compact.js?v=20261224-guard');
 
                 if (typeof initHistoryModalEvents === 'function') {
                     initHistoryModalEvents();
@@ -549,7 +550,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             if (canUpdateTreatment && canViewHistory) {
-                await loadScript('assets/js/pages/continuitycare.js?v=20261224-ipad');
+                await loadScript('assets/js/pages/continuitycare.js?v=20261224-guard3');
 
                 if (typeof refreshContinuitySummary === 'function') {
                     await refreshContinuitySummary();

@@ -241,6 +241,7 @@ function initContinuityInteractions() {
 }
 
 async function loadContinuityCases(category) {
+    if (window.outcomeSaving) return;   // กำลังบันทึกอยู่ ห้ามล้างฟอร์มที่ฝังในรายการ
     const panel = document.getElementById('continuityCasePanel');
     const list = document.getElementById('continuityCaseList');
     const title = document.getElementById('continuityCasePanelTitle');
@@ -355,6 +356,7 @@ function addContinuityDetail(container, label, value, emphasisClass = '') {
 }
 
 function openContinuityInlineUpdate(item, target, button) {
+    if (window.outcomeSaving) return;   // กำลังบันทึกอยู่ ห้ามซ่อน/สลับฟอร์ม
     // ปุ่มที่เรียกฟังก์ชันนี้ถูกซ่อนไว้แล้วถ้าไม่มีสิทธิ์ CreateTreatment (ดู renderContinuityCases)
     // กันไว้อีกชั้นตรงนี้ — ฝั่งหลังบ้าน (/api/save-treatment) ก็บังคับสิทธิ์เดียวกันนี้อยู่แล้ว
     if (window.hasPermission?.('CreateTreatment') !== true) return;
@@ -396,6 +398,7 @@ function resetContinuityEditingState() {
 }
 
 function closeContinuityCasePanel() {
+    if (window.outcomeSaving) return;   // กำลังบันทึกอยู่ ห้ามล้างฟอร์มที่ฝังในรายการ
     continuityCasesController?.abort();
     continuityCasesRequestSequence += 1;
     restoreContinuityUpdateForm();
@@ -1123,7 +1126,11 @@ function openContinuitySearchNewEventForm(group) {
         statusText: '',
         ClinicianReportedOutcomes: '',
         notes: '-',
-        DocumentsAttached: '-'
+        DocumentsAttached: '-',
+        // ยอดเงินของรอบก่อนต้องไม่ถูกคัดลอกมา: วันเวลาเป็นค่าใหม่ ระบบจะนับเป็นบิลใหม่แล้วหักวงเงินซ้ำ
+        DentalOPD: '0', PPUsageOPD: '0', PPUsageIPD: '0', OtherUsage: '0',
+        DentalUsageLkr: '0', SLKUsageOpdLkr: '0', SLKUsageIpdLkr: '0',
+        SLKUsageOpdThB: '0', SLKUsageIpdThB: '0', ExchangeRatesIns: ''
     };
 
     row.className = 'grouped-child-row continuity-search-update-row is-editing-inline';
@@ -1302,6 +1309,7 @@ async function saveContinuityNewEvent(group, row, draftEvent) {
 }
 
 function restoreContinuityUpdateForm() {
+    if (window.outcomeSaving) return;
     const modal = document.getElementById('outcomeUpdateModal');
     const home = document.getElementById('outcomeUpdateModalHome');
     if (!modal || !home) return;

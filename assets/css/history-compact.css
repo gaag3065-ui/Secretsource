@@ -88,11 +88,11 @@
 .hc-tl-amt, .hc-tl-act { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* จอเล็ก: แถวกลายเป็นการ์ดบางๆ 1 ใบต่อเคส · หน้าต่างเต็มจอ */
-@media (max-width: 860px) {
+@media (max-width: 1024px) {
     .hc-scroll { max-height: none; border: 0; background: transparent; overflow: visible; }
     .hc-table, .hc-table tbody, .hc-table tr, .hc-table td { display: block; width: 100%; }
     .hc-table thead { display: none; }
-    .hc-table tr.hc-row { margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--hc-line); border-radius: 12px; background: #fff; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+    .hc-table tr.hc-row { margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--hc-line); border-radius: 12px; background: #fff; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; }
     .hc-table td { padding: 0; border: 0; min-width: 0 !important; max-width: none !important; }
     .hc-table td.hc-col-case { grid-column: 1; grid-row: 1; }
     .hc-table td.hc-col-status { grid-column: 2; grid-row: 1; text-align: right; }

@@ -93,7 +93,7 @@
             <td class="hc-col-sym"><span class="hc-sym">${esc(blank(e.symptoms) || '-')}</span><small>${esc(blank(e.hospital) || '-')}</small></td>
             <td class="hc-col-amt">${c.amounts.length ? c.amounts.map(a => `<span class="hc-chip ${a.cls}">${esc(a.label)}: <b>${money(a.value)}</b> ${esc(a.unit)}</span>`).join('') + (c.bills > 1 ? `<small>รวม ${c.bills} ยอด</small>` : '') : '<span class="hc-none">—</span>'}</td>
             <td class="hc-col-status">${pill(c.status)}${repBadge(c, state.mode)}${note ? `<small title="${esc(note)}">📝 ${esc(note.length > 40 ? note.slice(0, 40) + '…' : note)}</small>` : ''}</td>
-            <td class="hc-col-act"><button type="button" class="hc-btn" data-hc-view>ดูรายละเอียด</button>${can('EditTreatment') ? '<button type="button" class="hc-btn is-update" data-hc-update>อัปเดตเคส</button><button type="button" class="hc-btn is-edit" data-hc-edit>แก้ไข</button>' : ''}</td>
+            <td class="hc-col-act"><button type="button" class="hc-btn" data-hc-view>ดูรายละเอียด</button>${can('CreateTreatment') ? '<button type="button" class="hc-btn is-update" data-hc-update>อัปเดตเคส</button>' : ''}${can('EditTreatment') ? '<button type="button" class="hc-btn is-edit" data-hc-edit>แก้ไข</button>' : ''}</td>
         </tr><tr class="hc-flags-row" hidden><td colspan="7"></td></tr>`;
     }
     function render() {
@@ -198,7 +198,7 @@
                     ${rate ? `<tr class="is-rate"><th>เรทค่าเงินที่ประกันคิดให้</th><td>${esc(rate)}</td></tr>` : ''}
                 </tbody></table>` : '<p class="hc-none">ยังไม่มียอดเบิกในเคสนี้</p>'}</section>
                 <section class="hc-zone hc-docs"><h4>เอกสารแนบ &amp; รูปภาพ <small>(กดรูปเพื่อขยาย)</small></h4><table class="hc-evid"><tbody><tr data-hc-evidence></tr></tbody></table></section>
-                <section class="hc-zone hc-timeline" id="hcTimeline"><h4>ไทม์ไลน์ของเคส <small>${c.events.length} รายการ</small>${can('EditTreatment') ? '<button type="button" class="hc-btn is-primary hc-update-btn" data-hc-update-modal>🏥 อัปเดตเคส</button>' : ''}</h4><div data-hc-timeline></div></section>
+                <section class="hc-zone hc-timeline" id="hcTimeline"><h4>ไทม์ไลน์ของเคส <small>${c.events.length} รายการ</small>${can('CreateTreatment') ? '<button type="button" class="hc-btn is-primary hc-update-btn" data-hc-update-modal>🏥 อัปเดตเคส</button>' : ''}</h4><div data-hc-timeline></div></section>
             </div></div>`;
         document.body.append(modal);
         document.addEventListener('keydown', onKey);

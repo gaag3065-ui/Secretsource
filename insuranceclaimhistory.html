@@ -1547,6 +1547,21 @@
                 </div>
             </div>
 
+            <!-- วงเงิน OPD หมด: ถามชนิดเคสก่อนกรอกยอดเงิน (ipd-share-choice.js) -->
+            <div id="ocIpdShareChoice" class="ipd-share-choice" hidden>
+                <b>⚠️ วงเงิน OPD หมดแล้ว — รายการนี้เป็นเคสแบบไหน</b>
+                <small id="ocIpdShareNote" hidden></small>
+                <div class="ipd-share-buttons">
+                    <button type="button" data-ipd-choice="shared" aria-pressed="false">🔁 เคสต่อเนื่อง (ใช้วงเงิน IPD ร่วม)</button>
+                    <button type="button" data-ipd-choice="ipd" aria-pressed="false">🏥 เคส IPD ปกติ</button>
+                </div>
+                <div id="ocIpdShareDownloadRow" class="ipd-share-download" hidden>
+                    <p>ดาวน์โหลดใบยินยอม ให้พนักงานเซ็น แล้วอัปโหลดในช่อง "ใบยินยอมให้ใช้วงเงิน IPD ร่วม OPD" ของเคสนี้ (ช่องจะแสดงเมื่อเลือกขั้นตอนหลังจาก "เปิดเคส")</p>
+                    <button type="button" id="ocIpdShareDownload">📄 ดาวน์โหลดใบยินยอม</button>
+                </div>
+            </div>
+
+            <div id="ocMoneySection">
             <p style="margin: 15px 0 8px 0; font-weight: bold; color: #198754; font-size: 13px; border-bottom: 1px dashed #ccc; padding-bottom: 3px;">📊 ข้อมูลสรุปสิทธิ์และยอดเงินประกันภัย</p>
             <div class="edit-money-grid">
                 <div><label style="font-size:11px; font-weight:bold; color:#555;">ทำฟัน / หักวงเงิน OPD (THB)</label><input type="number" id="ocInpDentalOPD" step="any" value="0"></div>
@@ -1566,7 +1581,8 @@
             <div class="edit-money-grid" style="margin-top: 12px;">
                 <div><label style="font-size:11px; font-weight:bold; color:#7c3aed;" title="วงเงินแยก ไม่รวมกับ OPD / IPD / ทำฟัน">วงเงินอื่นๆ</label><input type="number" id="ocInpOtherUsage" step="any" value="0"></div>
             </div>
-            
+            </div>
+
             <div
                 id="ocOpenCaseUploadGrid"
                 class="update-upload-grid update-upload-grid-single"

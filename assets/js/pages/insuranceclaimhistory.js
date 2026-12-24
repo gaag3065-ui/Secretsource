@@ -736,6 +736,11 @@ window.injectNewRowToTableRealtime = function (payloadData) {
     if (!tableBody || !payloadData) return;
     // โหมดดูทั้งหมด/กรอง: ตารางมาจากรายการของเซิร์ฟเวอร์ ต้องโหลดใหม่ ไม่เช่นนั้นยอดเก่าค้างจนคนกดบันทึกซ้ำ
     if (window.historyDisplayMode === 'filtered' && typeof loadFilteredAllHistory === 'function') { void loadFilteredAllHistory(); return; }
+    // บันทึกเคสของคนอื่น (เช่น จากหน้าการรักษาต่อเนื่อง) ต้องไม่ต่อแถวเข้าตารางของคนที่เปิดอยู่
+    const sameForm = value => String(value || '').normalize('NFKC').trim().toUpperCase();
+    const openId = sameForm(document.getElementById('hiddenInsuranceId')?.value);
+    const savedId = sameForm(payloadData.insuranceId);
+    if (openId && openId !== '-' && savedId && savedId !== '-' && openId !== savedId) return;
 
     if (tableBody.innerHTML.includes("ยังไม่มีประวัติ") || tableBody.innerHTML.includes("กรุณาค้นหา")) {
         tableBody.innerHTML = '';
@@ -1019,6 +1024,7 @@ window.injectNewRowToTableRealtime = function (payloadData) {
         window.closeOutcomeUpdateModal = function () {
             const modal = document.getElementById('outcomeUpdateModal');
             if (!modal) return;
+            if (window.outcomeSaving) return;   // กำลังอัปโหลด/บันทึก: ปิดแล้วเปิดเคสอื่นจะบันทึกผิดเคส
 
             modal.style.setProperty('display', 'none', 'important');
             document.body.style.overflow =
@@ -1101,6 +1107,10 @@ window.injectNewRowToTableRealtime = function (payloadData) {
         window.setOutcomeModalLayout = setOutcomeModalLayout;
 
         window.populateOutcomeToModal = function(eventItem, options = {}) {
+            if (window.outcomeSaving) {
+                alert('กำลังบันทึกเคสก่อนหน้าอยู่ กรุณารอให้เสร็จก่อน');
+                return;
+            }
             resetUpdateEvidenceFiles();
             outcomeModalReturnFocus =
                 document.activeElement instanceof HTMLElement
@@ -1204,6 +1214,7 @@ window.injectNewRowToTableRealtime = function (payloadData) {
 
             setOcInput('ocManualDate', cleanDate);
             setOcInput('ocManualTime', cleanTime);
+            void window.IpdShareChoice?.open(eventItem);
 
             // ปลุกสั่งปฏิทินและนาฬิกาของหน้าป๊อปอัปให้พร้อมเปิดสิทธิ์ผูกมัดรับค่า
             if (!document.getElementById('ocManualDate')._flatpickr) { 
@@ -1896,6 +1907,8 @@ function initHistoryModalEvents() {
             document.getElementById('modalOutcomeForm').addEventListener('submit', async (e) => {
                 e.preventDefault();
 
+                if (window.IpdShareChoice && !window.IpdShareChoice.confirmed()) return;
+
                 const selectedStatus =
                     document.getElementById('ocStatusSelect')?.value || '';
                 const openCaseMode =
@@ -1949,6 +1962,9 @@ function initHistoryModalEvents() {
 
                 if (!confirmed) return;
 
+                window.outcomeSaving = true;
+                let lockReleased = false;   // ปล่อยล็อกแล้ว = อาจมีการบันทึกเคสถัดไปถืออยู่ ห้ามแตะซ้ำ
+                const eventItem = currentActiveEventItem;   // จำไว้ก่อนอัปโหลด กันถูกเปลี่ยนระหว่างรอ
                 const submitButton = e.submitter;
                 const originalSubmitText =
                     submitButton?.textContent || '';
@@ -1979,6 +1995,7 @@ function initHistoryModalEvents() {
 
                 evidenceUrls = await window.uploadAllUpdateEvidence();
             } catch (error) {
+                window.outcomeSaving = false;
                 console.error('Upload evidence error:', error);
                 alert(`❌ อัปโหลดรูปไม่สำเร็จ: ${error.message}`);
 
@@ -1998,25 +2015,25 @@ function initHistoryModalEvents() {
             adminName: sessionStorage.getItem('loggedInAdminName') || 'System Admin',
             treatmentDateTime: `${document.getElementById('ocManualDate').value} ${document.getElementById('ocManualTime').value}`.trim(),
             company:
-                currentActiveEventItem?.company ||
+                eventItem?.company ||
                 document.getElementById('hiddenCompany').value ||
                 'CALL 365',
             workLocation:
-                currentActiveEventItem?.workLocation ||
+                eventItem?.workLocation ||
                 document.getElementById('hiddenWorkLocation').value ||
                 '-',
             hospital: document.getElementById('ocHospital').value,
             symptoms: document.getElementById('ocSymptoms').value,
             insuranceId:
-                currentActiveEventItem?.insuranceId ||
+                eventItem?.insuranceId ||
                 document.getElementById('hiddenInsuranceId').value ||
                 '-',
             size:
-                currentActiveEventItem?.size ||
+                eventItem?.size ||
                 document.getElementById('hiddenSize').value ||
                 'M',
             employeeName:
-                currentActiveEventItem?.employeeName ||
+                eventItem?.employeeName ||
                 document.getElementById('hiddenEmpName').value ||
                 '-',
 
@@ -2095,6 +2112,8 @@ function initHistoryModalEvents() {
                         'success'
                     );
                     
+                    window.outcomeSaving = false;
+                    lockReleased = true;
                     window.closeOutcomeUpdateModal?.();
 
                     // ล้างไฟล์ภาพค้างฟอร์มป๊อปอัปสีเขียวเมื่อทำงานสำเร็จ
@@ -2123,6 +2142,7 @@ function initHistoryModalEvents() {
             } catch (err) {
                 alert('❌ ขัดข้องทางเทคนิคในการเชื่อมต่อ API อัปเดตหลังบ้าน');
             } finally {
+                if (!lockReleased) window.outcomeSaving = false;
                 if (submitButton) {
                     submitButton.disabled = false;
                     submitButton.textContent = originalSubmitText;

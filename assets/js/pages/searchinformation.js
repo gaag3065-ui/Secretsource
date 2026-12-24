@@ -357,16 +357,6 @@ function limitBadges(employee) {
     ].join('');
 }
 
-// ใบยินยอมให้ใช้วงเงิน IPD ร่วม OPD — ดาวน์โหลดไฟล์ PDF แบบฟอร์มกลาง (ไม่มีข้อมูลส่วนบุคคล) ให้พนักงานกรอกและเซ็น
-function openIpdShareConsentForm() {
-    const link = document.createElement('a');
-    link.href = 'ipd-opd-consent-form.pdf?v=20261110';
-    link.download = 'หนังสือยินยอมใช้วงเงิน OPD-IPD ร่วมกัน.pdf';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-}
-
 function buildLimitSummary(employee) {
     const a = analyzeLimits(employee);
     const lines = [
@@ -400,7 +390,12 @@ function buildLimitSummary(employee) {
             <b>✍️ เคส #${escapeSearchHtml(a.needConsent.caseId)} ใช้วงเงิน IPD ร่วม OPD — ยังไม่มีใบยินยอม</b>
             <p>ดาวน์โหลดใบยินยอม ให้พนักงานเซ็น แล้วอัปโหลดในช่อง "ใบยินยอมให้ใช้วงเงิน IPD ร่วม OPD" ของ <b>อัปเดตเคส #${escapeSearchHtml(a.needConsent.caseId)}</b> — แจ้งเตือนนี้จะหายไปเมื่ออัปโหลดแล้ว</p>
             <button type="button" class="limit-consent-button" data-consent-form>📄 ดาวน์โหลดใบยินยอมให้ใช้วงเงิน IPD ร่วม OPD</button>
-        </div>` : (a.sharedCase ? `<div class="limit-summary-ok">✓ เคส #${escapeSearchHtml(a.sharedCase.caseId)} ใช้วงเงิน IPD ร่วม OPD — มีใบยินยอมแล้ว</div>` : '');
+        </div>` : (a.sharedCase ? `<div class="limit-summary-ok">✓ เคส #${escapeSearchHtml(a.sharedCase.caseId)} ใช้วงเงิน IPD ร่วม OPD — มีใบยินยอมแล้ว</div>` : (window.isOpdLimitExhausted?.(employee.colBA) ? `
+        <div class="limit-consent">
+            <b>⚠️ วงเงิน OPD หมดแล้ว</b>
+            <p>ถ้าเป็นเคสต่อเนื่องที่ใช้วงเงิน IPD ร่วม ให้พนักงานเซ็นใบยินยอมก่อน (เคส IPD ปกติไม่ต้องใช้)</p>
+            <button type="button" class="limit-consent-button" data-consent-form>📄 ดาวน์โหลดใบยินยอมให้ใช้วงเงิน IPD ร่วม OPD</button>
+        </div>` : ''));
     const status = alerts.length
         ? alerts.map(t => `<div class="limit-summary-alert">${escapeSearchHtml(t)}</div>`).join('')
         : (a.checked ? '<div class="limit-summary-ok">✓ ยอดคงเหลือตรงกับประวัติการรักษา</div>' : '');

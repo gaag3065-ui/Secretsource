@@ -2909,6 +2909,18 @@ body.login-page {
 .limit-badge { margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #fdecec; color: #b42318; border: 1px solid #f5b5b5; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .limit-consent { margin-bottom: 10px; padding: 10px 12px; border-radius: 8px; background: #fff8e1; border: 1px solid #f0c64a; font-size: 14px; }
 .limit-consent p { margin: 4px 0 8px; }
+.ipd-share-choice { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding: 12px; border-radius: 10px; background: #fff8e1; border: 1px solid #f0c64a; font-size: 14px; overflow-wrap: anywhere; }
+.ipd-share-choice[hidden], .ipd-share-choice [hidden], #ocMoneySection[hidden] { display: none; }
+.ipd-share-choice small { color: #b42318; font-weight: 700; }
+/* ป๊อปอัปอัปเดตเคสบนมือถือ: ช่องเลือกไฟล์ที่ซ่อนต้องไม่โผล่เป็นปุ่ม Choose File · ปุ่มเพิ่มรูปไม่ล้นกล่อง */
+#outcomeUpdateModal input[type="file"][hidden] { display: none !important; }
+#outcomeUpdateModal .ae-add { width: auto; max-width: 100%; box-sizing: border-box; flex-wrap: wrap; justify-content: center; white-space: normal; }
+.ipd-share-choice p { margin: 0; }
+.ipd-share-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.ipd-share-buttons button { flex: 1 1 200px; padding: 10px 12px; border: 2px solid #d0d5dd; border-radius: 8px; background: #fff; color: #1f2937; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.ipd-share-buttons button.is-active { border-color: #198754; background: #e9f7ef; color: #146c43; }
+.ipd-share-download { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ipd-share-download button { padding: 9px 14px; border: 0; border-radius: 8px; background: #b42318; color: #fff; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .limit-consent-button { padding: 7px 12px; border: 0; border-radius: 6px; background: #b42318; color: #fff; font-weight: 700; cursor: pointer; }
 .limit-money-table .limit-other { color: #7c3aed; }
 
