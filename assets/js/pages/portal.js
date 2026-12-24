@@ -745,17 +745,19 @@ function setCategory(category) {
 }
 
 
-// รีเฟรชพอร์ทัลขณะอยู่หน้าห้องพัก → เปิดหน้าเดิมกลับมา (หน้าในกรอบอ่านธง __accRestore แล้วคืนกล่อง/หน้าย่อยที่ค้างไว้)
-function restoreAccommodationAfterReload() {
+// รีเฟรช/เปิดจากที่อยู่ #/บริการ/งาน → กลับเข้างานเดิม (กดกลับหน้าหลักไปแล้วไม่เปิดให้เอง)
+function restoreTaskAfterReload() {
     const state = window.history.state;
-    const type = performance.getEntriesByType('navigation')[0]?.type;
-    if (type !== 'reload' || state?.serviceId !== 'accommodation' || state.closed) return;
-    const service = services.find(item => item.id === state.serviceId);
-    const task = service?.tasks[state.taskIndex];
-    if (!task || task.planned || !canAccessPage(task.page)) return;
+    if (state?.closed) return;
+    const [, serviceId, route] = /^#\/([\w-]+)\/([\w-]+)$/.exec(window.location.hash) || [];
+    const service = services.find(item => item.id === serviceId);
+    const taskIndex = service ? service.tasks.findIndex(item => item.route === route) : -1;
+    const task = service?.tasks[taskIndex];
+    if (!task || task.planned || service.fullPage || !getAccessibleTasks(service).includes(task) || !canAccessPage(task.page)) return;
     window.__accRestore = task.route === 'room-search';   // เฉพาะหน้าจัดการห้องพักเท่านั้นที่อ่านธงนี้
+    window.history.replaceState({ serviceId, taskIndex }, '');   // ให้ปุ่มกลับหน้าหลักจำได้ว่าปิดแล้ว
     openSecondarySidebar(service.id);
-    renderTaskContent(service, task, state.taskIndex, false);
+    renderTaskContent(service, task, taskIndex, false);
     if (service.directOpen && !isMobileNavigationViewport()) {
         document.body.classList.remove('second-sidebar-open');
         elements.secondarySidebar.setAttribute('aria-hidden', 'true');
@@ -1280,7 +1282,7 @@ window.addEventListener('message', event => {
 
 updateAccountInformation();
 renderServiceCards();
-restoreAccommodationAfterReload();
+restoreTaskAfterReload();
 
 // แถบห้องสนทนา LINE OA ฝังอยู่ในหน้าแคตตาล็อกหลักตายตัว (ไม่ผ่าน canAccessPage ที่ใช้ตอนเปิด
 // การ์ดบริการ) เดิมจึงโชว์ให้ทุกบัญชีเห็นเสมอโดยไม่เช็คสิทธิ์เลย — ซ่อนถ้าไม่มี ViewMonitoring
