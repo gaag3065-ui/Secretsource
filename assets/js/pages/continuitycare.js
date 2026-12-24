@@ -1193,6 +1193,9 @@ function openContinuitySearchNewEventForm(group) {
         actionsTd.replaceChildren(saveButton, cancelButton);
     }
 
+    // วงเงิน OPD หมด: พับช่องยอดเงินแล้วถามชนิดเคส เหมือนป๊อปอัปอัปเดตผลการรักษา
+    row._ipdGate = window.IpdShareChoice?.attachToRow(row, draftEvent) || null;
+
     row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
@@ -1225,6 +1228,8 @@ async function saveContinuityNewEvent(group, row, draftEvent) {
         outcomeField?.focus();
         return;
     }
+
+    if (row._ipdGate && !row._ipdGate.confirmed()) return;
 
     const saveButton = row.querySelector('.inline-edit-save');
     if (saveButton) {
@@ -1293,6 +1298,7 @@ async function saveContinuityNewEvent(group, row, draftEvent) {
         );
 
         payload.targetRowNumber = result.updatedRowIndex ?? -1;
+        void window.refreshSelectedTreatmentLimits?.(payload.insuranceId);   // ยอดวงเงินที่จำไว้ต้องเป็นค่าหลังบันทึก
 
         // ต่อเป็นแถวใหม่ในไทม์ไลน์ทันที (ไม่รีเฟรชทั้งเคส ไม่พับ-กางใหม่) แล้วคืนปุ่มกลับที่เดิม
         continuityAddEventLocally(payload);

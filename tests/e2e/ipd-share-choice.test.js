@@ -98,3 +98,42 @@ test('OPD ยังเหลือ: ฟอร์มเหมือนเดิ�
         assert.deepEqual(s.problems, []);
     } finally { await s.context.close(); }
 });
+
+for (const [name, options] of [['จอคอม', { viewport: { width: 1440, height: 900 } }], ['iPad', { viewport: { width: 904, height: 1180 }, hasTouch: true, isMobile: true }], ['มือถือ', { viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true }]]) {
+    test(`แถวอัปเดตของค้นหาการรักษาต่อเนื่อง (${name}): OPD หมด → ถามชนิดเคสก่อน`, { skip }, async () => {
+        const s = await open('0', options);
+        try {
+            const { page } = s;
+            await page.evaluate(item => {
+                const view = document.querySelector('.insurance-continuity-view');
+                for (let el = view; el; el = el.parentElement) el.hidden = false;
+                for (let el = document.querySelector('#continuitySearchTableShell'); el; el = el.parentElement) el.hidden = false;
+                const updateRow = document.createElement('tr');
+                updateRow.id = 'testUpdateRow';
+                document.querySelector('#continuitySearchResultsBody').appendChild(updateRow);
+                openContinuitySearchNewEventForm({ updateRow, childRows: [], parentEventItem: item });
+            }, row);
+            await page.waitForSelector('#testUpdateRow .ipd-share-choice', { state: 'visible', timeout: 5000 });
+            const state = () => page.evaluate(() => {
+                const tr = document.querySelector('#testUpdateRow');
+                return { money: !!tr.querySelector('[data-field-key="PPUsageIPD"]').offsetParent, download: !!tr.querySelector('[data-ipd-download]').offsetParent };
+            });
+            assert.deepEqual(await state(), { money: false, download: false });
+            await page.selectOption('#testUpdateRow td[data-label="ขั้นตอนการรักษา"] select', { index: 2 });
+            await page.fill('#testUpdateRow [data-field-key="ClinicianReportedOutcomes"]', 'ดีขึ้น');
+            s.requests.length = 0; s.alerts.length = 0;
+            await page.click('#testUpdateRow .inline-edit-save');
+            assert.match(s.alerts.join('\n'), /เคสต่อเนื่อง/);
+            assert.ok(!s.requests.includes('/api/save-treatment'));
+            await page.click('#testUpdateRow [data-ipd-choice="shared"]');
+            assert.deepEqual(await state(), { money: true, download: true });
+            const [file] = await Promise.all([page.waitForEvent('download'), page.click('#testUpdateRow [data-ipd-download]')]);
+            assert.match(file.suggestedFilename(), /\.pdf$/);
+            if (process.env.IPD_SHOT) await page.locator('#testUpdateRow').screenshot({ path: `${process.env.IPD_SHOT}-${name}.png` });
+            await page.click('#testUpdateRow [data-ipd-choice="ipd"]');
+            assert.deepEqual(await state(), { money: true, download: false });
+            assert.equal(await page.locator('#ocIpdShareDownload').count(), 1, 'กล่องที่คัดลอกต้องไม่มี id ซ้ำ');
+            assert.deepEqual(s.problems, []);
+        } finally { await s.context.close(); }
+    });
+}

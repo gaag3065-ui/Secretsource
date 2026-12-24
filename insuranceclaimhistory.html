@@ -1550,14 +1550,14 @@
             <!-- วงเงิน OPD หมด: ถามชนิดเคสก่อนกรอกยอดเงิน (ipd-share-choice.js) -->
             <div id="ocIpdShareChoice" class="ipd-share-choice" hidden>
                 <b>⚠️ วงเงิน OPD หมดแล้ว — รายการนี้เป็นเคสแบบไหน</b>
-                <small id="ocIpdShareNote" hidden></small>
+                <small id="ocIpdShareNote" data-ipd-note hidden></small>
                 <div class="ipd-share-buttons">
                     <button type="button" data-ipd-choice="shared" aria-pressed="false">🔁 เคสต่อเนื่อง (ใช้วงเงิน IPD ร่วม)</button>
                     <button type="button" data-ipd-choice="ipd" aria-pressed="false">🏥 เคส IPD ปกติ</button>
                 </div>
-                <div id="ocIpdShareDownloadRow" class="ipd-share-download" hidden>
+                <div id="ocIpdShareDownloadRow" class="ipd-share-download" data-ipd-download-row hidden>
                     <p>ดาวน์โหลดใบยินยอม ให้พนักงานเซ็น แล้วอัปโหลดในช่อง "ใบยินยอมให้ใช้วงเงิน IPD ร่วม OPD" ของเคสนี้ (ช่องจะแสดงเมื่อเลือกขั้นตอนหลังจาก "เปิดเคส")</p>
-                    <button type="button" id="ocIpdShareDownload">📄 ดาวน์โหลดใบยินยอม</button>
+                    <button type="button" id="ocIpdShareDownload" data-ipd-download>📄 ดาวน์โหลดใบยินยอม</button>
                 </div>
             </div>
 

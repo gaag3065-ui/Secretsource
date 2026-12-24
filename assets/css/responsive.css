@@ -2910,7 +2910,10 @@ body.login-page {
 .limit-consent { margin-bottom: 10px; padding: 10px 12px; border-radius: 8px; background: #fff8e1; border: 1px solid #f0c64a; font-size: 14px; }
 .limit-consent p { margin: 4px 0 8px; }
 .ipd-share-choice { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding: 12px; border-radius: 10px; background: #fff8e1; border: 1px solid #f0c64a; font-size: 14px; overflow-wrap: anywhere; }
-.ipd-share-choice[hidden], .ipd-share-choice [hidden], #ocMoneySection[hidden] { display: none; }
+.ipd-share-choice[hidden], .ipd-share-choice [hidden] { display: none; }
+.ipd-money-folded { display: none !important; }
+.ipd-share-cell { display: block !important; flex-basis: 100%; width: 100%; grid-column: 1 / -1; box-sizing: border-box; }
+.ipd-share-cell:has(> .ipd-share-choice[hidden]) { display: none !important; }
 .ipd-share-choice small { color: #b42318; font-weight: 700; }
 /* ป๊อปอัปอัปเดตเคสบนมือถือ: ช่องเลือกไฟล์ที่ซ่อนต้องไม่โผล่เป็นปุ่ม Choose File · ปุ่มเพิ่มรูปไม่ล้นกล่อง */
 #outcomeUpdateModal input[type="file"][hidden] { display: none !important; }

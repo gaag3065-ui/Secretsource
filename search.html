@@ -16,7 +16,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ระบบบริหารจัดการพนักงานและบันทึกข้อมูลการเข้ารักษา</title>
   <link rel="stylesheet" href="assets/css/style.css?v=20260831-insurance-25">
-  <link rel="stylesheet" href="assets/css/responsive.css?v=20261224-report">
+  <link rel="stylesheet" href="assets/css/responsive.css?v=20261224-opd2">
   <link rel="stylesheet" href="assets/css/insurance-combined.css?v=20261224-ipad">
   <link rel="stylesheet" href="assets/css/history-compact.css?v=20261224-opd">
   <link rel="stylesheet" href="assets/css/history-claim-reports.css?v=20261124-1">
@@ -462,7 +462,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         // =====================================================
             if (canSearch || canViewHistory) await loadScript('assets/js/core/treatment-rounds.js?v=20261203-lkr');
             await loadScript('assets/js/core/insurance-rate.js?v=20261203-lkr');
-            if (canSearch || canViewHistory) await loadScript('assets/js/pages/ipd-share-choice.js');
+            if (canSearch || canViewHistory) await loadScript('assets/js/pages/ipd-share-choice.js?v=20261224-opd2');
             if (canSearch) {
                 await loadScript('assets/js/pages/searchinformation.js');
 
@@ -550,7 +550,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             if (canUpdateTreatment && canViewHistory) {
-                await loadScript('assets/js/pages/continuitycare.js?v=20261224-guard3');
+                await loadScript('assets/js/pages/continuitycare.js?v=20261224-opd3');
 
                 if (typeof refreshContinuitySummary === 'function') {
                     await refreshContinuitySummary();
