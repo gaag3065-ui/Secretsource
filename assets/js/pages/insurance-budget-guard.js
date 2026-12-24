@@ -15,16 +15,28 @@
             else if (typeof window.performSearch === 'function') await window.performSearch();
         } catch { /* ตารางจะอัปเดตเมื่อกรอง/ค้นหาใหม่ */ }
     }, 700);
+    // บิลอาจซ้ำ (คนเดียวกัน ยอดเท่ากัน เคยบันทึกแล้ว) — ให้ผู้ใช้ยืนยันก่อน: ตกลง = ส่งใหม่ · ยกเลิก = ไม่บันทึก
+    const askDuplicate = async function (response, url, options) {
+        const result = await response.clone().json().catch(() => ({}));
+        if (result.code !== 'DUPLICATE_BILL' || typeof options?.body !== 'string') return response;
+        if (window.confirm(`⚠️ ${result.message}\n\nตรวจแล้วเป็นบิลคนละใบ ต้องการบันทึกต่อไหมครับ?`)) {
+            return original.call(this, url, { ...options, body: JSON.stringify({ ...JSON.parse(options.body), confirmDuplicateBill: true }) });
+        }
+        return new Response(JSON.stringify({ success: false, code: result.code, message: 'ยังไม่ได้บันทึก (ยกเลิกเพื่อตรวจบิลซ้ำก่อน)' }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } });
+    };
     const wrapped = async function (url, options) {
         const path = new URL(String(url), location.href).pathname;
         if (path === '/api/update-treatment' && typeof options?.body === 'string') {
             try { options = { ...options, body: JSON.stringify({ ...JSON.parse(options.body), allowAppend: true }) }; } catch { /* ส่งตามเดิม */ }
         }
-        const response = await original.call(this, url, options);
+        let response = await original.call(this, url, options);
+        const saving = ['/api/save-treatment', '/api/update-treatment'].includes(path);
+        if (response.status === 409 && saving) response = await askDuplicate.call(this, response, url, options);
         if (path === '/api/update-treatment' && response.ok) {
             response.clone().json().then(result => { if (result?.appended) refreshAfterAppend(); }).catch(() => {});
         }
-        if (response.status === 422 && ['/api/save-treatment', '/api/update-treatment'].includes(path)) {
+        if (response.status === 422 && saving) {
             const result = await response.clone().json().catch(() => ({}));
             if (result.code === 'INSURANCE_LIMIT_EXCEEDED') {
                 let first;
