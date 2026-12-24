@@ -396,7 +396,76 @@
             if (!silent || !caseHistorySignature) box.innerHTML = `<p class="gd-empty">โหลดประวัติเคสไม่สำเร็จ: ${esc(error.message)}</p>`;
         }
     }
-    const mineSig = list => (list || []).map(r => [r.id, r.status, r.admin_note, r.handled_at, r.case_id, r.files.length].join('~')).join('|');
+    const mineSig = list => (list || []).map(r => [r.id, r.status, r.admin_note, r.handled_at, r.case_id, r.files.length, JSON.stringify(r.fields?.__reports || [])].join('~')).join('|');
+
+    // ---------------------------------------------------------------- แจ้งเหตุการณ์ระหว่างเคสถึง GA (เลื่อนนัด / นอน รพ. / เอกสารช้า ฯลฯ)
+    const careEvents = () => state.config?.care_events || [];   // หลังบ้านรุ่นเก่าไม่ส่งมา → ไม่แสดงปุ่ม
+    function reportHtml(r) {
+        if (!r || !careEvents().length || !['treatment', 'medical', 'annual'].includes(r.type)) return '';
+        // ส่งบิลแล้ว รายการแจ้งเข้ารักษาเดิมถูกซ่อน → เรื่องที่เคยแจ้งไว้ต้องตามมาแสดงที่บิล
+        const parent = r.type === 'medical' && (state.mine || []).find(x => x.id === Number(r.fields?.__fromTreatment));
+        const reports = [...(parent?.fields?.__reports || []), ...(r.fields?.__reports || [])];
+        const closed = r.status === 'cancelled';   // ยกเลิกแล้ว: ดูประวัติที่เคยแจ้งและคำตอบได้ แต่แจ้งเพิ่มไม่ได้
+        if (closed && !reports.length) return '';
+        return `<div class="gd-report" data-report-wrap="${r.id}">
+            ${reports.map(x => `<div class="gd-report-item${x.reply ? ' is-answered' : ''}"><b>${esc(x.label)}</b>${x.message ? `<span>${esc(x.message)}</span>` : ''}<small>แจ้งเมื่อ ${esc(when(x.at))}</small>
+                ${x.reply ? `<p>💬 ${esc(x.replied_by || 'GA')}: ${esc(x.reply)}</p>` : '<p class="is-wait">⏳ รอ GA ตอบกลับ</p>'}</div>`).join('')}
+            ${closed ? '' : `<button type="button" class="gd-btn gd-btn-sm" data-report-open="${r.id}">💬 แจ้ง GA เรื่องเคสนี้</button>
+            <div class="gd-report-form" hidden>
+                <label>เกิดอะไรขึ้น<select data-report-event><option value="">— เลือกหัวข้อ —</option>${careEvents().map(e => `<option value="${esc(e.key)}">${esc(e.label)}</option>`).join('')}</select></label>
+                <p class="gd-report-hint" data-report-hint hidden></p>
+                <label>รายละเอียด<textarea data-report-text rows="3" maxlength="500" placeholder="เช่น วัน เวลา โรงพยาบาล ยอดเงิน"></textarea></label>
+                <div class="gd-report-actions"><button type="button" class="gd-btn gd-btn-primary gd-btn-sm" data-report-send="${r.id}">ส่งให้ GA</button>
+                <button type="button" class="gd-btn gd-btn-sm" data-report-close>ปิด</button></div>
+                <p class="gd-msg" data-report-msg></p>
+            </div>`}
+        </div>`;
+    }
+    const reportBusy = box => [...box.querySelectorAll('.gd-report-form:not([hidden])')].length > 0;
+    function careHelpHtml() {
+        if (!careEvents().length) return '';
+        const rows = [
+            ['ฉุกเฉิน ไปโรงพยาบาลก่อนแจ้ง', 'รักษาก่อน แล้วกด "ส่งบิลย้อนหลัง" ด้านบน · ถ้ายังนอนโรงพยาบาลอยู่ ให้โทรหรือ LINE หา GA ทันที'],
+            ['ไม่ได้ไปรักษาแล้ว', 'กด "ยกเลิกเคส" ที่รายการ (ได้ก่อนส่งบิลเท่านั้น)'],
+            ...careEvents().filter(e => e.key !== 'other').map(e => [e.label, e.hint]),
+            ['ไม่มีปุ่มของเคสในระบบ', 'เคสที่ GA เปิดให้โดยตรง ให้แจ้งทาง LINE "เจ๊แจ้งข่าว"']
+        ];
+        return `<section class="gd-care-section"><h3>❓ เจอสถานการณ์แบบนี้ ทำอย่างไร</h3>
+            ${rows.map(([title, text]) => `<details class="gd-help"><summary>${esc(title)}</summary><p>${esc(text)}</p></details>`).join('')}
+            <p class="gd-limit-foot">แจ้งเรื่องได้จากปุ่ม "💬 แจ้ง GA เรื่องเคสนี้" ที่รายการของคุณ</p></section>`;
+    }
+    document.addEventListener('click', async event => {
+        const wrap = event.target.closest('[data-report-wrap]');
+        if (!wrap) return;
+        const form = wrap.querySelector('.gd-report-form'), open = wrap.querySelector('[data-report-open]');
+        if (event.target.closest('[data-report-open]')) { form.hidden = false; open.hidden = true; return; }
+        if (event.target.closest('[data-report-close]')) { form.hidden = true; open.hidden = false; return; }
+        const send = event.target.closest('[data-report-send]');
+        if (!send) return;
+        const note = wrap.querySelector('[data-report-msg]');
+        const picked = wrap.querySelector('[data-report-event]').value;
+        if (!picked) return msg(note, 'กรุณาเลือกหัวข้อก่อน', 'bad');
+        send.disabled = true;
+        msg(note, 'กำลังส่ง…');
+        try {
+            const id = Number(send.dataset.reportSend);
+            const { record } = await call('/report', { id, event: picked, message: wrap.querySelector('[data-report-text]').value.trim() });
+            state.mine = (state.mine || []).map(x => x.id === record.id ? record : x);
+            document.querySelectorAll(`[data-report-wrap="${id}"]`).forEach(node => {
+                node.outerHTML = reportHtml(record);
+            });
+            document.querySelectorAll(`[data-report-wrap="${id}"]`).forEach(node => node.insertAdjacentHTML('afterbegin', '<p class="gd-msg is-ok">✓ ส่งให้ GA แล้ว คำตอบจะขึ้นตรงนี้</p>'));
+        } catch (error) { msg(note, error.message, 'bad'); send.disabled = false; }
+    });
+    document.addEventListener('change', event => {
+        const pick = event.target.closest('[data-report-event]');
+        if (!pick) return;
+        const hint = pick.closest('.gd-report-form').querySelector('[data-report-hint]');
+        const found = careEvents().find(e => e.key === pick.value);
+        msg(pick.closest('.gd-report-form').querySelector('[data-report-msg]'), '');
+        hint.textContent = found ? `👉 ${found.hint}` : '';
+        hint.hidden = !found;
+    });
     async function loadMine(silent = false) {
         const box = $('gdMine');
         if (!silent) box.innerHTML = '<p class="gd-empty">กำลังโหลด…</p>';
@@ -404,6 +473,7 @@
             const { records } = await call('/mine');
             if (silent) {
                 if (mineSig(records) === mineSig(state.mine)) return;
+                if (reportBusy(box)) return;
                 if ([...box.querySelectorAll('[data-more-files]')].some(i => i.files?.length) || box.querySelector('.gd-more [data-more-msg]:not(:empty)')) return;
             }
             state.mine = records;
@@ -442,12 +512,12 @@
                         ${r.type === 'medical' && (r.follow_ups || []).length ? `<span class="gd-note">🔁 เคสต่อเนื่อง: ${r.follow_ups.map(f => `#${esc(f.label)} (${f.status === 'billed' ? 'ส่งบิลแล้ว' : f.status === 'cancelled' ? 'ยกเลิก' : 'รอส่งบิลรอบนี้'})`).join(' · ')} — เคสหลักยังไม่ปิดจนนัดครั้งสุดท้ายเสร็จ</span>` : ''}
                         ${form?.single && canEditRec(r) ? `<button type="button" class="gd-btn gd-btn-sm" data-open-box="${esc(r.type)}">✏️ แก้ไข / เพิ่มรูป</button>` : ''}
                         ${slips.length ? `<span class="gd-slips">${slips.map(f => `<button type="button" class="gd-btn gd-btn-sm" data-own-file="${r.id}/${f.n}" data-mime="${esc(f.mime)}">🧾 ดูสลิปโอนเงินคืน${slips.length > 1 ? ` ${f.index}` : ''}</button>`).join('')}</span>` : ''}
-                        ${more}</div>
+                        ${more}${reportHtml(r)}</div>
                     <span class="gd-pill is-${esc(r.status)}${gaStatus(r) ? ' is-ga' : ''}">${esc(gaStatus(r) || r.stage_label || r.status_label)}</span>
                 </div>`;
             };
             const activeRecords = shownRecords.filter(r => !finished(r)), doneRecords = shownRecords.filter(finished);
-            const wasOpen = box.querySelector('details.gd-finished')?.open;
+            const wasOpen = box.querySelector('details.gd-finished')?.open ?? doneRecords.some(r => (r.fields?.__reports || []).some(x => !x.reply));
             const afterRender = () => fillSettleLimits();
             box.innerHTML = shownRecords.length ? (activeRecords.map(itemHtml).join('') || '<p class="gd-empty">ไม่มีรายการที่กำลังดำเนินการ ✓</p>')
                 + (doneRecords.length ? `<details class="gd-finished"${wasOpen ? ' open' : ''}><summary>✅ ประวัติที่เสร็จสิ้น / ยกเลิก (${doneRecords.length})</summary>${doneRecords.map(itemHtml).join('')}</details>` : '')
@@ -630,6 +700,7 @@
             <section class="gd-care-section gd-walkin"><h3>🏥 ไปรักษามาแล้วแต่ไม่ได้แจ้งเปิดเคสไว้ (ฉุกเฉิน / ลืมแจ้ง)</h3>
                 <p>ส่งบิลย้อนหลังได้เลย GA จะเปิดเคสและตรวจสอบให้ในขั้นตอนเดียว</p>
                 <button type="button" class="gd-btn gd-btn-primary gd-btn-sm" data-walk-in>📤 ส่งบิลย้อนหลัง</button></section>
+            ${careHelpHtml()}
             <h3 class="gd-care-open">＋ แจ้งเปิดเคสก่อนไปรักษา</h3>`;
     }
     async function openCareDoc(ref) {

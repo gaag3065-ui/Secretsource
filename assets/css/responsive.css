@@ -3062,6 +3062,8 @@ body.login-page {
 @media (max-width: 640px) {
     .intake-box.is-fab { right: 14px; bottom: 14px; }
     .intake-panel { width: calc(100vw - 28px); bottom: 74px; max-height: 76vh; }
+    /* ชนะกฎ [role="dialog"] ของมือถือ (สูงเกือบเต็มจอ) — แผงนี้ยกขึ้นเหนือปุ่มลอย หัวแผงจึงล้นจอด้านบน */
+    .intake-box.is-fab .intake-panel[role="dialog"] { max-height: calc(100dvh - 112px) !important; }
 }
 /* ส่งข้อความแบบหมู่ (หน้างานประกัน) */
 .intake-head-actions { display: inline-flex; align-items: center; gap: 8px; }

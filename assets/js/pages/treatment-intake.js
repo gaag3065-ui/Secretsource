@@ -212,6 +212,7 @@
                 <span class="intake-head-actions"><button type="button" class="intake-bulk-btn" data-bill-backfill hidden>🧩 ลงรูปบิลเข้าเคสย้อนหลัง</button><button type="button" class="intake-bulk-btn" data-bulk-toggle>📢 ส่งข้อความแบบหมู่</button>
                 <button type="button" class="intake-close" data-intake-toggle aria-label="ปิด">×</button></span></header>
             <div class="intake-bulk" id="intakeBulk" hidden></div>
+            <div class="intake-reports" id="intakeReports" style="overflow:auto;max-height:min(32vh,300px);flex:0 0 auto"></div>
             <div class="intake-list" id="intakeList"></div>
         </div>`;
     const form = document.getElementById('claimForm');
@@ -703,6 +704,52 @@
     const thDate = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : iso || '-'; };
     const when = text => text ? new Date(text).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : '';
 
+    // ---------------------------------------------------------------- พนักงานแจ้งเหตุการณ์ระหว่างเคส → GA ตอบกลับ (พนักงานเห็นที่รายการเดิม)
+    const openReports = () => state.records.filter(r => r.status !== 'deleted')
+        .flatMap(r => (r.fields?.__reports || []).filter(x => !x.reply).map(x => ({ r, x })))
+        .sort((a, b) => (Number(b.x.urgent) - Number(a.x.urgent)) || String(a.x.at).localeCompare(String(b.x.at)));
+    let reportSig = null;
+    // แยกกล่องจากรายการหลัก และวาดใหม่เฉพาะตอนเรื่องเปลี่ยน — คำตอบที่กำลังพิมพ์ต้องไม่หายตอนรีเฟรชทุก 15 วินาที
+    function renderReports(items) {
+        const holder = document.getElementById('intakeReports');
+        const sig = items.map(i => `${i.r.id}:${i.x.id}`).join('|');
+        if (sig === reportSig) return;
+        reportSig = sig;
+        const drafts = new Map([...holder.querySelectorAll('[data-report-reply]')].map(el => [el.dataset.reportReply, el.value]));
+        // วาดใหม่ระหว่าง GA กำลังพิมพ์ → คืนโฟกัสและตำแหน่งเคอร์เซอร์
+        const active = holder.contains(document.activeElement) && document.activeElement.dataset.reportReply
+            ? { id: document.activeElement.dataset.reportReply, start: document.activeElement.selectionStart, end: document.activeElement.selectionEnd } : null;
+        holder.innerHTML = items.length ? `<div class="intake-sub">📣 พนักงานแจ้งเรื่องระหว่างเคส (${items.length}) <small>(ตอบแล้วพนักงานเห็นที่หน้าระบบจัดการองค์กร)</small></div>
+            ${items.map(({ r, x }) => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;padding:10px;border-bottom:1px solid #e2e8f0;overflow-wrap:anywhere;${x.urgent ? 'background:#fff1f2' : ''}">
+                <div style="flex:1 1 220px;min-width:0"><span class="intake-tag${x.urgent ? ' is-hot' : ''}">${x.urgent ? 'ด่วน · ' : ''}${esc(x.label)}</span> <small>${esc(when(x.at))}</small>
+                    <div><b>${esc(r.fullname)}</b> · ${r.case_id ? `เคส #${esc(r.case_label || r.case_id)}` : `เลขที่ ${r.id} (ยังไม่เปิดเคส)`}${contactOf(r) ? ` · ${esc(contactOf(r))}` : ''}</div>
+                    <div style="white-space:pre-wrap">${esc(x.message || '-')}</div></div>
+                <div style="flex:1 1 260px;display:flex;gap:6px;min-width:0"><input type="text" class="intake-notice-text" style="flex:1;min-width:0;width:auto;font-size:16px" data-report-reply="${esc(x.id)}" maxlength="500" placeholder="พิมพ์คำตอบถึงพนักงาน" value="${esc(drafts.get(x.id) || '')}">
+                    <button type="button" class="intake-take" style="white-space:nowrap" data-report-answer="${r.id}" data-rid="${esc(x.id)}">ตอบ</button></div>
+            </div>`).join('')}` : '';
+        const again = active && [...holder.querySelectorAll('[data-report-reply]')].find(el => el.dataset.reportReply === active.id);
+        if (again) { again.focus(); again.setSelectionRange(active.start, active.end); }
+    }
+    document.addEventListener('keydown', event => {
+        const input = event.target.closest?.('[data-report-reply]');
+        if (input && event.key === 'Enter' && !event.isComposing) { event.preventDefault(); input.parentElement.querySelector('[data-report-answer]')?.click(); }
+    });
+    document.addEventListener('click', async event => {
+        const button = event.target.closest('[data-report-answer]');
+        if (!button) return;
+        event.stopPropagation();   // แผงต้องไม่ปิดตอนรายการถูกวาดใหม่
+        const reply = button.parentElement.querySelector('[data-report-reply]').value.trim();
+        if (!reply) return alert('กรุณาพิมพ์คำตอบถึงพนักงาน');
+        button.disabled = true;
+        try {
+            const res = await window.authFetch(`${API()}/records/${button.dataset.reportAnswer}/reports/${encodeURIComponent(button.dataset.rid)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reply }) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.success === false) throw new Error(data.message || 'ส่งคำตอบไม่สำเร็จ');
+            window.showInsuranceToast?.('ตอบกลับพนักงานแล้ว', 'success');
+            await load();
+        } catch (error) { alert(error.message || 'ส่งคำตอบไม่สำเร็จ'); button.disabled = false; await load(); }
+    });
+
     async function load() {
         const sequence = ++loadSequence;
         try {
@@ -722,15 +769,17 @@
         const urgent = list.filter(r => r.urgent).length;
         const count = document.getElementById('intakeCount');
         const billWait = state.records.filter(r => r.type === 'medical' && ['pending', 'rejected', 'approved', 'partial'].includes(r.status)).length;
-        count.textContent = [list.length ? `รอรับเคส ${list.length}` : '', urgent ? `ด่วน ${urgent}` : '', billWait ? `บิลรอปิดเคส ${billWait}` : ''].filter(Boolean).join(' · ') || 'ไม่มีเรื่องค้าง';
+        const reports = openReports();
+        renderReports(reports);
+        count.textContent = [reports.length ? `เรื่องแจ้งรอตอบ ${reports.length}` : '', list.length ? `รอรับเคส ${list.length}` : '', urgent ? `ด่วน ${urgent}` : '', billWait ? `บิลรอปิดเคส ${billWait}` : ''].filter(Boolean).join(' · ') || 'ไม่มีเรื่องค้าง';
         count.className = `intake-count${urgent ? ' is-urgent' : list.length || billWait ? ' is-wait' : ''}`;
         const backfill = box.querySelector('[data-bill-backfill]');
         if (backfill) { backfill.hidden = !state.billBackfill; backfill.textContent = `🧩 ลงรูปบิลเข้าเคสย้อนหลัง (${state.billBackfill})`; backfill.title = (state.billBackfillList || []).map(x => `${x.fullname} — เคส #${x.case_id}`).join(String.fromCharCode(10)); }
         const fabBadge = document.getElementById('intakeFabBadge');
-        fabBadge.textContent = list.length;
-        fabBadge.hidden = !list.length;
-        box.classList.toggle('has-wait', Boolean(list.length));
-        box.classList.toggle('has-urgent', Boolean(urgent));
+        fabBadge.textContent = list.length + reports.length;
+        fabBadge.hidden = !(list.length + reports.length);
+        box.classList.toggle('has-wait', Boolean(list.length + reports.length));
+        box.classList.toggle('has-urgent', Boolean(urgent) || reports.some(i => i.x.urgent));
         // เปิดเคสแล้ว (ยังไม่ส่งบิล) → GA เลือกสถานะแจ้งกลับให้พนักงาน
         const recent = state.records.filter(r => r.type !== 'medical' && r.case_id && !['billed', 'deleted', 'waiting', 'insurance', 'refunded', 'done', 'cancelled'].includes(r.status)).slice(0, 15);
         // บิลค่ารักษาที่พนักงานส่งจากเคส → GA บันทึกลงเคส แล้วกด "ปิดเคสแล้ว"
@@ -771,7 +820,13 @@
         renderTreatBoard(list.filter(r => r.type === 'treatment'));
         renderAnnualBoard(list.filter(r => isAnnual(r)));
         renderCloseReadiness();
-        if (urgent && !state.open) toggle(true);
+        // เรื่องด่วนที่เพิ่งเข้ามา → เปิดแผงให้หนึ่งครั้งต่อเรื่อง
+        const freshReports = reports.filter(i => i.x.urgent && !state.alerted.has(`report-${i.x.id}`));
+        if (freshReports.length) {
+            freshReports.forEach(i => state.alerted.add(`report-${i.x.id}`));
+            localStorage.setItem('intakeAlerted', JSON.stringify([...state.alerted].slice(-200)));
+        }
+        if ((urgent || freshReports.length) && !state.open) toggle(true);
     }
     function toggle(force) {
         state.open = force ?? !state.open;

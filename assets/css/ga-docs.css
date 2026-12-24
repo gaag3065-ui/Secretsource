@@ -364,3 +364,21 @@ details.gd-finished > summary { cursor: pointer; font-weight: 700; padding: 8px 
 .gd-settle { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; font-size: 13px; line-height: 1.6; }
 .gd-settle-diff { color: #b45309; }
 .gd-walkin p { margin: 2px 0 8px; color: #64748b; font-size: 13px; }
+
+/* แจ้ง GA ระหว่างเคส + คู่มือสถานการณ์ */
+.gd-report { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.gd-report [hidden] { display: none !important; }
+.gd-report-item { width: 100%; border-left: 3px solid var(--gd-gold); background: #fffaf0; border-radius: 8px; padding: 6px 10px; font-size: 13px; overflow-wrap: anywhere; }
+.gd-report-item.is-answered { border-left-color: var(--gd-ok); background: #f0fdf6; }
+.gd-report-item span, .gd-report-item small { display: block; white-space: pre-wrap; }
+.gd-report-item small { color: var(--gd-muted); }
+.gd-report-item p { margin: 4px 0 0; font-weight: 600; white-space: pre-wrap; }
+.gd-report-item p.is-wait { color: var(--gd-muted); font-weight: 500; }
+.gd-report-form { width: 100%; border: 1px solid var(--gd-line); border-radius: 12px; padding: 10px; background: #fbfcfe; }
+.gd-report-form label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.gd-report-form select, .gd-report-form textarea { display: block; width: 100%; margin-top: 4px; padding: 9px 10px; border: 1px solid var(--gd-line); border-radius: 10px; font: inherit; font-size: 16px; background: #fff; }
+.gd-report-hint { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: var(--gd-brand-soft); font-size: 13px; }
+.gd-report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.gd-help { border: 1px solid var(--gd-line); border-radius: 10px; margin-bottom: 6px; background: #fff; }
+.gd-help summary { padding: 9px 12px; cursor: pointer; font-weight: 600; font-size: 14px; }
+.gd-help p { margin: 0; padding: 0 12px 10px; font-size: 13.5px; color: var(--gd-muted); }
