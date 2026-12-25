@@ -99,11 +99,11 @@ ${english}`;
             <label>ตำแหน่ง / Position<input name="person1Position"></label>
             <label>2. ชื่อ / Name<input name="person2Name"></label>
             <label>ตำแหน่ง / Position<input name="person2Position"></label>
-            <div class="cr-full cr-section">ผู้ลงลายมือชื่อ <small style="font-weight:400;color:#6b7785">(ชื่อพิมพ์ใต้เส้นลายมือชื่อ — เว้นว่างได้)</small></div>
-            <label>ผู้ส่งมอบ คนที่ 1 / Paid By<input name="paidByName"></label>
-            <label>ผู้รับมอบ คนที่ 1 / Received By<input name="receivedByName"></label>
-            <label>ผู้ส่งมอบ คนที่ 2 / Paid By<input name="paidByName2"></label>
-            <label>ผู้รับมอบ คนที่ 2 / Received By<input name="receivedByName2"></label>
+            <div class="cr-full cr-section">ผู้ลงลายมือชื่อ <small style="font-weight:400;color:#6b7785">(ลายเซ็นอยู่กลางเส้น ชื่อพิมพ์ใต้เส้น — เว้นว่างได้ · ลายเซ็นไม่ถูกจำไว้เมื่อรีโหลดหน้า)</small></div>
+            <div class="cr-signer"><label>ผู้ส่งมอบ คนที่ 1 / Paid By<input name="paidByName"></label><div class="cr-sign" data-slot="paidSign" data-title="ผู้ส่งมอบ คนที่ 1"></div></div>
+            <div class="cr-signer"><label>ผู้รับมอบ คนที่ 1 / Received By<input name="receivedByName"></label><div class="cr-sign" data-slot="receivedSign" data-title="ผู้รับมอบ คนที่ 1"></div></div>
+            <div class="cr-signer"><label>ผู้ส่งมอบ คนที่ 2 / Paid By<input name="paidByName2"></label><div class="cr-sign" data-slot="paidSign2" data-title="ผู้ส่งมอบ คนที่ 2"></div></div>
+            <div class="cr-signer"><label>ผู้รับมอบ คนที่ 2 / Received By<input name="receivedByName2"></label><div class="cr-sign" data-slot="receivedSign2" data-title="ผู้รับมอบ คนที่ 2"></div></div>
         </div>
         <div class="cr-foot"><span class="cr-status" role="status"></span><button type="button" data-cr-reset>ล้างข้อมูล</button><button type="submit" class="cr-download">ดาวน์โหลด PDF</button></div>
     </form>`;
@@ -112,6 +112,7 @@ ${english}`;
     const status = dialog.querySelector('.cr-status');
     const field = name => form.elements[name];
     let wordsEdited = false;
+    const signs = window.CashSign.create({ form, onError: message => { status.textContent = message; status.className = message ? 'cr-status is-error' : 'cr-status'; } });
 
     const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
     const save = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(Object.fromEntries(new FormData(form)))); } catch { /* ไม่บังคับ */ } };
@@ -133,7 +134,7 @@ ${english}`;
     });
     dialog.addEventListener('click', event => {
         if (event.target === dialog || event.target.closest('[data-cr-close]')) dialog.close();
-        if (event.target.closest('[data-cr-reset]')) { try { localStorage.removeItem(DRAFT_KEY); } catch { /* ไม่บังคับ */ } restore(); status.textContent = ''; }
+        if (event.target.closest('[data-cr-reset]')) { try { localStorage.removeItem(DRAFT_KEY); } catch { /* ไม่บังคับ */ } signs.clear(); restore(); status.textContent = ''; status.className = 'cr-status'; }
     });
     button.addEventListener('click', () => { restore(); status.textContent = ''; status.className = 'cr-status'; dialog.showModal(); });
 
@@ -145,7 +146,7 @@ ${english}`;
     }
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        const data = Object.fromEntries(new FormData(form));
+        const data = { ...Object.fromEntries(new FormData(form)), ...signs.values() };
         const missing = [['date', 'วันที่'], ['details', 'รายละเอียด'], ['amount', 'จำนวนเงิน']].filter(([k]) => !String(data[k] || '').trim());
         if (missing.length) { status.textContent = `กรุณากรอก ${missing.map(m => m[1]).join(', ')}`; status.className = 'cr-status is-error'; field(missing[0][0]).focus(); return; }
         const [y, m, d] = data.date.split('-');
