@@ -13,12 +13,12 @@
     const THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
     const now = new Date(Date.now() + 7 * 3600 * 1000);
     const todayDmy = () => { const d = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10).split('-'); return `${d[2]}/${d[1]}/${d[0]}`; };
-    const state = { tab: 'request', airOpen: false, airRows: [], pastOpen: false, pastMonth: '', pastQ: '', pastAll: [], cands: [], batches: [], itemRecords: {}, sel: new Set(), rows: new Map(), picks: new Set(), period: `${THAI_MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}`, round: 'T.1', notes: '', payDate: '', batchId: '', dates: {}, recvIn: {}, bundle: {}, seenRq: new Set(), filter: 'all', q: '', busy: false, msg: '', bad: false, edits: new Map(), drafted: new Set(), topTouched: false, me: '' };
+    const state = { tab: 'request', airOpen: false, airRows: [], pastOpen: false, pastMonth: '', pastQ: '', pastAll: [], cands: [], batches: [], itemRecords: {}, sel: new Set(), rows: new Map(), picks: new Set(), period: `${THAI_MONTHS[now.getUTCMonth()]} ${now.getUTCFullYear()}`, round: 'T.1', notes: '', payDate: '', batchId: '', dates: {}, recvIn: {}, bundle: {}, seenRq: new Set(), filter: 'all', q: '', busy: false, msg: '', bad: false, edits: new Map(), drafted: new Set(), topTouched: false };
     const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') ?? d; } catch { return d; } };
     const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ไม่มี storage */ } };
-    // ---- บันทึกร่างอัตโนมัติ: ทุกครั้งที่พิมพ์/เลือก เก็บลงเครื่องทันที (ปิดกล่อง/รีเฟรช/ปิดหน้าแล้วกลับมา ข้อมูลที่กรอกไว้ไม่หาย) · สร้างชุดตั้งเบิกแล้วจึงล้างร่าง
+    // ---- บันทึกร่างอัตโนมัติ: ทุกครั้งที่พิมพ์/เลือก เก็บลงเครื่องทันทีและส่งขึ้นหลังบ้าน (accommodation-pay-sync.js) ให้ทุกเครื่องเห็นเหมือนกัน · สร้างชุดตั้งเบิกแล้วจึงล้างร่าง
     const DRAFT_KEY = 'pmDraft:v1', DRAFT_FIELDS = ['desc', 'company', 'amount', 'method', 'fee', 'place', 'bank', 'acctNo', 'acctName'];
-    let draftTimer = null, draftDirty = false;   // เขียนร่างเฉพาะเมื่อแท็บนี้แก้อะไรจริง (กันแท็บอื่นที่ไม่ได้แก้ไปเขียนทับ/ลบร่างของแท็บที่กำลังกรอก)
+    let draftTimer = null, draftDirty = false, sync = null;   // เขียนร่างเฉพาะเมื่อแท็บนี้แก้อะไรจริง (กันแท็บอื่นที่ไม่ได้แก้ไปเขียนทับ/ลบร่างของแท็บที่กำลังกรอก)
     const loadedDraft = (() => { const d = lsGet(DRAFT_KEY, null); return d && Date.now() - Number(d.at || 0) < 14 * 864e5 ? d : null; })();
     if (loadedDraft) {
         for (const [k, v] of Object.entries(loadedDraft.rows || {})) state.edits.set(k, v);
@@ -32,8 +32,10 @@
         draftDirty = false;
         const rows = Object.fromEntries([...state.edits.entries()].filter(([, v]) => v && Object.keys(v).length));
         const top = state.topTouched ? { period: state.period, round: state.round, payDate: state.payDate, notes: state.notes } : null;
-        if (!Object.keys(rows).length && !state.sel.size && !(top && (top.payDate || top.notes))) { try { localStorage.removeItem(DRAFT_KEY); } catch { /* ไม่มี storage */ } return; }
-        lsSet(DRAFT_KEY, { at: Date.now(), by: state.me, top, sel: [...state.sel], rows, air: state.airOpen, past: state.pastOpen, pastMonth: state.pastMonth });
+        const base = sync ? sync.base() : loadedDraft?.base || null;
+        if (!Object.keys(rows).length && !state.sel.size && !(top && (top.payDate || top.notes)) && !(base && sync?.has(base))) { try { localStorage.removeItem(DRAFT_KEY); } catch { /* ไม่มี storage */ } return; }
+        lsSet(DRAFT_KEY, { at: Date.now(), top, sel: [...state.sel], rows, air: state.airOpen, past: state.pastOpen, pastMonth: state.pastMonth, base });
+        sync?.soon();
     }
     const saveDraft = () => { draftDirty = true; clearTimeout(draftTimer); draftTimer = setTimeout(flushDraft, 200); };
     const commitDraft = () => { draftDirty = true; flushDraft(); };   // บันทึกทันที (ติ๊ก/เปิดปิดแผง/ปุ่มเลือกช่องทาง ฯลฯ)
@@ -67,7 +69,7 @@
     document.head.insertAdjacentHTML('beforeend', `<style>
         .pm-dialog { width: min(1320px, 98vw); max-height: 96dvh; border: 0; border-radius: 16px; padding: 0; box-shadow: 0 24px 70px rgba(16,24,40,.3); }
         .pm-dialog::backdrop { background: rgba(16,24,40,.55); }
-        .pm-wrap { display: grid; gap: 12px; padding: 16px 18px 18px; max-height: 96dvh; overflow: auto; font-size: 14px; }
+        .pm-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 18px 18px; max-height: 96dvh; overflow: auto; font-size: 14px; }
         .pm-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .pm-top h2 { margin: 0; font-size: 20px; }
         .pm-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
         .pm-tabs button { flex: 1 1 220px; border: 2px solid #d0d5dd; background: #fff; border-radius: 12px; padding: 10px 14px; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
@@ -137,7 +139,7 @@
         if (data.batches) state.batches = data.batches;
         if (data.itemRecords) state.itemRecords = data.itemRecords;
         for (const c of state.cands) if (!state.rows.has(c.key)) putRow(c.key, { ...c, fee: c.fee || (c.method === 'super' ? 30 : 0) });
-        for (const b of state.batches) for (const i of b.items) { state.edits.delete(i.key); state.sel.delete(i.key); }   // บิลที่อยู่ในชุดตั้งเบิกแล้ว ไม่ต้องเก็บร่างอีก
+        for (const b of state.batches) if (b.status !== 'cancelled') for (const i of b.items) { state.edits.delete(i.key); state.sel.delete(i.key); }   // บิลที่อยู่ในชุดตั้งเบิกแล้ว ไม่ต้องเก็บร่างอีก
         // ชุดที่รอยืนยันตั้งเบิก: ติ๊กเลือกทุกบิลให้ก่อน (เอาออกได้) — ทำครั้งเดียวต่อบิล
         for (const b of state.batches) for (const i of b.items) if (idxOf(i.key) < 2 && !state.seenRq.has(i.key)) { state.seenRq.add(i.key); state.picks.add('rq|' + i.key); }
         if (!state.batchId || !state.batches.some(b => b.id === state.batchId)) state.batchId = (state.batches.find(b => b.status !== 'done') || state.batches[0] || {}).id || '';
@@ -476,12 +478,42 @@
         const keep = dialog.querySelector('.pm-wrap')?.scrollTop || 0;
         dialog.innerHTML = `<div class="pm-wrap"><div class="pm-top"><h2>จัดการรายงานทุกขั้นตอน — บิลที่พักพนักงาน</h2><button type="button" class="pm-btn" data-pm-close>ปิด</button></div>
             <div class="pm-tabs">${tabs.map(([k, t, s, done]) => `<button type="button" data-pm-tab="${k}" class="${state.tab === k ? 'is-on' : done ? 'is-done' : ''}">${t}${done ? ' ✓' : ''}<small>${s}</small></button>`).join('')}</div>
-            <div class="pm-note">🟢 เขียว = ขั้นที่กำลังทำ · 🟡 เหลือง = ทำเสร็จแล้ว (ชุดที่เลือกอยู่)</div>
+            <div class="pm-note">🟢 เขียว = ขั้นที่กำลังทำ · 🟡 เหลือง = ทำเสร็จแล้ว (ชุดที่เลือกอยู่) · <span data-pm-sync>${esc(sync?.status() || '')}</span></div>
             <p class="pm-msg ${state.bad ? 'bad' : ''}" role="status">${esc(state.msg)}</p>${body}</div>`;
         dialog.querySelector('.pm-wrap').scrollTop = keep;
         hydrate();
         fitNotes(); requestAnimationFrame(fitNotes);
     }
+
+    // ---------------------------------------------------------------- ซิงก์ร่างกับหลังบ้าน (ทุกเครื่องเห็นเหมือนกัน)
+    function collectDraft() {
+        const rows = Object.fromEntries([...state.edits.entries()].filter(([, v]) => v && Object.keys(v).length).map(([k, v]) => [k, { ...v }]));
+        const top = state.topTouched ? { period: state.period, round: state.round, payDate: state.payDate, notes: state.notes } : {};
+        if (state.airOpen) top.air = true;
+        if (state.pastOpen) { top.past = true; top.pastMonth = state.pastMonth; }
+        return { rows, sel: Object.fromEntries([...state.sel].map(k => [k, true])), top };
+    }
+    function applyDraft(d) {   // ใส่ค่าจากกลางลงหน้าจอ: สร้างแถวใหม่จากรายการจริง + ร่าง
+        state.edits = new Map(Object.entries(d.rows).map(([k, v]) => [k, { ...v }]));
+        state.sel = new Set(Object.keys(d.sel));
+        const { air, past, pastMonth, ...top } = d.top;
+        if (Object.keys(top).length) { Object.assign(state, top); state.topTouched = true; }
+        else if (state.topTouched) { state.payDate = ''; state.notes = ''; state.topTouched = false; }
+        state.airOpen = !!air; state.pastOpen = !!past; if (past) state.pastMonth = pastMonth || '';
+        rebuildRows();
+    }
+    function rebuildRows() {
+        state.rows.clear(); state.drafted.clear(); applyOverview({});
+        if (state.airOpen) loadAir(); if (state.pastOpen) loadPast();
+        draftDirty = true; flushDraft();
+    }
+    sync = window.AccPaySync.create({
+        dialog, request, path: `${PAY}/draft`, base: loadedDraft?.base || null, collect: collectDraft, apply: applyDraft,
+        reload: async () => { await load(); rebuildRows(); },
+        redraw: () => { if (state.tab === 'request') render(); },
+        busy: () => state.busy,
+        persist: () => { draftDirty = true; flushDraft(); }
+    });
 
     // ---------------------------------------------------------------- เหตุการณ์
     const keysIn = (scope, b) => b.items.filter(i => state.picks.has(scope + '|' + i.key) && (scope !== 'rq' || idxOf(i.key) < 2)).map(i => i.key);   // ติ๊ก 'rq' ที่ค้างของบิลที่ยืนยันตั้งเบิกไปแล้วไม่นับ
@@ -682,8 +714,7 @@
         if (!state.topTouched) { state.period = `${THAI_MONTHS[Number(today.slice(5, 7)) - 1]} ${today.slice(0, 4)}`; if (next) state.round = next.label; }
         state.msg = 'กำลังโหลด…'; state.bad = false; render(); dialog.showModal();
         try {
-            if (!state.me) { state.me = await request('/session').then(d => d.user?.username || '', () => ''); if (loadedDraft?.by && state.me && loadedDraft.by !== state.me) { state.edits.clear(); state.sel.clear(); state.topTouched = false; state.payDate = ''; state.notes = ''; state.airOpen = false; state.pastOpen = false; draftDirty = true; flushDraft(); } }   // ร่างของผู้ใช้อื่นในเครื่องเดียวกัน: ไม่ใช้ และล้างทิ้ง
-            await load(); if (state.airOpen) loadAir(); if (state.pastOpen) loadPast(); state.msg = ''; } catch (error) { state.msg = error.message; state.bad = true; }
+            await load(); if (state.airOpen) loadAir(); if (state.pastOpen) loadPast(); await sync.now(); state.msg = ''; } catch (error) { state.msg = error.message; state.bad = true; }
         render();
     });
 })();
