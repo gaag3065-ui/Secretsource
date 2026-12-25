@@ -170,3 +170,12 @@ for (const [name, size] of [['จอคอม', { width: 1440, height: 900 }], [
         assert.deepEqual(await layoutProblems(page, { overflow: true }), []);
     }));
 }
+
+test('วันตั้งเบิก/วันนัดรับของแต่ละรอบ: T.1 7→13 · T.2 19→25 · T.3 25→1 เดือนถัดไป', { skip }, async () => {
+    const { browser } = await env(), page = await browser.newPage();
+    try {
+        await page.addScriptTag({ path: require('node:path').resolve(__dirname, '../../assets/js/pages/accommodation-rounds.js') });
+        const out = await page.evaluate(() => [['ธันวาคม 2026', 'T.1'], ['ธันวาคม 2026', 'T.2'], ['ธันวาคม 2026', 'T.3'], ['พฤศจิกายน 2569', 't3'], ['ธันวาคม 2026', ''], ['x', 'T.1']].map(([p, r]) => window.AccRounds.schedule(p, r)));
+        assert.deepEqual(out, [{ n: 1, start: 7, pay: '13/12/2026' }, { n: 2, start: 19, pay: '25/12/2026' }, { n: 3, start: 25, pay: '01/01/2027' }, { n: 3, start: 25, pay: '01/12/2026' }, null, null]);
+    } finally { await page.close(); }
+});

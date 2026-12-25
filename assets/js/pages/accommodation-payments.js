@@ -278,7 +278,8 @@
         <div class="pm-grid">
             <label>ประจำเดือน<input data-pm-top="period" value="${esc(state.period)}"></label>
             <label>รอบ<input data-pm-top="round" value="${esc(state.round)}"></label>
-            <label>Payment Date (ใส่ทุกแถวในใบ)<input data-pm-top="payDate" value="${esc(state.payDate)}" placeholder="วัน/เดือน/ปี (ไม่บังคับ)"></label></div>
+            <label>Payment Date (ใส่ทุกแถวในใบ)<input data-pm-top="payDate" value="${esc(state.payDate)}" placeholder="${esc(payHint().box)}"></label></div>
+        <div class="pm-note" data-pm-round>${esc(payHint().note)}</div>
         ${rows.length ? `<div class="pm-scroll"><table class="pm-table"><thead><tr><th style="width:34px"><input type="checkbox" data-pm-all ${picked.length === rows.length ? 'checked' : ''}></th><th>รายการ / ที่พัก</th><th>ยอดตามบิล (LKR)</th><th>จ่ายอย่างไร</th><th>รายละเอียดการจ่าย</th><th>ยอดรวม (LKR)</th></tr></thead><tbody>${body}
             <tr class="grand"><td colspan="5">Grand Total — เลือก ${picked.length} จาก ${rows.length} รายการ</td><td class="n" id="pmGrand">${num(sum(picked))}</td></tr></tbody></table></div>`
             : '<div class="pm-warn">ยังไม่มีบิลที่รอตั้งเบิก — ทำขั้น ② ได้รับบิลและลงเว็บ (วันที่ + รูปบิล + ยอดเงิน) ในแท็บค่าใช้จ่ายและรอบกำหนดก่อน หรือส่งบิลกลับมาจากชุดที่ตั้งเบิกแล้ว (ด้านล่าง)</div>'}
@@ -301,6 +302,15 @@
                 <div><div class="pm-thumbs">${thumbs(ev, 'ev', 2)}</div><label class="pm-up" style="margin-top:4px">＋ แนบรูปแคปหน้าแชทตั้งเบิก<input type="file" hidden accept="image/*,application/pdf" multiple data-pm-evup="2" data-batch="${esc(b.id)}" data-scope="rq"></label></div></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pm-btn primary" data-pm-advance="request" data-batch="${esc(b.id)}" ${picks.length && ev.length && !state.busy ? '' : 'disabled'}>✔ ยืนยันตั้งเบิก ${picks.length} บิล</button>
                 <button type="button" class="pm-btn warn" data-pm-return="rq" data-batch="${esc(b.id)}" ${picks.length && !state.busy ? '' : 'disabled'}>↩ ส่ง ${picks.length} บิลที่เลือกกลับไปเลือกใหม่</button></div></div>`;
+    }
+    function payHint() {   // วันเริ่มตั้งเบิก + วันนัดรับของรอบที่เลือก (ค่าที่ใบ PDF จะพิมพ์เมื่อเว้นช่อง Payment Date ว่าง)
+        const s = window.AccRounds?.schedule(state.period, state.round);
+        return s ? { box: `เว้นว่าง = ${s.pay}`, note: `รอบ T.${s.n}: เริ่มตั้งเบิกวันที่ ${s.start} · วันนัดรับเงิน ${s.pay} (ใบตั้งเบิกใช้วันนี้เป็นกำหนดจ่าย ถ้าไม่กรอก Payment Date)` }
+            : { box: 'วัน/เดือน/ปี (ไม่บังคับ)', note: 'กรอกรอบเป็น T.1 / T.2 / T.3 และประจำเดือน เพื่อให้ใบตั้งเบิกใส่กำหนดจ่ายให้' };
+    }
+    function paintPay() {
+        const hint = payHint(), box = dialog.querySelector('[data-pm-top="payDate"]'), note = dialog.querySelector('[data-pm-round]');
+        if (box) box.placeholder = hint.box; if (note) note.textContent = hint.note;
     }
     function readTop(root) { root.querySelectorAll('[data-pm-top]').forEach(el => { if (state[el.dataset.pmTop] !== el.value) state.topTouched = true; state[el.dataset.pmTop] = el.value; }); saveDraft(); }
     function validatePicked(picked) {
@@ -696,7 +706,7 @@
         const t = event.target;
         const rowEl = t.closest('tr[data-key]');   // พิมพ์ในแถว: เก็บค่าเข้าตารางและร่างทันที (ไม่ต้องรอออกจากช่อง)
         if (rowEl && t.dataset.f && t.dataset.f !== 'method') { const r = state.rows.get(rowEl.dataset.key); if (r) { r[t.dataset.f] = t.value; noteEdit(r.key, t.dataset.f, t.value); saveDraft(); recalcTotals(); } return; }
-        if (t.matches('[data-pm-top]')) { state[t.dataset.pmTop] = t.value; state.topTouched = true; if (t.dataset.pmTop === 'notes') fitNotes(); saveDraft(); return; }
+        if (t.matches('[data-pm-top]')) { state[t.dataset.pmTop] = t.value; state.topTouched = true; if (t.dataset.pmTop === 'notes') fitNotes(); paintPay(); saveDraft(); return; }
         if (t.matches('[data-pm-q]')) { state.q = t.value; const pos = t.selectionStart; render(); const q = dialog.querySelector('[data-pm-q]'); q.focus(); q.setSelectionRange(pos, pos); return; }
         if (t.matches('[data-pm-pastq]')) { readTop(dialog); state.pastQ = t.value; const pos = t.selectionStart; render(); const q = dialog.querySelector('[data-pm-pastq]'); q.focus(); q.setSelectionRange(pos, pos); return; }
         if (t.matches('[data-pm-ev-date]')) { state.dates[t.dataset.pmEvDate] = t.value; return; }

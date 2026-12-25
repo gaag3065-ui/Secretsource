@@ -4,7 +4,8 @@
 // ชุดตั้งเบิกอ่านจาก GET /api/accommodation-rooms/payments (ต้องมีสิทธิ์) — อ่านไม่ได้ = ไม่แสดงรอบ แต่ยังแสดงรายการคงค้างตามปกติ
 (() => {
     const TH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-    const ROUNDS = [{ n: 1, to: 13, dates: '7–13' }, { n: 2, to: 25, dates: '19–25' }, { n: 3, to: 31, dates: '25–1' }];
+    // start = วันเริ่มตั้งเบิก · pay/later = วันนัดรับเงินสด (later 1 = เดือนถัดไป) · ต้องตรงกับ payment_request.py ของหลังบ้าน
+    const ROUNDS = [{ n: 1, to: 13, dates: '7–13', start: 7, pay: 13, later: 0 }, { n: 2, to: 25, dates: '19–25', start: 19, pay: 25, later: 0 }, { n: 3, to: 31, dates: '25–1', start: 25, pay: 1, later: 1 }];
     const UTIL = ['water', 'electric', 'other', 'other2', 'other3', 'other4', 'other5'];
     const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     let batches = null;   // null = อ่านไม่ได้ (ไม่มีสิทธิ์ / หลังบ้านเก่า)
@@ -17,6 +18,13 @@
         return `${y}-${String(i + 1).padStart(2, '0')}`;
     };
     const roundOf = text => { const m = /T\.?\s*([123])(?!\d)/i.exec(String(text || '')); return m ? Number(m[1]) : 0; };
+    // { n, start, pay:'วว/ดด/ปปปป' } ของเดือน+รอบ · อ่านไม่ได้ = null
+    function schedule(period, round) {
+        const month = monthOf(period), r = ROUNDS[roundOf(round) - 1];
+        if (!month || !r) return null;
+        const d = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + r.later, r.pay)).toISOString().slice(0, 10).split('-');
+        return { n: r.n, start: r.start, pay: `${d[2]}/${d[1]}/${d[0]}` };
+    }
     const isUtil = b => (b.items || []).some(i => UTIL.includes(i.cat));   // ชุดที่มีแต่ค่าล้างแอร์ไม่นับเป็นรอบตั้งเบิกบิลสาธารณูปโภค
 
     async function refresh() {
@@ -57,5 +65,5 @@
         const note = i.known && i.complete && !outstanding ? 'ตั้งเบิกครบทุกบิล' : i.next ? `รอบตั้งเบิก ${i.next.label}` : outstanding ? `คงค้าง ${outstanding} รายการ` : '';
         host.innerHTML = `<button type="button" class="rd-open" data-pm-launch aria-haspopup="dialog"><span aria-hidden="true">🧾</span><b>ตั้งเบิกตามรอบ</b>${note ? `<em>${esc(note)}</em>` : ''}</button><button type="button" class="imp-open" data-imp-launch aria-haspopup="dialog">📥 นำเข้าบิลจากโฟลเดอร์</button>`;
     }
-    window.AccRounds = { refresh, info, badges, paintBar, monthOf, roundOf };
+    window.AccRounds = { refresh, info, badges, paintBar, monthOf, roundOf, schedule };
 })();
