@@ -110,7 +110,7 @@ const services = [
                 route: 'room-inspection',
                 title: 'ตรวจรับห้องพัก',
                 icon: 'shield',
-                page: 'room-inspection.html?v=20261027-1'
+                page: 'room-inspection.html?v=20261228-broker'
             }
         ]
     },
