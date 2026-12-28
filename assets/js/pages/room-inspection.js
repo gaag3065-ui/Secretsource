@@ -360,6 +360,7 @@
 
     const photoData = () => ({
         project: $('riProject').value,
+        broker: (checklistData().broker || '').trim(),   // รายงานรูปภาพใช้ชื่อนายหน้าจากแบบตรวจรับ ไม่ต้องกรอกซ้ำ
         inspectionDate: $('riInspectionDate').value,
         photos: state.photos.filter(photo => photo.url),
         mapSlots: state.maps

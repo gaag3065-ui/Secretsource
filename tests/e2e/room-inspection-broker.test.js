@@ -18,6 +18,7 @@ for (const [label, size] of [['จอคอม', { width: 1440, height: 900 }], 
         let draft = { building: 'อาคารเก่า' }, pdf = null;   // แบบร่างเก่ายังไม่มีช่องนายหน้า
         await mockApi(context, origin, { as: 'ADMIN', extra: {
             '/api/room-inspection/draft/checklist': req => { if (req.method() === 'PUT') draft = req.postDataJSON().data; return { success: true, data: draft, savedAt: new Date().toISOString() }; },
+            '/api/room-inspection/draft/photos': { success: true, data: { project: 'A', photos: [{ url: '/local-data/uploads/a.jpg', description: 'x' }] } },
             '/api/room-inspection/pdf': req => { pdf = req.postDataJSON(); return { success: true }; }
         } });
         try {
@@ -38,6 +39,15 @@ for (const [label, size] of [['จอคอม', { width: 1440, height: 900 }], 
             await sent;
             assert.equal((pdf || (await sent).postDataJSON()).data.broker, NAME);
             await page.waitForFunction(() => document.getElementById('riBusy').hidden);
+            // รายงานรูปภาพ (PDF และ Excel) ได้ชื่อนายหน้าจากแบบตรวจรับ
+            await page.click('[data-tab="photos"]');
+            for (const [action, path] of [['pdf-photos', '/room-inspection/pdf'], ['xlsx-photos', '/room-inspection/xlsx']]) {
+                const report = page.waitForRequest(r => r.url().endsWith(path) && r.method() === 'POST');
+                await page.click(`[data-action="${action}"]`);
+                assert.equal((await report).postDataJSON().data.broker, NAME, action);
+                await page.waitForFunction(() => document.getElementById('riBusy').hidden);
+            }
+            await page.click('[data-tab="checklist"]');
             // แถบปุ่มล่างลอยติดจอ (ของเดิม): เลื่อนช่องมากลางจอแล้วต้องกดได้จริง จากนั้นวางแถบไว้ท้ายหน้าเพื่อตรวจการซ้อนทับของช่อง
             await broker.evaluate(el => el.scrollIntoView({ block: 'center' }));
             assert.ok(await broker.evaluate(el => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el; }));
