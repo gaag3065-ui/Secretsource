@@ -1,6 +1,6 @@
 // หน้ารีเซ็ตรหัสผ่าน / Authenticator: โทเค็นมาจากส่วน #t=... ของลิงก์ (ไม่ถูกส่งไปกับการโหลดหน้า) แล้วลบออกจากแถบที่อยู่ทันที
 (() => {
-    const API = `${APP_CONFIG.API_BASE_URL}/api/password-reset`;
+    const API = APP_CONFIG.API_BASE_URL;
     const $ = id => document.getElementById(id);
     let token = '', info = null;
 
@@ -10,7 +10,7 @@
     async function call(path, body) {
         let response;
         try {
-            response = await fetch(`${API}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+            response = await fetch(`${API}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
         } catch { throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่'); }
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.success) {
@@ -32,7 +32,7 @@
         $('askPanel').hidden = true;
         say('กำลังตรวจสอบลิงก์…');
         try {
-            info = await call('check', { token });
+            info = await call('/api/password-reset/check', { token });
         } catch (error) { showAsk(error.message); return; }
         $('resetWho').textContent = `บัญชี: ${info.name || info.username} (${info.username})`;
         $('passwordFields').hidden = !info.password;
@@ -70,7 +70,7 @@
         $('resetSubmit').disabled = true;
         say('กำลังบันทึก…');
         try {
-            await call('complete', info.password ? { token, password } : { token });
+            await call('/api/password-reset/complete', info.password ? { token, password } : { token });
             $('resetForm').reset();
             $('resetForm').hidden = true;
             say(info.mfa

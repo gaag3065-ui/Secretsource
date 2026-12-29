@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="assets/css/insurance-combined.css?v=20261224-ipad">
   <link rel="stylesheet" href="assets/css/history-compact.css?v=20261224-opd">
   <link rel="stylesheet" href="assets/css/history-claim-reports.css?v=20261124-1">
+  <link rel="stylesheet" href="assets/css/case-choice.css?v=20261229-continue">
       <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -480,8 +481,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                 }
 
                 if (canCreate) {
-                await loadScript('assets/js/pages/recordtreatment.js');
-                await loadScript('assets/js/pages/treatment-intake.js?v=20261224-report');   // แจ้งเข้ารักษาจากพนักงาน + ส่งข้อความผ่าน LINE / Telegram
+                await loadScript('assets/js/core/case-choice.js?v=20261229-continue');
+                await loadScript('assets/js/pages/case-continuation.js?v=20261229-continue');
+                await loadScript('assets/js/pages/recordtreatment.js?v=20261229-continue');
+                await loadScript('assets/js/pages/treatment-intake.js?v=20261229-continue');   // แจ้งเข้ารักษาจากพนักงาน + ส่งข้อความผ่าน LINE / Telegram
 
                 if (typeof initHospitalEvents === 'function') {
                     initHospitalEvents();

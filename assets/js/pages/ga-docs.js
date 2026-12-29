@@ -367,10 +367,53 @@
         if (linked && !waiting) return '';
         return `<button type="button" class="gd-btn gd-btn-primary gd-btn-sm" data-bill-insurance="${esc(id)}">📤 ${waiting ? 'อัปโหลดเอกสารปิดเคส' : 'บันทึกค่ารักษา'} (เคส #${esc(id)})</button>`;
     }
+    // ---------------------------------------------------------------- เคสต่อเนื่อง (ไปรักษาอาการเดิมอีกครั้ง ใช้เลขเคสเดิม)
+    const cancelledCase = status => /^\s*ยกเลิกเคส/.test(String(status || ''));
+    const waitingContinue = id => (state.mine || []).some(r => r.type === 'treatment' && !r.case_id && !['deleted', 'cancelled', 'rejected'].includes(r.status) && r.fields?.__continueCase === String(id));
+    const unfinishedVisit = (id, status) => !/^\s*ปิดเคส/.test(String(status || '')) && (state.mine || []).some(r => r.type === 'treatment' && String(r.case_id) === String(id) && r.fields?.__continuation && !['draft', 'billed', 'deleted', 'cancelled'].includes(r.status));
+    const openContinue = c => waitingContinue(c.caseId) || unfinishedVisit(c.caseId, c.status);
+    const continueTag = r => r.type === 'treatment' && !r.case_id && r.fields?.__continueCase ? ` · ต่อเนื่องเคส #${esc(r.fields.__continueCase)}` : '';
+    function continueButton(c) {
+        const id = String(c.caseId || '');
+        if (!state.config?.continuation || !/^\d+$/.test(id) || cancelledCase(c.status)) return '';
+        if (waitingContinue(id)) return `<span class="gd-note">🔁 แจ้งเคสต่อเนื่องของ #${esc(id)} แล้ว รอ GA รับเรื่อง</span>`;
+        if (unfinishedVisit(id, c.status)) return `<span class="gd-note">🔁 เคส #${esc(id)} กำลังรักษาต่อเนื่อง — ส่งบิลครั้งนี้ก่อน จึงเปิดครั้งถัดไปได้</span>`;
+        return `<button type="button" class="gd-btn gd-btn-sm gd-continue" data-continue-case="${esc(id)}" aria-label="เคสต่อเนื่อง เปิดเคสเพื่อเข้ารักษาอีกครั้ง (เคส #${esc(id)})"><span>🔁 เคสต่อเนื่อง</span><span>เปิดเคสเพื่อเข้ารักษาอีกครั้ง</span></button>`;
+    }
+    function startContinue(id) {
+        const c = (state.careCases || []).find(x => String(x.caseId) === String(id));
+        if (!c) return;
+        openForm('treatment', { continueCase: true });
+        state.continueCase = String(c.caseId);
+        [['hospital', c.hospital], ['symptom', c.symptoms]].forEach(([name, value]) => {
+            const input = $('gdFields').querySelector(`[name="${name}"]`);
+            if (input && value && value !== '-') input.value = value;
+        });
+        $('gdInfo').insertAdjacentHTML('afterbegin', `<div class="gd-bill-case" id="gdContinueBanner">🔁 แจ้งเข้ารักษาต่อเนื่องของ <b>เคส #${esc(c.caseId)}</b> · ${esc(c.hospital || '-')}<small>กรอกวัน เวลา และอาการครั้งนี้ แล้วกดส่งข้อมูล — GA จะแจ้งประกันอีกครั้งโดยใช้เลขเคสเดิม</small><button type="button" class="gd-btn gd-btn-sm" data-continue-off>เปลี่ยนเป็นเคสใหม่</button></div>`);
+    }
+    // ก่อนส่งเรื่องแจ้งเข้ารักษา → เคสใหม่หรืออาการเดิม · null = ผู้ใช้ปิดหน้าต่าง
+    async function askContinuation() {
+        if (state.continueCase) return { continue_case: state.continueCase };
+        let cases;
+        try { cases = (await call('/care')).summary?.cases || []; }
+        catch { return confirm('โหลดรายการเคสเดิมไม่สำเร็จ\nส่งเป็น "เคสใหม่" เลยไหม? (กด "ยกเลิก" เพื่อลองอีกครั้ง)') ? {} : null; }
+        cases = cases.filter(c => !cancelledCase(c.status) && !openContinue(c));
+        if (!cases.length) return {};
+        const choice = await window.askCaseChoice({
+            title: 'การรักษาครั้งนี้เป็นแบบไหน',
+            newText: 'เคสใหม่ ไปรักษาอาการนี้ครั้งแรก',
+            continueText: 'เคสต่อเนื่องจากอาการเดิม',
+            confirmText: 'ส่งข้อมูล',
+            cases
+        });
+        if (!choice) return null;
+        return choice.mode === 'continue' ? { continue_case: String(choice.caseId) } : { case_choice: 'new' };
+    }
     function caseHistoryHtml(cases) {
         state.careCases = cases;
-        return cases.length ? cases.map(c => `<details class="gd-home-case" data-insurance-case="${esc(c.caseId)}"><summary><b>เคส #${esc(c.caseId)}</b><span>${esc(c.status || 'รออัปเดตสถานะ')}</span></summary>
-            <div class="gd-home-case-body">${insuranceBillButton(c)}<b>${esc(c.hospital || '-')}</b><p>${esc(c.symptoms || '-')}</p><p>วันที่รักษา ${esc(c.date || '-')} · ยอดที่บันทึก ${money(c.total)} บาท</p>
+        const ordered = [...cases].sort((a, b) => Number(openContinue(b)) - Number(openContinue(a)));   // เคสที่แจ้งต่อเนื่องเด้งขึ้นบน
+        return ordered.length ? ordered.map(c => `<details class="gd-home-case" data-insurance-case="${esc(c.caseId)}"><summary><b>เคส #${esc(c.caseId)}</b><span>${esc(c.status || 'รออัปเดตสถานะ')}</span></summary>
+            <div class="gd-home-case-body">${insuranceBillButton(c)}${continueButton(c)}<b>${esc(c.hospital || '-')}</b><p>${esc(c.symptoms || '-')}</p><p>วันที่รักษา ${esc(c.date || '-')} · ยอดที่บันทึก ${money(c.total)} บาท</p>
             <div class="gd-care-docs">${(c.docs || []).map(d => `<button type="button" class="gd-btn gd-btn-sm" data-care-doc="${esc(c.caseId)}/${d.n}">${esc(d.label)}</button>`).join('')}</div>
             <ol class="gd-case-timeline">${(c.timeline || []).map(e => `<li><b>${esc(e.status || '-')}</b><small>บันทึกเมื่อ ${esc(e.recordedAt || '-')}</small><span>${esc(e.hospital || '-')} · ${esc(e.symptoms || '-')}</span><small>OPD ${money(e.opd)} · IPD ${money(e.ipd)} · ทำฟัน ${money(e.dental)} · วงเงินอื่นๆ ${money(e.other)} บาท</small></li>`).join('')}</ol></div></details>`).join('') : '<p class="gd-empty">ยังไม่มีเคสประกันของคุณ</p>';
     }
@@ -504,7 +547,7 @@
                 </div>` : '';
                 return `<div class="gd-item" data-rec="${r.id}">
                     <span class="gd-item-icon">${esc(icon(r.type))}</span>
-                    <div><b>${esc(r.type_title)}${r.case_label ? ` · เคส #${esc(r.case_label)}` : ''}</b><small>เลขที่ ${r.id} · ส่งเมื่อ ${esc(when(r.submitted_at))} · ไฟล์แนบ ${r.files.length - slips.length}</small>
+                    <div><b>${esc(r.type_title)}${r.case_label ? ` · เคส #${esc(r.case_label)}` : ''}${continueTag(r)}</b><small>เลขที่ ${r.id} · ส่งเมื่อ ${esc(when(r.submitted_at))} · ไฟล์แนบ ${r.files.length - slips.length}</small>
                         ${needBanner}${settle}
                         ${r.admin_note && !needBanner ? `<span class="gd-note">GA: ${esc(r.admin_note)}</span>` : ''}
                         ${r.type === 'treatment' && !['billed', 'deleted', 'rejected', 'cancelled'].includes(r.status) ? (r.case_id ? `<button type="button" class="gd-btn gd-btn-primary gd-btn-sm gd-bill" data-bill-from="${r.id}">📤 รักษาเสร็จ / ส่งบิล (เคส #${esc(r.case_label || r.case_id)})</button>` : '<span class="gd-pill is-pending">รอ GA เปิดเคสก่อน จึงบันทึกค่ารักษาได้</span>') : ''}
@@ -562,6 +605,9 @@
     document.addEventListener('click', async event => {
         const own = event.target.closest('[data-own-file]');
         if (own) { own.disabled = true; try { await openOwnFile(own.dataset.ownFile, own.dataset.mime); } catch (error) { alert(error.message); } finally { own.disabled = false; } return; }
+        const continueCase = event.target.closest('[data-continue-case]');
+        if (continueCase) return startContinue(continueCase.dataset.continueCase);
+        if (event.target.closest('[data-continue-off]')) { state.continueCase = null; document.getElementById('gdContinueBanner')?.remove(); return; }
         const billInsurance = event.target.closest('[data-bill-insurance]');
         if (billInsurance) {
             const c = (state.careCases || []).find(x => String(x.caseId) === billInsurance.dataset.billInsurance);
@@ -675,7 +721,7 @@
         const cases = openCareCases();
         const casesHtml = cases.length ? `<section class="gd-care-section"><h3>🩺 เคสที่แจ้งไว้ (${cases.length}) — รักษาเสร็จแล้วกดบันทึกค่ารักษา</h3>
             ${cases.map(r => `<div class="gd-care-case"><div><b>${esc(r.fields?.hospital || '-')}</b><small>${esc(thDate(r.fields?.treat_date || ''))} ${esc(r.fields?.treat_time || '')} · ${esc(r.fields?.symptom || '')}</small>
-                <small>เลขที่ ${r.id}${r.case_id ? ` · เคสประกัน #${esc(r.case_label || r.case_id)}` : ''} · <span class="gd-pill is-${r.case_id ? 'received' : 'pending'}">${r.case_id ? 'GA เปิดเคสแล้ว' : 'รอ GA เปิดเคส'}</span></small>${r.case_id && r.admin_note ? `<small class="gd-ga-status">📣 GA: ${esc(r.admin_note)}</small>` : ''}</div>
+                <small>เลขที่ ${r.id}${r.case_id ? ` · เคสประกัน #${esc(r.case_label || r.case_id)}` : ''}${continueTag(r)} · <span class="gd-pill is-${r.case_id ? 'received' : 'pending'}">${r.case_id ? 'GA เปิดเคสแล้ว' : 'รอ GA เปิดเคส'}</span></small>${r.case_id && r.admin_note ? `<small class="gd-ga-status">📣 GA: ${esc(r.admin_note)}</small>` : ''}</div>
                 ${r.case_id ? `<button type="button" class="gd-btn gd-btn-primary gd-btn-sm" data-bill-from="${r.id}">📤 บันทึกค่ารักษา (เคส #${esc(r.case_label || r.case_id)})</button>` : '<button type="button" class="gd-btn gd-btn-sm" disabled title="รอ GA เปิดเคสกับประกันก่อน">รอ GA เปิดเคส</button>'}</div>`).join('')}</section>` : '';
         let summary = null;
         try { summary = (await call('/care')).summary; } catch (error) { box.innerHTML = casesHtml + `<p class="gd-empty">${esc(error.message)}</p>`; return; }
@@ -687,7 +733,7 @@
                 <small class="gd-care-dates"><span>แจ้งเคส ${esc(String(c.reportedAt || '-').split(/[ ,]/)[0])}</span><span>วันที่รักษา ${esc(String(c.date || '-').split(/[ ,]/)[0])}</span><span>รักษาเสร็จ ${esc(c.closedAt ? String(c.closedAt).split(/[ ,]/)[0] : '—')}</span></small>
                 <small class="gd-care-status">${esc(c.status || '')}</small></div>
                 <div class="gd-care-amount"><b>${c.total ? `${money(c.total)} บาท` : '—'}</b><small>${esc(parts.join(' · ') || 'ยังไม่บันทึกยอด')}</small></div>
-                ${c.docs.length ? `<div class="gd-care-docs">${c.docs.map(d => `<button type="button" class="gd-btn gd-btn-sm" data-care-doc="${esc(c.caseId)}/${d.n}">${d.label === 'ใบเสร็จ' ? '🧾' : '📎'} ${esc(d.label)}</button>`).join('')}</div>` : ''}${insuranceBillButton(c)}</div>`;
+                ${c.docs.length ? `<div class="gd-care-docs">${c.docs.map(d => `<button type="button" class="gd-btn gd-btn-sm" data-care-doc="${esc(c.caseId)}/${d.n}">${d.label === 'ใบเสร็จ' ? '🧾' : '📎'} ${esc(d.label)}</button>`).join('')}</div>` : ''}${insuranceBillButton(c)}${continueButton(c)}</div>`;
         }).join('') : '<p class="gd-empty">ยังไม่มีประวัติการรักษา</p>';
         box.innerHTML = `
             <section class="gd-care-section"><h3>💳 วงเงินค่ารักษาพยาบาลของคุณ <small>Size ${esc(summary.size || '-')}</small></h3>
@@ -724,10 +770,11 @@
         try { await openCareDoc(doc.dataset.careDoc); } catch (error) { alert(error.message); } finally { doc.disabled = false; }
     });
 
-    function openForm(key) {
+    function openForm(key, options = {}) {
         const form = menuItems().find(f => f.key === key);
         if (!form) return;
         state.walkIn = false;
+        state.continueCase = null;
         if (key !== 'medical') { state.billFrom = null; state.billInsurance = null; }
         if (form.link) { location.href = form.link; return; }
         if (form.concept || form.box) return openBox(key);
@@ -745,7 +792,7 @@
         const mustAck = boxTasks.some(t => !t.acknowledged_at);
         if (mustAck) $('gdInfo').innerHTML += '<p class="gd-lock-note">🔒 กรุณากด "รับทราบและดำเนินการ" ที่งานด้านบนก่อน จึงจะกรอกข้อมูลและอัปโหลดเอกสารได้</p>';
         $('gdFields').innerHTML = form.fields.map(fieldHtml).join('');
-        if (key === 'treatment') renderCare();
+        if (key === 'treatment' && !options.continueCase) renderCare();
         $('gdFields').classList.toggle('is-locked', mustAck);
         $('gdFields').querySelectorAll('input, select, textarea, button').forEach(el => { el.disabled = mustAck; });
         document.querySelector('.gd-submit').disabled = mustAck;
@@ -985,13 +1032,20 @@
         if (partial && !uploads.length) return msg($('gdFormMsg'), 'กรุณาแนบไฟล์อย่างน้อย 1 ไฟล์ก่อนบันทึกเท่าที่มี', 'bad');
         if (form.atLeastOne && !uploads.length && !Object.values(v).some(Boolean)) return msg($('gdFormMsg'), 'กรุณากรอกข้อมูลอย่างน้อย 1 ช่อง', 'bad');
         button.disabled = true;
+        let choice = {};
+        if (form.key === 'treatment' && state.config.continuation) {
+            msg($('gdFormMsg'), 'กำลังตรวจเคสเดิม…');
+            choice = await askContinuation();
+            msg($('gdFormMsg'), '');
+            if (!choice || state.form !== form) { button.disabled = false; return; }
+        }
         const bar = $('gdProgress');
         bar.hidden = false;
         const step = pct => { bar.firstElementChild.style.width = `${pct}%`; };
         try {
             msg($('gdFormMsg'), 'กำลังส่งข้อมูล…');
             step(5);
-            const { id } = await call('/submit', { type: form.key, fields: v });
+            const { id } = await call('/submit', { type: form.key, fields: v, ...choice });
             const fromCase = form.key === 'medical' ? state.billFrom : null;
             for (let i = 0; i < uploads.length; i++) {
                 msg($('gdFormMsg'), `กำลังอัปโหลดไฟล์ ${i + 1}/${uploads.length}…`);
@@ -1005,11 +1059,12 @@
             state.billFrom = null;
             state.billInsurance = null;
             state.walkIn = false;
+            state.continueCase = null;
             loadCaseHistory(true);
             loadMine();
             $('gdDoneText').textContent = partial
                 ? `${form.title} · เลขที่ ${id} — บันทึกเท่าที่มีแล้ว (สถานะ "ส่งเอกสารบางส่วน") กลับมาแนบเอกสารที่เหลือได้ที่ "รายการที่ฉันส่ง" แล้วกด "ส่งกลับให้ GA ตรวจ"`
-                : `${form.title} · เลขที่ ${id} — GA จะตรวจสอบและอัปเดตสถานะในหน้า "รายการที่ฉันส่ง"`;
+                : `${form.title} · เลขที่ ${id}${choice.continue_case ? ` (เคสต่อเนื่องของ #${choice.continue_case})` : ''} — GA จะตรวจสอบและอัปเดตสถานะในหน้า "รายการที่ฉันส่ง"`;
             show('gdDone');
             window.scrollTo(0, 0);
         } catch (error) {

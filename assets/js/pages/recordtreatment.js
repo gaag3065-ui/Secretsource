@@ -272,7 +272,8 @@ async function runClaimJob(job) {
     claimJobs.active = job.employeeName;
     paintClaimStatus();
     try {
-        // 1) จองเลขเคส
+        // 1) จองเลขเคส (เคสต่อเนื่องใช้เลขเดิม ไม่ต้องจอง)
+        if (job.continueCase) state.caseId = job.continueCase;
         if (!state.caseId) {
             const reserveRes = await window.authFetch(`${API}/api/reserve-case-id`, { method: 'POST', cache: 'no-store', gaSilent: true });
             const reserveResult = await reserveRes.json().catch(() => ({}));
@@ -347,7 +348,8 @@ async function runClaimJob(job) {
                 ...additionalUrls.map(url => `ADDITIONAL|${url}`),
                 ...job.intakeLinks.map(url => `ADDITIONAL|${url}`)
             ].filter(Boolean).join('\n') || '-',
-            notes: job.notes
+            notes: job.continueCase ? ['เคสต่อเนื่อง (เข้ารักษาอีกครั้ง แจ้งประกันใหม่)', job.notes].filter(Boolean).join(' · ') : job.notes,
+            ...(job.continueCase ? { isTimelineUpdate: true, continueCase: true } : {})
         };
         const response = await window.authFetch(`${API}/api/save-treatment`, {
             method: 'POST',
@@ -360,8 +362,8 @@ async function runClaimJob(job) {
 
         // สำเร็จ
         const finalCaseId = result.finalCaseId || caseId;
-        window.TreatmentIntake?.linkCase(finalCaseId, job.intake);
-        claimToast(`✅ บันทึกเคส #${finalCaseId} ของ ${job.employeeName} สำเร็จ`, 'success', 5000);
+        window.TreatmentIntake?.linkCase(finalCaseId, job.intake, Boolean(job.continueCase));
+        claimToast(`✅ บันทึกเคส #${finalCaseId}${job.continueCase ? ' (เคสต่อเนื่อง)' : ''} ของ ${job.employeeName} สำเร็จ`, 'success', 5000);
         payload.CaseIdNew = result.finalCaseId;
         payload.sheetRowIndex = result.updatedRowIndex;
         // เพิ่มแถวในตารางประวัติเฉพาะเมื่อยังเปิดพนักงานคนเดิมอยู่ (กันแถวไปโผล่ในตารางของคนอื่น)
@@ -464,9 +466,26 @@ document.getElementById('claimForm').addEventListener('submit', async (e) => {
             state: {}
         };
 
+        // เคสใหม่ หรือบันทึกลงเคสเดิม (เคสต่อเนื่อง) — ถามหลังเก็บสำเนาข้อมูลแล้ว กันข้อมูลเปลี่ยนระหว่างรอเลือก
+        if (window.chooseCaseForSave) {
+            const submitButton = document.getElementById('submitBtn');
+            if (submitButton) submitButton.disabled = true;
+            let chosen;
+            try { chosen = await window.chooseCaseForSave(job, intake); }
+            finally { if (submitButton) submitButton.disabled = false; }
+            if (chosen === null) return;
+            // ระหว่างรอ GA เปลี่ยนพนักงาน/รับเรื่องอื่น → ไม่บันทึกและไม่ล้างฟอร์มของรายการใหม่
+            if ((window.__treatmentIntake || null) !== intake || document.getElementById('hiddenInsuranceId').value !== job.insuranceId) {
+                alert('ข้อมูลในฟอร์มเปลี่ยนระหว่างเลือกเคส ยังไม่ได้บันทึก กรุณาตรวจแล้วกดบันทึกอีกครั้ง');
+                return;
+            }
+            if (chosen) job.continueCase = chosen;
+        }
+
         enqueueClaimJob(job);
         window.__treatmentIntake = null;   // รายการแจ้งของพนักงานนี้ถูกโอนเข้างานเบื้องหลังแล้ว (job.intake) — กันรูปแนบของ intake เก่าติดไปกับเคสคนถัดไป
         clearTreatmentFormForNextCase();
+        if (intake?.continueCase) { document.getElementById('caseContinueNote')?.remove(); void fetchNextCaseId(); }   // คืนช่องเลขเคสเป็นเลขถัดไป
         claimToast(`📥 รับเคสของ ${employeeName} แล้ว — กำลังบันทึกเบื้องหลัง`, 'success', 2500);
     } catch (error) {
         console.error('Claim submission error:', error);
@@ -537,7 +556,8 @@ setupInactivityTimer();
                     const data = await res.json();
 
                     if (data.success) {
-                        document.getElementById('caseId').value = data.nextId;
+                        // กำลังรับเรื่องเคสต่อเนื่องอยู่ → ช่องเลขเคสต้องคงเป็นเลขเคสเดิม
+                        document.getElementById('caseId').value = window.__treatmentIntake?.continueCase || data.nextId;
 
                 } else {
                     // 🎯 ถ้าหลังบ้านตอบกลับมาว่าไม่สำเร็จให้โชว์ข้อความเตือน
@@ -576,8 +596,9 @@ function copyClaimDetailsToClipboard() {
         const contact = document.getElementById('contactInput')?.value.trim() || '';
 
         // 🎯 3. ประกอบร่างข้อความเรียงแถวตามโครงสร้างระเบียบโจทย์
+        const continued = window.__treatmentIntake?.continueCase;
         const templateText = 
-`ระบุเวลาที่เข้ารับการรักษา : ${treatmentTimeStr}
+`${continued ? `เคสต่อเนื่อง (อาการเดิม) จากเคส #${continued}\n` : ''}ระบุเวลาที่เข้ารับการรักษา : ${treatmentTimeStr}
 บริษัท : ${company}
 ชื่อ : ${empName}
 SIZE : ${empSize}

@@ -400,6 +400,7 @@
                     ${r.urgent ? '<span class="bill-item-badge">ด่วน</span>' : ''}
                     <span class="bill-item-x" role="button" data-cancel-open="${r.id}" title="ยกเลิกเรื่องนี้">✕ ยกเลิก</span>
                     <b>${esc(r.fullname)}</b>
+                    ${val(r, '__continueCase') ? `<small class="case-continue-note">🔁 เคสต่อเนื่องของ #${esc(val(r, '__continueCase'))}</small>` : ''}
                     <small>${esc(r.company || '')} · ${esc(r.insurance_code || r.employee_id || '')}</small>
                     <span class="bill-item-cases">${esc(`${thDate(val(r, 'treat_date'))} ${val(r, 'treat_time')}`.trim())} · ${esc(val(r, 'hospital') || '-')}</span>
                 </button>`).join('')}</div>`;
@@ -765,7 +766,7 @@
         } catch { /* ออฟไลน์ชั่วคราว */ }
     }
     function render() {
-        const list = pending().sort((a, b) => (b.urgent - a.urgent) || a.id - b.id);
+        const list = pending().sort((a, b) => (b.urgent - a.urgent) || (Boolean(val(b, '__continueCase')) - Boolean(val(a, '__continueCase'))) || a.id - b.id);
         const urgent = list.filter(r => r.urgent).length;
         const count = document.getElementById('intakeCount');
         const billWait = state.records.filter(r => r.type === 'medical' && ['pending', 'rejected', 'approved', 'partial'].includes(r.status)).length;
@@ -792,7 +793,7 @@
                 const date = annual ? thDate(val(r, 'check_date')) : `${thDate(val(r, 'treat_date'))} ${val(r, 'treat_time')}`.trim();
                 const place = annual ? val(r, 'hospital') : [val(r, 'hospital'), val(r, 'symptom')].filter(Boolean).join(' · ');
                 return `<tr class="${r.urgent ? 'is-urgent' : ''}${on ? ' is-on' : ''}">
-                    <td><span class="intake-tag${annual ? ' is-annual' : r.urgent ? ' is-hot' : ''}">${annual ? 'ตรวจสุขภาพ' : r.urgent ? 'ด่วน >3,000' : 'เข้ารักษา'}</span></td>
+                    <td><span class="intake-tag${annual ? ' is-annual' : r.urgent ? ' is-hot' : ''}">${annual ? 'ตรวจสุขภาพ' : r.urgent ? 'ด่วน >3,000' : 'เข้ารักษา'}</span>${val(r, '__continueCase') ? `<small class="case-continue-note">🔁 ต่อเนื่อง #${esc(val(r, '__continueCase'))}</small>` : ''}</td>
                     <td><b>${esc(r.fullname)}</b><small>${esc(r.company || '')} · ${esc(r.insurance_code || r.employee_id || '')}</small></td>
                     <td class="nowrap">${esc(date || '-')}</td>
                     <td class="clip" title="${esc(place)}${val(r, 'note') ? ` — หมายเหตุ: ${esc(val(r, 'note'))}` : ''}">${esc(place || '-')}${val(r, 'note') ? ' <i class="intake-note" aria-label="มีหมายเหตุ">💬</i>' : ''}</td>
@@ -865,6 +866,31 @@
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
     }
+    // เคสต่อเนื่องที่พนักงานเลือก → แสดงเลขเคสเดิมในช่อง "เคส ID" (รับเรื่องอื่น = คืนเป็นเลขถัดไป)
+    function showContinueNote(caseId) {
+        const input = document.getElementById('caseId');
+        const had = document.getElementById('caseContinueNote');
+        had?.remove();
+        if (!input) return;
+        if (!caseId) { if (had && typeof fetchNextCaseId === 'function') void fetchNextCaseId(); return; }
+        input.value = caseId;
+        const note = document.createElement('small');
+        note.id = 'caseContinueNote';
+        note.className = 'case-continue-note';
+        note.textContent = `🔁 พนักงานแจ้งเป็นเคสต่อเนื่องของ #${caseId}`;
+        input.after(note);
+        // GA เปลี่ยนไปเลือกพนักงานคนอื่นเอง → เอาเลขเคสของคนก่อนออกจากช่อง
+        const owner = String(window.__treatmentIntake?.insuranceCode || '').trim().toUpperCase();
+        const watch = setInterval(() => {
+            if (!note.isConnected) return clearInterval(watch);
+            const now = String(document.getElementById('hiddenInsuranceId')?.value || '').trim().toUpperCase();
+            if (!now || !owner || now === owner) return;
+            clearInterval(watch);
+            note.remove();
+            if (window.__treatmentIntake) window.__treatmentIntake.continueCase = '';
+            if (typeof fetchNextCaseId === 'function') void fetchNextCaseId();
+        }, 500);
+    }
     async function take(id) {
         const r = state.records.find(x => x.id === Number(id));
         if (!r) return;
@@ -905,7 +931,9 @@
             { const notes = document.getElementById('notesInput'); if (notes) notes.value = ''; }   // หมายเหตุเพิ่มเติม: ไม่กรอกข้อความให้ (GA กรอกเองถ้าต้องการ)
         }
         // Annual result/receipt files are imported when saving treatment, not as opening evidence.
-        window.__treatmentIntake = { id: r.id, links: isAnnual(r) ? [] : r.files.map(f => f.link).filter(Boolean), name: r.fullname };
+        const continueCase = isAnnual(r) ? '' : val(r, '__continueCase');
+        window.__treatmentIntake = { id: r.id, links: isAnnual(r) ? [] : r.files.map(f => f.link).filter(Boolean), name: r.fullname, insuranceCode: r.insurance_code, continueCase, declared: val(r, '__caseChoice') };
+        showContinueNote(continueCase);
         closeContext = { id: r.id, caseId: null };
         renderCloseReadiness();
         render();
@@ -913,13 +941,13 @@
     }
     // หลังบันทึกเปิดเคสสำเร็จ (recordtreatment.js เรียก) → ผูกเลขเคสกับรายการแจ้ง
     window.TreatmentIntake = {
-        async linkCase(caseId, intakeOfJob) {
+        async linkCase(caseId, intakeOfJob, continuation = false) {
             // บันทึกเบื้องหลัง: ผูกกับรายการแจ้งที่ใช้ตอนกดบันทึก (ผู้ใช้อาจเปิดรายการอื่นต่อแล้ว)
-            const intake = intakeOfJob || window.__treatmentIntake;
+            const intake = intakeOfJob;   // งานที่ไม่ได้มาจากการรับเรื่อง ห้ามผูกกับเรื่องที่ GA เปิดค้างไว้ทีหลัง
             if (!intake) return;
-            if (!intakeOfJob || window.__treatmentIntake?.id === intake.id) window.__treatmentIntake = null;
+            if (window.__treatmentIntake?.id === intake.id) window.__treatmentIntake = null;
             try {
-                const res = await window.authFetch(`${API()}/records/${intake.id}/case`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ case_id: String(caseId) }) });
+                const res = await window.authFetch(`${API()}/records/${intake.id}/case`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ case_id: String(caseId), continuation }) });
                 const data = await res.json();
                 if (!res.ok || data.success === false) throw new Error(data.message || 'ผูกเคสไม่สำเร็จ');
                 closeContext = { id: intake.id, caseId: String(caseId) };
