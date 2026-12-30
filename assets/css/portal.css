@@ -197,7 +197,7 @@ transition: grid-template-columns var(--transition);
     border: 0;
     border-radius: 12px;
     background: var(--color-active);
-    color: #ffffff;
+    color: #172233;   /* พื้นเป็นสีอ่อน ตัวหนังสือขาวจะมองไม่เห็น */
     cursor: pointer;
     font-size: 13px;
     font-weight: 500;
@@ -208,6 +208,7 @@ transition: grid-template-columns var(--transition);
 
 .logout-topbar:hover {
     background: #172233;
+    color: #ffffff;
     transform: translateY(-1px);
 }
 
