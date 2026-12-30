@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>ตรวจรับห้องพัก | GA Operations</title>
-    <link rel="stylesheet" href="assets/css/room-inspection.css?v=20261121-ml">
+    <link rel="stylesheet" href="assets/css/room-inspection.css?v=20261229-agentfee">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
 <body>
@@ -51,6 +51,8 @@
                         <label>ระยะทางถึง OR (กม.)<input name="distanceOR" data-number></label>
                         <label>ระยะทางถึง Marina Square (กม.)<input name="distanceMS" data-number></label>
                         <label>ชื่อนายหน้า<input name="broker" maxlength="80" placeholder="ชื่อนายหน้า / เอเยนต์"></label>
+                        <label>ค่าเอเย่นต์ 1<span class="ri-unit-row"><input name="agentFee1" data-number><input data-currency name="agentFee1Unit" class="ri-unit" maxlength="6" list="riCurrencies" placeholder="LKR" autocomplete="off"><output class="ri-pct" data-fee="agentFee1" title="เทียบกับค่าเช่าต่อเดือน">—</output></span></label>
+                        <label>ค่าเอเย่นต์ 2<span class="ri-unit-row"><input name="agentFee2" data-number><input data-currency name="agentFee2Unit" class="ri-unit" maxlength="6" list="riCurrencies" placeholder="LKR" autocomplete="off"><output class="ri-pct" data-fee="agentFee2" title="เทียบกับค่าเช่าต่อเดือน">—</output></span></label>
                     </div>
                 </section>
 
@@ -200,7 +202,8 @@
     <div id="riToast" class="ri-toast" role="status"></div>
 
     <script src="assets/js/core/line-avatar.js?v=1"></script><script src="assets/js/core/api-url.js"></script><script src="assets/js/core/config.js"></script>
-    <script src="assets/js/pages/room-inspection.js?v=20261228-broker"></script>
+    <script src="assets/js/pages/room-inspection.js?v=20261229-agentfee"></script>
+    <script src="assets/js/pages/room-inspection-agent.js?v=20261229-agentfee"></script>
     <script src="assets/js/pages/room-inspection-invoice.js?v=20261121-ml"></script>
 </body>
 </html>

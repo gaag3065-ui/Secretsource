@@ -164,6 +164,7 @@
             });
         });
         renderSignatures();
+        form.dispatchEvent(new CustomEvent('ri:filled'));
     }
 
     form.addEventListener('input', event => {
@@ -177,6 +178,8 @@
         if (!field.classList.contains('ri-unit')) return;
         field.value = field.value.toUpperCase().replace(/\s+/g, '');
         if (!field.hasAttribute('data-currency')) return;
+        // ค่าเอเย่นต์รับสกุลจากช่องอื่นได้ แต่ไม่กระจายออกไป (อาจจ่ายคนละสกุลกับค่าเช่า)
+        if (field.name.startsWith('agentFee')) { delete field.dataset.auto; return; }
         form.querySelectorAll('.ri-unit[data-currency]').forEach(other => {
             if (other !== field && (!other.value || other.dataset.auto === '1')) { other.value = field.value; other.dataset.auto = '1'; }
         });

@@ -146,3 +146,10 @@ button, input, select, textarea { font: inherit; }
 .ri-itemize-row em { font-style: normal; color: var(--ri-brand); font-weight: 700; margin-left: 6px; }
 .ri-itemize-row small { display: block; margin-top: 2px; color: var(--ri-muted); font-size: 12px; }
 .ri-dialog-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+/* % ของค่าเอเย่นต์ ต่อท้ายช่องยอดเงิน */
+.ri-pct { flex: 0 0 auto; min-width: 74px; align-self: stretch; display: flex; align-items: center; justify-content: center; padding: 0 8px; border: 1px solid #d5dde3; border-radius: 10px; background: #eef6f4; color: var(--ri-brand); font-weight: 700; white-space: nowrap; }
+/* จอแคบ/ป้ายยาว: ให้ป้าย % ตกบรรทัดใหม่ แทนการบีบช่องยอดเงิน */
+.ri-unit-row:has(.ri-pct) { flex-wrap: wrap; }
+.ri-page .ri-unit-row:has(.ri-pct) input:first-child { min-width: 110px; }
+.ri-unit-row .ri-pct { flex-grow: 1; min-height: 38px; }
