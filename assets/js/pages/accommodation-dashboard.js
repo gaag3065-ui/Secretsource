@@ -65,7 +65,7 @@
     const TABS = [
         { key: 'exp', icon: '💳', label: 'ค่าใช้จ่าย', desc: 'น้ำ ไฟ แก๊ส ค่าอื่นๆ · ค่าเช่าล่วงหน้า · รอบล้างแอร์', nodes: () => [$('roomExpenses')] },
         { key: 'houses', icon: '🏠', label: 'บ้านพัก', desc: 'ภาพรวมห้องพัก · สัญญาเช่ารายปี · พนักงานและผู้พัก', nodes: housesNodes },
-        { key: 'sourcing', icon: '🧭', label: 'จัดหาบ้านพักใหม่', desc: 'ติดตามขั้นตอนที่พักใหม่', nodes: () => [menuOf('sourcing'), subPage('sf', 'ติดตามขั้นตอน', [$('accommodationFlow')])] },
+        { key: 'sourcing', icon: '🧭', label: 'จัดหาบ้านพักใหม่', desc: 'ติดตามขั้นตอนที่พักใหม่', nodes: () => [menuOf('sourcing'), subPage('sf', 'ติดตามขั้นตอน', [$('accommodationFlow'), $('newRentals')])] },
         { key: 'overview', icon: '📊', label: 'ภาพรวม', desc: 'ตัวเลขสำคัญ · งานที่ต้องติดตาม', nodes: () => [menuOf('overview'), dash] }
     ];
     // ชื่อหน้ารุ่นก่อน (ใช้กับลิงก์ ?page=) → ไปยังกล่องใหม่ที่ตรงกัน (พนักงานและผู้พักเป็นกล่องในหน้าบ้านพัก)
@@ -194,12 +194,13 @@
         const peopleIssues = checkIssues + (c.employeesWithoutRoom || 0);
         if (s) badge('exp', expenseAlerts, 'ต้องดำเนินการ');
         badge('houses', reviews + peopleIssues, 'ต้องตรวจ');
-        const inProgress = rooms.length - contracted.length;
+        const newRent = window.AccNewRent?.pending() || 0;   // ห้องเช่าใหม่ที่ยังไม่จ่ายมัดจำจอง
+        const inProgress = rooms.length - contracted.length + newRent;
         const hubSourcing = hub.querySelector('[data-hub="sourcing"] .dx-hub-badges'); if (hubSourcing) hubSourcing.innerHTML = inProgress ? AB.badge(`${num(inProgress)} ยูนิตระหว่างจัดหา`, 'warn') : AB.badge('✓ เรียบร้อย', 'ok');
         AB.setBadges('houses-all', reviews ? AB.badge(`รอตรวจ ${reviews}`, 'warn') : '');
         AB.setBadges('houses-people', peopleIssues ? AB.badge(`ต้องตรวจ ${peopleIssues}`, 'bad') : AB.badge('✓ เรียบร้อย', 'ok'));
         for (const stage of stages.list) {
-            const n = rooms.filter(r => r.status !== STATUS_LIST[0] && stages.of(r.status) === stage.id).length;
+            const n = rooms.filter(r => r.status !== STATUS_LIST[0] && stages.of(r.status) === stage.id).length + (stage.id === 'sf-check' ? newRent : 0);
             AB.setBadges(stage.id, n ? AB.badge(`${num(n)} ยูนิต`, 'warn') : AB.badge('✓ ไม่มียูนิตค้าง', 'ok'));
         }
 
@@ -249,6 +250,7 @@
         enter(go.dataset.go, true, go.dataset.box || '');   // ไปหน้าของรายการนั้นเลย (ไม่ระบุ = หน้าการ์ดของกล่อง)
     });
     window.addEventListener('ro-data', e => { state.ro = e.detail; state.error = ''; render(); });
+    window.addEventListener('nr-data', () => { if (state.ro) render(); });
     window.addEventListener('ro-error', e => { if (!state.ro) { state.error = e.detail?.message || 'โหลดไม่สำเร็จ'; render(); } });   // มีข้อมูลเดิมอยู่แล้ว = คงภาพเดิมไว้ ไม่ทับด้วยข้อผิดพลาด
     window.addEventListener('ro-expense-alerts', e => { state.rx = e.detail.stats || null; render(); });
     render();

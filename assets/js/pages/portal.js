@@ -103,7 +103,7 @@ const services = [
                 // หัวหน้าเป็นภาพรวมจาก Google Sheet (เดิมเป็นเมนู "ภาพรวมที่พัก (Google Sheet)" แยก)
                 title: 'จัดการห้องพักพนักงาน',
                 icon: 'building',
-                page: 'accommodation.html?v=20261230-observer'
+                page: 'accommodation.html?v=20261230-newrent'
             },
             {
                 // แบบตรวจรับห้องพัก + รายงานรูปภาพ → PDF (ย้ายมาจากระบบในเครื่อง "ตรวจสอบที่พัก")

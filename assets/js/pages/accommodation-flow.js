@@ -152,11 +152,12 @@
         </article>`;
     }
 
+    const newCount = () => (state.stage === 'sf-check' && window.AccNewRent?.total()) || 0;   // ห้องเช่าใหม่ที่แสดงในหน้านี้
     function kpiHtml(openRooms, builds) {
         const withDates = builds.filter(x => x.last);
         const avgWait = withDates.length ? Math.round(withDates.reduce((n, x) => n + x.waiting, 0) / withDates.length) : 0;
         const longest = withDates.slice().sort((a, b) => b.waiting - a.waiting)[0];
-        return `<span><small>ยูนิตที่กำลังดำเนินการ</small><b>${num(openRooms.length)}</b></span><span><small>ค้างขั้นล่าสุดเฉลี่ย</small><b>${num(avgWait)} วัน</b></span>${longest ? `<span class="is-hot"><small>ค้างนานสุด</small><b>${num(longest.waiting)} วัน</b><em>${esc(longest.room.project)} ${esc(longest.room.unit)}</em></span>` : ''}`;
+        return `<span><small>ยูนิตที่กำลังดำเนินการ</small><b>${num(openRooms.length + newCount())}</b></span><span><small>ค้างขั้นล่าสุดเฉลี่ย</small><b>${num(avgWait)} วัน</b></span>${longest ? `<span class="is-hot"><small>ค้างนานสุด</small><b>${num(longest.waiting)} วัน</b><em>${esc(longest.room.project)} ${esc(longest.room.unit)}</em></span>` : ''}`;
     }
     function render() {
         if (!state.data) { host.innerHTML = window.AccSkeleton ? window.AccSkeleton.html(6, 'กำลังโหลดข้อมูลทะเบียนห้องพัก') : '<p class="fl-empty">กำลังโหลดข้อมูลทะเบียนห้องพัก…</p>'; return; }
@@ -172,8 +173,9 @@
             <div class="fl-kpis">${kpiHtml(openRooms, builds)}</div>
         </div>
         ${state.error ? `<p class="fl-warn">⚠️ โหลดหลักฐาน/ขั้นตอนเสริมไม่ได้: ${esc(state.error)} (ยังดูผังตามทะเบียนได้)</p>` : ''}
-        <div class="fl-filters"><span class="fl-view" role="group" aria-label="มุมมอง"><button type="button" data-fl-view="chart" class="${state.view === 'chart' ? 'is-on' : ''}">🔀 ผัง Flow chart</button><button type="button" data-fl-view="list" class="${state.view === 'list' ? 'is-on' : ''}">☰ รายการแนวตั้ง</button></span>${chip('all', 'ทั้งหมด', openRooms.length)}${statuses.map(s => chip(s, s, openRooms.filter(r => r.status === s).length)).join('')}<input type="search" data-fl-q placeholder="ค้นหาที่พัก / ยูนิต…" value="${esc(state.query)}"></div>
-        ${shown.length ? shown.map(card).join('') : '<p class="fl-empty">ไม่พบยูนิตที่ตรงเงื่อนไข</p>'}`;
+        <div class="fl-filters"><span class="fl-view" role="group" aria-label="มุมมอง"><button type="button" data-fl-view="chart" class="${state.view === 'chart' ? 'is-on' : ''}">🔀 ผัง Flow chart</button><button type="button" data-fl-view="list" class="${state.view === 'list' ? 'is-on' : ''}">☰ รายการแนวตั้ง</button></span>${chip('all', 'ทั้งหมด', openRooms.length + newCount())}${statuses.map(s => chip(s, s, openRooms.filter(r => r.status === s).length)).join('')}${state.stage === 'sf-check' && window.AccNewRent?.canEdit() ? '<button type="button" class="nr-add" data-nr-add>＋ เพิ่มห้องเช่าใหม่</button>' : ''}<input type="search" data-fl-q placeholder="ค้นหาที่พัก / ยูนิต…" value="${esc(state.query)}"></div>
+        ${shown.length ? shown.map(card).join('') : state.stage === 'sf-check' && state.filter === 'all' && window.AccNewRent?.count(state.query) ? '' : '<p class="fl-empty">ไม่พบยูนิตที่ตรงเงื่อนไข</p>'}`;
+        window.dispatchEvent(new CustomEvent('fl-rendered', { detail: { stage: state.stage, filter: state.filter, query: state.query } }));
         if (typing) { const input = host.querySelector('[data-fl-q]'); input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
     }
     // ---------------------------------------------------------------- หน้าต่างกำหนดขั้นตอน / แนบหลักฐาน
@@ -351,6 +353,9 @@
     window.addEventListener('ro-data', e => { state.data = e.detail; render(); });
     // เปลี่ยนช่วงงาน = ล้างตัวกรอง/คำค้นของช่วงเดิม · กลับเข้าช่วงเดิมคงไว้ตามเดิม
     window.addEventListener('fl-stage', e => { if (e.detail === state.stage) return; state.stage = e.detail; state.filter = 'all'; state.query = ''; render(); });
+    // รายการห้องเช่าใหม่เปลี่ยน → วาดใหม่ (ข้อความ "ไม่พบยูนิต" ขึ้นกับจำนวนนั้น)
+    window.addEventListener('nr-data', () => render());
+    window.addEventListener('nr-picked', () => { state.query = ''; state.filter = 'all'; });
     state.data = window.__roData || null;
     render();
     loadFlow();
