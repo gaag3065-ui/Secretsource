@@ -27,6 +27,7 @@
             state.data = data;
             window.AccommodationPeople.setDirectory(data.employeeDirectory || []);
             window.__roData = data;
+            window.__roError = '';
             window.dispatchEvent(new CustomEvent('ro-data', { detail: data }));
             render();
             // หลังบ้านโหลดใหม่ไม่สำเร็จ จึงส่งข้อมูลล่าสุดที่มีมาให้ — บอกผู้ใช้ว่าอาจไม่ล่าสุด (ไม่ให้เห็นข้อมูลเก่าโดยไม่รู้)
@@ -35,6 +36,7 @@
             if (silent) return;
             const error = window.AccNet ? window.AccNet.friendly(rawError, 60 * 1000) : rawError;
             root.querySelector('.ro-body').innerHTML = `<p class="ro-empty ro-error">${esc(error.message)}</p>`;
+            window.__roError = error.message;   // สคริปต์ที่โหลดทีหลังยังอ่านข้อผิดพลาดได้
             window.dispatchEvent(new CustomEvent('ro-error', { detail: { message: error.message } }));   // หน้าภาพรวมแจ้งผู้ใช้ + ปุ่มลองใหม่ (ไม่ให้ค้างเป็น "กำลังโหลด")
         }
     }

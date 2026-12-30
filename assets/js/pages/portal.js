@@ -103,14 +103,14 @@ const services = [
                 // หัวหน้าเป็นภาพรวมจาก Google Sheet (เดิมเป็นเมนู "ภาพรวมที่พัก (Google Sheet)" แยก)
                 title: 'จัดการห้องพักพนักงาน',
                 icon: 'building',
-                page: 'accommodation.html?v=20261102-1'
+                page: 'accommodation.html?v=20261230-earlyerr'
             },
             {
                 // แบบตรวจรับห้องพัก + รายงานรูปภาพ → PDF (ย้ายมาจากระบบในเครื่อง "ตรวจสอบที่พัก")
                 route: 'room-inspection',
                 title: 'ตรวจรับห้องพัก',
                 icon: 'shield',
-                page: 'room-inspection.html?v=20261229-agentfee'
+                page: 'room-inspection.html?v=20261230-gacenter'
             }
         ]
     },

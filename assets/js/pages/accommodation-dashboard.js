@@ -13,7 +13,7 @@
     const bedsOf = r => Number((/(\d+)\s*ห้องนอน/.exec(r.type || '') || [])[1] || 0);
     const bathsOf = r => Number((/(\d+)\s*ห้องน้ำ/.exec(r.type || '') || [])[1] || 0);
     const parseDmy = text => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(text || '').trim()); if (!m) return null; const y = +m[3] > 2400 ? +m[3] - 543 : +m[3]; return new Date(Date.UTC(y, +m[2] - 1, +m[1])); };
-    const state = { ro: window.__roData || null, rx: window.__rxStats || null, tab: 'hub', sub: '', error: '' };
+    const state = { ro: window.__roData || null, rx: window.__rxStats || null, tab: 'hub', sub: '', error: window.__roData ? '' : window.__roError || '' };
 
     // ---------------------------------------------------------------- โครงหน้า: หัวเรื่อง → หน้าโถง (4 กล่อง) หรือหน้าของกล่องที่เลือก
     const slim = head; slim.classList.add('dx-slim');
