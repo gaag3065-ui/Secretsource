@@ -36,7 +36,7 @@
         ['audience', 'กล่องพิจารณา สำหรับใคร', 'audience', ''],
         ['audienceOther', 'ระบุชื่อฝ่าย/บุคคล', 'text', 'เช่น แผนกกฎหมาย'],
         ['reviewerName', 'ชื่อผู้พิจารณา (เว้นว่าง = เส้นประให้เซ็น)', 'text', ''],
-        ['reviewerPosition', 'ตำแหน่งผู้พิจารณา', 'text', 'ผู้บริหาร']
+        ['reviewerPosition', 'ตำแหน่ง', 'position', 'ผู้บริหาร']
     ];
     const WIDE = new Set(['audience', 'audienceOther', 'subject', 'to', 'intro', 'body', 'closing', 'signature']);
     const lines = t => String(t || '').split(/\r?\n/).map(x => x.replace(/\s+$/, '')).filter(x => x.trim());
@@ -58,7 +58,7 @@
         for (const p of paras(v.body)) b.push({ t: 'p', text: p });
         const closing = val(v, 'closing') || DEFAULT_CLOSING;
         b.push({ t: 'p', text: en && closing === DEFAULT_CLOSING ? CLOSING_EN : closing });
-        b.push({ t: 'sign', L: t, name: val(v, 'name'), dept: auto(val(v, 'ownerDept'), en), img: v.signature || '', reviewerName: val(v, 'reviewerName'), reviewerPosition: aud.position(v, en), box: aud.box(v, en) });
+        b.push({ t: 'sign', L: t, name: val(v, 'name'), dept: auto(val(v, 'ownerDept'), en), img: v.signature || '', reviewerName: val(v, 'reviewerName'), reviewerPosition: aud.position(v, en), box: aud.box(v, en), approve: aud.approveOn(v) });
         return b;
     }
     const signHtml = ({ L, ...x }) => `<div class="cl-signrow">
@@ -66,7 +66,7 @@
             <div class="cl-sigbox">${x.img ? `<img src="${esc(x.img)}" alt="${L.sigAlt}">` : ''}<p class="cl-sigline">${L.sign}${dots(L.signDots)}</p></div>
             <p><b>(${esc(x.name) || `<span class="cl-ph">${L.proposer}</span>`})</b></p><p>${esc(x.dept) || `<span class="cl-ph">${L.unit}</span>`}</p></div>
         <div class="cl-sign-r"><p class="cl-boxh"><b>${esc(x.box.title)}</b></p>
-            <p class="cl-ck"><span>☐ ${x.box.yes}</span><span>☐ ${x.box.no}</span></p>
+            <p class="cl-ck"${x.approve ? '' : ' style="visibility:hidden"'}><span>☐ ${x.box.yes}</span><span>☐ ${x.box.no}</span></p>
             <p class="cl-bl">${L.sign} ${dots(L.boxDots)}</p><p>(${x.reviewerName ? esc(x.reviewerName) : dots(52)})</p>
             <p class="cl-pos">${L.position} ${esc(x.reviewerPosition)}</p><p>${L.date} ${dots(12)} / ${dots(12)} / ${dots(12)}</p></div></div>`;
     const html = blocks => blocks.map(x => x.t === 'title' ? `<h1 class="cl-title">${esc(x.text)}</h1>`
@@ -75,7 +75,7 @@
         : x.t === 'steps' ? `<div class="cl-steps">${x.items.map(i => `<p>${esc(i)}</p>`).join('')}</div>`
         : x.t === 'sign' ? signHtml(x)
         : `<p class="cl-p">${esc(x.text)}</p>`).join('');
-    const plainSign = ({ L, ...x }) => `${L.regards}\n${L.sign}.................................\n(${x.name || ''})\n${x.dept || ''}\n\n${x.box.title}\n☐ ${x.box.yes}   ☐ ${x.box.no}\n${L.sign} ....................  (${x.reviewerName || '....................'})\n${L.position} ${x.reviewerPosition}\n${L.date} ....... / ....... / .......`;
+    const plainSign = ({ L, ...x }) => `${L.regards}\n${L.sign}.................................\n(${x.name || ''})\n${x.dept || ''}\n\n${x.box.title}\n${x.approve ? `☐ ${x.box.yes}   ☐ ${x.box.no}` : ''}\n${L.sign} ....................  (${x.reviewerName || '....................'})\n${L.position} ${x.reviewerPosition}\n${L.date} ....... / ....... / .......`;
     const plain = blocks => blocks.map(x => x.t === 'title' ? x.text : x.t === 'kv' ? x.rows.map(([k, t]) => `${k} ${t}`).join('\n')
         : x.t === 'h' ? x.text : x.t === 'steps' ? x.items.map(i => '    ' + i).join('\n')
         : x.t === 'sign' ? plainSign(x)
@@ -146,7 +146,7 @@
 .cl-size button { border: 1px solid #d0d5dd; background: #fff; border-radius: 8px; min-width: 34px; height: 32px; cursor: pointer; font: inherit; font-weight: 700; }
 .cl-size output { min-width: 48px; text-align: center; font-weight: 700; color: #101828; }
 @media (max-width: 820px) { .cl-body { grid-template-columns: 1fr; } .cl-form { grid-template-columns: 1fr; } }
-` + PAPER_CSS;
+` + window.MemoAudience.CSS + PAPER_CSS;
     let dlg = null;
     const FS = { min: 9, max: 22, def: 15, step: 0.5 };
     const fsOf = v => Math.min(FS.max, Math.max(FS.min, Number(v.fs) || FS.def));
@@ -187,6 +187,7 @@
         dlg.querySelector('.cl-switch').setAttribute('aria-checked', String(en));
         era.value = en ? 'ad' : (state.v.era || 'be');   // ไม่เขียนทับ state.v.era — สลับกลับไทยได้ค่าเดิม
         era.disabled = en;
+        dlg.querySelector('[data-cl=approve]').setAttribute('aria-checked', String(aud.approveOn(state.v)));
         dlg.querySelector('[name=audienceOther]').closest('label').hidden = aud.key(state.v) !== 'other';
     };
     const refresh = () => {
@@ -229,7 +230,7 @@
             document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap' }));
             dlg = document.createElement('dialog');
             dlg.className = 'cl-dialog';
-            const field = ([k, label, type, ph]) => type === 'sections' ? '<div class="cl-secs is-wide"></div>' : type === 'lang' ? `<div class="cl-lang"><span>${esc(label)}</span><button type="button" class="cl-switch" role="switch" aria-checked="false" aria-label="ฉบับภาษาอังกฤษ" data-cl="lang"><span class="cl-th">ไทย</span><i aria-hidden="true"></i><span class="cl-en">English</span></button></div><p class="cl-warn cl-thai" role="status" hidden>⚠ ฉบับภาษาอังกฤษยังมีข้อความภาษาไทยที่พิมพ์ไว้ — ระบบไม่แปลให้ กรุณาพิมพ์ช่องนั้นเป็นภาษาอังกฤษ</p>` : `<label class="${WIDE.has(k) ? 'is-wide' : ''}">${esc(label)}${
+            const field = ([k, label, type, ph]) => type === 'position' ? aud.positionField(label, ph) : type === 'sections' ? '<div class="cl-secs is-wide"></div>' : type === 'lang' ? `<div class="cl-lang"><span>${esc(label)}</span><button type="button" class="cl-switch" role="switch" aria-checked="false" aria-label="ฉบับภาษาอังกฤษ" data-cl="lang"><span class="cl-th">ไทย</span><i aria-hidden="true"></i><span class="cl-en">English</span></button></div><p class="cl-warn cl-thai" role="status" hidden>⚠ ฉบับภาษาอังกฤษยังมีข้อความภาษาไทยที่พิมพ์ไว้ — ระบบไม่แปลให้ กรุณาพิมพ์ช่องนั้นเป็นภาษาอังกฤษ</p>` : `<label class="${WIDE.has(k) ? 'is-wide' : ''}">${esc(label)}${
                 type === 'textarea' ? `<textarea name="${k}" placeholder="${esc(ph)}"></textarea>`
                     : type === 'audience' ? `<select name="${k}">${aud.OPTIONS.map(([o, t]) => `<option value="${o}">${esc(t)}</option>`).join('')}</select>`
                     : type === 'era' ? `<select name="${k}"><option value="be">พ.ศ.</option><option value="ad">ค.ศ.</option></select>`
@@ -261,6 +262,7 @@
                 const act = e.target.closest('[data-cl]')?.dataset.cl;
                 const msg = dlg.querySelector('.cl-msg');
                 if (act === 'print') printable();
+                if (act === 'approve') { state.v.approve = aud.approveOn(state.v) ? 'off' : 'on'; refresh(); }
                 if (act === 'lang') { state.v.lang = isEn(state.v) ? 'th' : 'en'; refresh(); }
                 if (act === 'fsdown' || act === 'fsup') { state.v.fs = fsOf(state.v) + (act === 'fsup' ? FS.step : -FS.step); refresh(); }
                 if (act === 'fsfit') {   // ลดทีละขั้นจนพอดี 1 หน้า A4

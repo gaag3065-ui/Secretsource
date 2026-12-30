@@ -96,3 +96,37 @@ test('บันทึกข้อความ: เลือกว่ากล่
         await context.close();
     }
 });
+
+test('บันทึกข้อความ: สวิตช์อนุมัติ ปิดแล้วช่องติ๊กเว้นว่าง', { skip }, async t => {
+    const { server, origin } = await startStaticServer();
+    const browser = await chromium.launch({ executablePath: EDGE });
+    t.after(async () => { await browser.close(); server.close(); });
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 800, mobile: true }]) {
+        const { context, page, problems } = await newSession(browser, size);
+        await mockApi(context, origin, { as: 'ADMIN', extra: EXTRA });
+        const open = async () => { await page.goto(`${origin}/ga-work.html`); await page.click('#gwClarification'); await page.waitForSelector('.cl-dialog[open] .cl-sec'); };
+        const box = () => page.innerText('.cl-sign-r');
+        const height = () => page.$eval('.cl-sign-r', e => e.offsetHeight);
+        await open();
+        assert.equal(await page.getAttribute('[data-cl=approve]', 'aria-checked'), 'true');
+        assert.ok((await box()).includes('☐ อนุมัติ'));
+        const before = await height();
+        await page.click('[data-cl=approve]');
+        assert.ok(!(await box()).includes('☐'), 'ปิดแล้วไม่มีช่องติ๊ก');
+        assert.equal(await height(), before, 'เว้นที่ว่างไว้ กล่องไม่หด');
+        await open();
+        assert.equal(await page.getAttribute('[data-cl=approve]', 'aria-checked'), 'false', 'จำค่าไว้');
+        const [pop] = await Promise.all([context.waitForEvent('page'), page.click('[data-cl=print]')]);
+        await pop.waitForSelector('.cl-sign-r');
+        assert.ok(!(await pop.innerText('.cl-sign-r')).includes('☐'), 'หน้าพิมพ์ก็เว้นว่าง');
+        await pop.close();
+        await page.click('[data-cl=approve]');
+        assert.ok((await box()).includes('☐ อนุมัติ'));
+        const s = await page.$eval('[data-cl=approve]', e => { const a = e.getBoundingClientRect(), b = e.closest('.cl-posfield').getBoundingClientRect(); return a.left >= b.left - 1 && a.right <= b.right + 1; });
+        assert.ok(s, `สวิตช์ไม่ล้นช่อง ${size.width}`);
+        assert.ok(await page.$eval('.cl-poshead', e => e.offsetHeight < 26), 'สวิตช์อยู่บรรทัดเดียวกับหัวช่อง');
+        if (process.env.SHOT) { await page.locator('[data-cl=approve]').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOT}-ap-${size.width}.png` }); }
+        assert.deepEqual(problems.filter(p => p.startsWith('pageerror')), []);
+        await context.close();
+    }
+});
