@@ -7,15 +7,14 @@
     // ข้อความตายตัวบนหน้ากระดาษ (ผู้ใช้พิมพ์แก้เองไม่ได้) แยกตามภาษา · ฉบับอังกฤษใช้ปี ค.ศ. เสมอ
     const TEXT = {
         th: { title: 'บันทึกข้อความ', dept: 'ส่วนงาน', date: 'วันที่', subject: 'เรื่อง', to: 'เรียน', missing: '[ยังไม่ระบุ]', regards: 'ด้วยความเคารพ', sign: 'ลงชื่อ', sigAlt: 'ลายเซ็น', proposer: 'ชื่อผู้เสนอเรื่อง', unit: 'ส่วนงาน',
-            box: 'สำหรับผู้บริหารพิจารณา', yes: 'อนุมัติ', no: 'ไม่อนุมัติ', position: 'ตำแหน่ง', signDots: 36, boxDots: 52 },
+            position: 'ตำแหน่ง', signDots: 36, boxDots: 52 },
         en: { title: 'MEMORANDUM', dept: 'Department:', date: 'Date:', subject: 'Subject:', to: 'To:', missing: '[Not specified]', regards: 'Respectfully yours,', sign: 'Signature', sigAlt: 'Signature', proposer: 'Name of Proposer', unit: 'Department',
-            box: 'For Executive Consideration', yes: 'Approved', no: 'Not Approved', position: 'Position:', signDots: 30, boxDots: 42 }
+            position: 'Position:', signDots: 30, boxDots: 42 }
     };
     const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const isEn = v => v.lang === 'en';
-    // ค่าเริ่มต้นภาษาไทยที่ยังไม่ถูกแก้ → ใช้คำอังกฤษแทน · ข้อความที่พิมพ์เองคงตามที่พิมพ์
-    const EN_DEFAULTS = { 'แผนก GA': 'GA Department', 'ผู้บริหาร': 'Executive Management' };
-    const auto = (text, en) => (en && Object.hasOwn(EN_DEFAULTS, text) ? EN_DEFAULTS[text] : text);
+    const aud = window.MemoAudience;
+    const auto = aud.translate;   // ค่าเริ่มต้นภาษาไทยที่ยังไม่ถูกแก้ → อังกฤษ · ข้อความที่พิมพ์เองคงตามที่พิมพ์
     const CLOSING_EN = 'Please be informed and kindly consider approving the above-mentioned action at your earliest convenience.';
     const today = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
     const DEFAULT_CLOSING = 'จึงเรียนมาเพื่อโปรดทราบและพิจารณาอนุมัติการดำเนินการดังกล่าวโดยเร็ว';
@@ -34,10 +33,12 @@
         ['name', 'ชื่อผู้เสนอเรื่อง', 'text', 'เช่น คัง อภิวัฒน์'],
         ['ownerDept', 'ส่วนงานผู้เสนอ', 'text', 'เช่น แผนก GA'],
         ['signature', 'ลายเซ็นผู้เสนอ (อัปโหลดรูป)', 'file', ''],
+        ['audience', 'กล่องพิจารณา สำหรับใคร', 'audience', ''],
+        ['audienceOther', 'ระบุชื่อฝ่าย/บุคคล', 'text', 'เช่น แผนกกฎหมาย'],
         ['reviewerName', 'ชื่อผู้พิจารณา (เว้นว่าง = เส้นประให้เซ็น)', 'text', ''],
         ['reviewerPosition', 'ตำแหน่งผู้พิจารณา', 'text', 'ผู้บริหาร']
     ];
-    const WIDE = new Set(['subject', 'to', 'intro', 'body', 'closing', 'signature']);
+    const WIDE = new Set(['audience', 'audienceOther', 'subject', 'to', 'intro', 'body', 'closing', 'signature']);
     const lines = t => String(t || '').split(/\r?\n/).map(x => x.replace(/\s+$/, '')).filter(x => x.trim());
     const paras = t => String(t || '').split(/\r?\n\s*\r?\n/).map(x => x.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join('\n')).filter(Boolean);
     const val = (v, k) => String(v[k] || '').trim();
@@ -47,7 +48,7 @@
     function build(v) {
         const b = [], en = isEn(v), t = TEXT[en ? 'en' : 'th'];
         b.push({ t: 'title', text: t.title });
-        b.push({ t: 'kv', missing: t.missing, rows: [[t.dept, auto(val(v, 'dept'), en)], [t.date, fmtDate(val(v, 'date'), v.era, en)], [t.subject, val(v, 'subject')], [t.to, auto(val(v, 'to'), en)]] });
+        b.push({ t: 'kv', missing: t.missing, rows: [[t.dept, auto(val(v, 'dept'), en)], [t.date, fmtDate(val(v, 'date'), v.era, en)], [t.subject, val(v, 'subject')], [t.to, auto(aud.recipient(v), en)]] });
         for (const p of paras(v.intro)) b.push({ t: 'p', text: p });
         for (const s of v.sections || []) {   // แต่ละหัวข้อย่อย + รายการย่อยของหัวข้อนั้น (หัวข้อที่ว่างทั้งคู่จะข้าม)
             const title = String(s.title || '').trim(), items = lines(s.items);
@@ -55,26 +56,26 @@
             if (items.length) b.push({ t: 'steps', items });
         }
         for (const p of paras(v.body)) b.push({ t: 'p', text: p });
-        const closing = val(v, 'closing') || DEFAULT_CLOSING, position = val(v, 'reviewerPosition') || 'ผู้บริหาร';
+        const closing = val(v, 'closing') || DEFAULT_CLOSING;
         b.push({ t: 'p', text: en && closing === DEFAULT_CLOSING ? CLOSING_EN : closing });
-        b.push({ t: 'sign', L: t, name: val(v, 'name'), dept: auto(val(v, 'ownerDept'), en), img: v.signature || '', reviewerName: val(v, 'reviewerName'), reviewerPosition: en && position === 'ผู้บริหาร' ? 'Executive' : position });
+        b.push({ t: 'sign', L: t, name: val(v, 'name'), dept: auto(val(v, 'ownerDept'), en), img: v.signature || '', reviewerName: val(v, 'reviewerName'), reviewerPosition: aud.position(v, en), box: aud.box(v, en) });
         return b;
     }
     const signHtml = ({ L, ...x }) => `<div class="cl-signrow">
         <div class="cl-sign-l"><p>${L.regards}</p>
             <div class="cl-sigbox">${x.img ? `<img src="${esc(x.img)}" alt="${L.sigAlt}">` : ''}<p class="cl-sigline">${L.sign}${dots(L.signDots)}</p></div>
             <p><b>(${esc(x.name) || `<span class="cl-ph">${L.proposer}</span>`})</b></p><p>${esc(x.dept) || `<span class="cl-ph">${L.unit}</span>`}</p></div>
-        <div class="cl-sign-r"><p class="cl-boxh"><b>${L.box}</b></p>
-            <p class="cl-ck"><span>☐ ${L.yes}</span><span>☐ ${L.no}</span></p>
+        <div class="cl-sign-r"><p class="cl-boxh"><b>${esc(x.box.title)}</b></p>
+            <p class="cl-ck"><span>☐ ${x.box.yes}</span><span>☐ ${x.box.no}</span></p>
             <p class="cl-bl">${L.sign} ${dots(L.boxDots)}</p><p>(${x.reviewerName ? esc(x.reviewerName) : dots(52)})</p>
-            <p>${L.position} ${esc(x.reviewerPosition)}</p><p>${L.date} ${dots(12)} / ${dots(12)} / ${dots(12)}</p></div></div>`;
+            <p class="cl-pos">${L.position} ${esc(x.reviewerPosition)}</p><p>${L.date} ${dots(12)} / ${dots(12)} / ${dots(12)}</p></div></div>`;
     const html = blocks => blocks.map(x => x.t === 'title' ? `<h1 class="cl-title">${esc(x.text)}</h1>`
         : x.t === 'kv' ? `<div class="cl-kv">${x.rows.map(([k, t]) => `<p><b>${esc(k)}</b> ${esc(t) || `<span class="cl-ph">${x.missing}</span>`}</p>`).join('')}</div>`
         : x.t === 'h' ? `<p class="cl-h"><b>${esc(x.text)}</b></p>`
         : x.t === 'steps' ? `<div class="cl-steps">${x.items.map(i => `<p>${esc(i)}</p>`).join('')}</div>`
         : x.t === 'sign' ? signHtml(x)
         : `<p class="cl-p">${esc(x.text)}</p>`).join('');
-    const plainSign = ({ L, ...x }) => `${L.regards}\n${L.sign}.................................\n(${x.name || ''})\n${x.dept || ''}\n\n${L.box}\n☐ ${L.yes}   ☐ ${L.no}\n${L.sign} ....................  (${x.reviewerName || '....................'})\n${L.position} ${x.reviewerPosition}\n${L.date} ....... / ....... / .......`;
+    const plainSign = ({ L, ...x }) => `${L.regards}\n${L.sign}.................................\n(${x.name || ''})\n${x.dept || ''}\n\n${x.box.title}\n☐ ${x.box.yes}   ☐ ${x.box.no}\n${L.sign} ....................  (${x.reviewerName || '....................'})\n${L.position} ${x.reviewerPosition}\n${L.date} ....... / ....... / .......`;
     const plain = blocks => blocks.map(x => x.t === 'title' ? x.text : x.t === 'kv' ? x.rows.map(([k, t]) => `${k} ${t}`).join('\n')
         : x.t === 'h' ? x.text : x.t === 'steps' ? x.items.map(i => '    ' + i).join('\n')
         : x.t === 'sign' ? plainSign(x)
@@ -98,6 +99,7 @@
 .cl-paper .cl-sigline { margin: 0; white-space: nowrap; }
 .cl-paper .cl-sign-r { border: 1px solid #000; padding: 8pt 10pt; text-align: center; font-size: calc(var(--fs, 15pt) * 0.87); }
 .cl-paper .cl-sign-r p { margin: 0 0 4pt; white-space: nowrap; overflow: hidden; }
+.cl-paper .cl-sign-r .cl-pos { white-space: normal; overflow-wrap: anywhere; }
 .cl-paper .cl-boxh { margin-bottom: 6pt !important; white-space: normal !important; }
 .cl-paper .cl-ck { display: flex; flex-wrap: wrap; justify-content: center; gap: 28pt; margin-bottom: 10pt !important; }
 .cl-paper .cl-ph { color: #98a2b3; }
@@ -115,6 +117,7 @@
 .cl-form label.is-wide { grid-column: 1 / -1; }
 .cl-form input, .cl-form textarea, .cl-form select { font: inherit; font-weight: 400; padding: 8px 10px; border: 1px solid #d0d5dd; border-radius: 8px; width: 100%; box-sizing: border-box; }
 .cl-form textarea { min-height: 76px; resize: vertical; }
+.cl-form label[hidden] { display: none; }
 .cl-lang { display: grid; gap: 4px; align-content: start; font-size: 12.5px; font-weight: 600; color: #475467; }
 .cl-form .cl-thai { grid-column: 1 / -1; margin: 0; }
 .cl-switch { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 37px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; color: #98a2b3; white-space: nowrap; }
@@ -184,6 +187,7 @@
         dlg.querySelector('.cl-switch').setAttribute('aria-checked', String(en));
         era.value = en ? 'ad' : (state.v.era || 'be');   // ไม่เขียนทับ state.v.era — สลับกลับไทยได้ค่าเดิม
         era.disabled = en;
+        dlg.querySelector('[name=audienceOther]').closest('label').hidden = aud.key(state.v) !== 'other';
     };
     const refresh = () => {
         syncLang();
@@ -192,7 +196,7 @@
         dlg.querySelector('.cl-thai').hidden = !(isEn(state.v) && /[\u0E00-\u0E7F]/.test(dlg.querySelector('.cl-paper').textContent));
         fit();
     };
-    const fill = () => { dlg.querySelectorAll('.cl-form [name]').forEach(el => { if (el.type !== 'file') el.value = state.v[el.name] || ''; }); renderSecs(); };
+    const fill = () => { dlg.querySelectorAll('.cl-form [name]').forEach(el => { if (el.type !== 'file') el.value = state.v[el.name] || (el.name === 'audience' ? 'exec' : ''); }); renderSecs(); };
 
     function printable() {
         const w = window.open('', '_blank');
@@ -227,6 +231,7 @@
             dlg.className = 'cl-dialog';
             const field = ([k, label, type, ph]) => type === 'sections' ? '<div class="cl-secs is-wide"></div>' : type === 'lang' ? `<div class="cl-lang"><span>${esc(label)}</span><button type="button" class="cl-switch" role="switch" aria-checked="false" aria-label="ฉบับภาษาอังกฤษ" data-cl="lang"><span class="cl-th">ไทย</span><i aria-hidden="true"></i><span class="cl-en">English</span></button></div><p class="cl-warn cl-thai" role="status" hidden>⚠ ฉบับภาษาอังกฤษยังมีข้อความภาษาไทยที่พิมพ์ไว้ — ระบบไม่แปลให้ กรุณาพิมพ์ช่องนั้นเป็นภาษาอังกฤษ</p>` : `<label class="${WIDE.has(k) ? 'is-wide' : ''}">${esc(label)}${
                 type === 'textarea' ? `<textarea name="${k}" placeholder="${esc(ph)}"></textarea>`
+                    : type === 'audience' ? `<select name="${k}">${aud.OPTIONS.map(([o, t]) => `<option value="${o}">${esc(t)}</option>`).join('')}</select>`
                     : type === 'era' ? `<select name="${k}"><option value="be">พ.ศ.</option><option value="ad">ค.ศ.</option></select>`
                         : type === 'file' ? `<span class="cl-file"><input name="${k}" type="file" accept="image/*"><button type="button" data-cl="unsign">เอาลายเซ็นออก</button></span>`
                             : `<input name="${k}" type="${type}" placeholder="${esc(ph)}">`}</label>`;
@@ -240,7 +245,11 @@
             dlg.querySelector('.cl-form').addEventListener('input', e => {
                 const sec = e.target.dataset.sec && state.v.sections[Number(e.target.closest('.cl-sec')?.dataset.i)];
                 if (sec) { sec[e.target.dataset.sec] = e.target.value; refresh(); return; }
-                if (e.target.name && e.target.type !== 'file') { state.v[e.target.name] = e.target.value; refresh(); }
+                if (e.target.name && e.target.type !== 'file') {
+                    state.v[e.target.name] = e.target.value;
+                    if (e.target.name === 'audience') { aud.apply(state.v); fill(); }
+                    refresh();
+                }
             });
             dlg.querySelector('.cl-form').addEventListener('change', async e => {
                 if (e.target.name !== 'signature' || !e.target.files[0]) return;

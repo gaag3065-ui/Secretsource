@@ -54,3 +54,45 @@ test('บันทึกข้อความ: สลับฉบับอัง
         await context.close();
     }
 });
+
+test('บันทึกข้อความ: เลือกว่ากล่องพิจารณาสำหรับใคร', { skip }, async t => {
+    const { server, origin } = await startStaticServer();
+    const browser = await chromium.launch({ executablePath: EDGE });
+    t.after(async () => { await browser.close(); server.close(); });
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 800, mobile: true }]) {
+        const { context, page, problems } = await newSession(browser, size);
+        await mockApi(context, origin, { as: 'ADMIN', extra: EXTRA });
+        await page.goto(`${origin}/ga-work.html`); await page.click('#gwClarification'); await page.waitForSelector('.cl-dialog[open] .cl-sec');
+        const box = () => page.innerText('.cl-sign-r');
+        assert.ok((await box()).includes('สำหรับผู้บริหารพิจารณา'));
+        assert.equal(await page.isVisible('[name=audienceOther]'), false);
+        await page.selectOption('[name=audience]', 'other');
+        await page.fill('[name=audienceOther]', 'ฝ่ายจัดซื้อ');
+        assert.ok((await page.innerText('.cl-paper')).includes('เรียน ฝ่ายจัดซื้อ'), 'เรียน ตามชื่อที่ระบุเอง');
+        await page.selectOption('[name=audience]', 'exec');
+        await page.fill('[name=reviewerPosition]', 'เจ้าของบ้าน');
+        assert.ok((await box()).includes('ตำแหน่ง เจ้าของบ้าน'), 'ตำแหน่งที่พิมพ์เองไม่ถูกทับ');
+        await page.fill('[name=reviewerPosition]', '');
+        await page.selectOption('[name=audience]', 'acc');
+        assert.ok((await box()).includes('สำหรับแผนกบัญชีพิจารณา') && (await box()).includes('ตำแหน่ง แผนกบัญชี'));
+        assert.equal(await page.inputValue('[name=to]'), 'แผนกบัญชี');
+        await page.selectOption('[name=audience]', 'landlord');
+        assert.ok((await box()).includes('ไม่ยินยอม'));
+        await page.click('.cl-switch');
+        for (const w of ['For Landlord Consideration', 'Agreed', 'Not Agreed', 'Position: Landlord']) assert.ok((await box()).includes(w), w);
+        assert.ok((await page.innerText('.cl-paper')).includes('To: Landlord'));
+        await page.click('.cl-switch');
+        await page.fill('[name=to]', 'คุณสมชาย'); await page.fill('[name=reviewerPosition]', 'ผู้จัดการ');
+        await page.selectOption('[name=audience]', 'other');
+        await page.fill('[name=audienceOther]', 'แผนกกฎหมาย');
+        assert.ok((await box()).includes('สำหรับแผนกกฎหมายพิจารณา') && (await box()).includes('ตำแหน่ง ผู้จัดการ'), 'ตำแหน่งที่พิมพ์เองไม่ถูกทับ');
+        assert.equal(await page.inputValue('[name=to]'), 'คุณสมชาย', 'เรียน ที่พิมพ์เองไม่ถูกทับ');
+        await page.fill('[name=reviewerPosition]', '');
+        assert.ok((await box()).includes('ตำแหน่ง แผนกกฎหมาย'));
+        await page.goto(`${origin}/ga-work.html`); await page.click('#gwClarification'); await page.waitForSelector('.cl-dialog[open] .cl-sec');
+        assert.equal(await page.inputValue('[name=audience]'), 'other', 'จำค่าที่เลือก');
+        assert.ok(await page.$eval('.cl-form', f => f.scrollWidth - f.clientWidth) <= 1);
+        assert.deepEqual(problems.filter(p => p.startsWith('pageerror')), []);
+        await context.close();
+    }
+});
