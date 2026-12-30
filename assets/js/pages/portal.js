@@ -44,7 +44,7 @@ const services = [
                 route: 'monitoring',
                 title: 'Monitoring',
                 icon: 'message',
-                page: 'monitoring.html?v=20261025-1'
+                page: 'monitoring.html?v=20261230-observer'
             },
             {
                 route: 'ga-work',
@@ -103,7 +103,7 @@ const services = [
                 // หัวหน้าเป็นภาพรวมจาก Google Sheet (เดิมเป็นเมนู "ภาพรวมที่พัก (Google Sheet)" แยก)
                 title: 'จัดการห้องพักพนักงาน',
                 icon: 'building',
-                page: 'accommodation.html?v=20261230-earlyerr'
+                page: 'accommodation.html?v=20261230-observer'
             },
             {
                 // แบบตรวจรับห้องพัก + รายงานรูปภาพ → PDF (ย้ายมาจากระบบในเครื่อง "ตรวจสอบที่พัก")
@@ -362,7 +362,9 @@ if (basePage === 'fitness-admin.html') {
 }
 
 if (basePage === 'room-inspection.html') {
-    return permissions.ManageAccommodation === true;
+    // หน้าตรวจรับเป็นหน้ากรอกข้อมูล ผู้สังเกตการณ์ (ดูอย่างเดียว) ไม่ต้องเห็น
+    return permissions.ManageAccommodation === true
+        && String(sessionUser.role || '').trim().toUpperCase() !== 'OBSERVER';
 }
 
 if (basePage === 'assets.html') {

@@ -301,7 +301,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 state.unreadMarkerId = inbound[Math.max(0, inbound.length - data.conversation.unreadCount)]?.id || null;
             }
             renderConversation(data.conversation, data.messages || [], { preserveScroll: !switching, notes: data.notes || [] });
-            if (data.conversation.unreadCount) await request(`/api/line-oa/conversations/${encodeURIComponent(id)}/read`, { method: 'POST', body: JSON.stringify({ channelId }) });
+            if (data.conversation.unreadCount) await request(`/api/line-oa/conversations/${encodeURIComponent(id)}/read`, { method: 'POST', body: JSON.stringify({ channelId }) })
+                // ผู้สังเกตการณ์ทำเครื่องหมาย "อ่านแล้ว" ไม่ได้ — ไม่ต้องขึ้นข้อผิดพลาดตอนเปิดดูแชต
+                .catch(error => { if (!/ผู้สังเกตการณ์/.test(error.message)) throw error; });
         } catch (error) { notify(error.message, true); }
     }
     const reloadActive = () => state.activeConversation && openConversation(state.activeConversation.id, state.activeConversation.channelId);

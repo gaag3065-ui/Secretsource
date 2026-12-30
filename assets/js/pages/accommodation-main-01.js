@@ -113,6 +113,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             window.location.replace('portal.html');
             return;
         }
+
+        // ผู้สังเกตการณ์ดูอย่างเดียว: ไม่แสดงทางเข้าหน้ากรอกข้อมูลตรวจรับ
+        if (role === 'OBSERVER') {
+            ['asCreate', 'syncAccommodationButton'].forEach(id => {
+                const button = document.getElementById(id);
+                if (button) button.style.display = 'none';
+            });
+        }
     } catch (error) {
         console.error(
             'Accommodation permission error:',
