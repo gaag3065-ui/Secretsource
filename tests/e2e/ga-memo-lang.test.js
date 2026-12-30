@@ -1,0 +1,56 @@
+// บันทึกข้อความ: สวิตช์ฉบับภาษาอังกฤษ — ข้อความตายตัวเป็นอังกฤษทั้งหมด ข้อความที่พิมพ์เองคงเดิม · ข้อมูลทั้งหมดเป็นข้อมูลจำลอง
+const test = require('node:test'), assert = require('node:assert/strict');
+const { chromium, startStaticServer, mockApi, newSession, edgePath } = require('./helpers');
+
+const EDGE = edgePath();
+const skip = EDGE ? false : 'ไม่พบ Microsoft Edge (ตั้ง EDGE_PATH ได้) — ข้ามการทดสอบรันจริง';
+const EXTRA = { '/api/staff/projects': { success: true, projects: [], stepTypes: { general: 'ทั่วไป' }, stepStatus: { todo: 'รอ' } }, '/api/staff/ga-work': { success: true, staff: [], sections: [] } };
+const THAI = /[\u0E00-\u0E7F]/;
+
+test('บันทึกข้อความ: สลับฉบับอังกฤษ/ไทย จำค่าได้ และไม่ล้นจอ', { skip }, async t => {
+    const { server, origin } = await startStaticServer();
+    const browser = await chromium.launch({ executablePath: EDGE });
+    t.after(async () => { await browser.close(); server.close(); });
+    for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 800, mobile: true }]) {
+        const { context, page, problems } = await newSession(browser, size);
+        await mockApi(context, origin, { as: 'ADMIN', extra: EXTRA });
+        const open = async () => { await page.goto(`${origin}/ga-work.html`); await page.click('#gwClarification'); await page.waitForSelector('.cl-dialog[open] .cl-sec'); };
+        const paper = () => page.innerText('.cl-paper');
+        await open();
+        assert.equal(await page.getAttribute('.cl-switch', 'aria-checked'), 'false', 'เริ่มต้นเป็นภาษาไทย');
+        await page.fill('[name=date]', '2026-12-30');
+        await page.click('.cl-switch');
+        const en = await paper();
+        for (const w of ['MEMORANDUM', 'Department:', 'GA Department', '30 December 2026', 'Subject:', '[Not specified]', 'Executive Management', 'Respectfully yours,', 'Signature', 'Name of Proposer', 'For Executive Consideration', 'Not Approved', 'Position: Executive', 'kindly consider approving']) assert.ok(en.includes(w), `${w} (${size.width})`);
+        assert.ok(!THAI.test(en), `ฉบับอังกฤษต้องไม่มีอักษรไทยตายตัว: ${en}`);
+        assert.equal(await page.isDisabled('[name=era]'), true);
+        assert.equal(await page.inputValue('[name=era]'), 'ad');
+        assert.equal(await page.isVisible('.cl-thai'), false);
+        await page.fill('[name=subject]', 'ข้อความไทยที่พิมพ์เอง');
+        assert.equal(await page.isVisible('.cl-thai'), true, 'เตือนเมื่อยังมีข้อความไทย');
+        await page.click('.cl-switch'); await page.click('.cl-switch');
+        assert.ok(await page.$eval('.cl-thai', e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'คำเตือนอยู่ในจอใกล้สวิตช์');
+        for (let i = 0; i < 20; i++) await page.click('[data-cl=fsup]');   // ขนาดใหญ่สุด กล่องผู้บริหารต้องไม่ถูกตัด
+        assert.deepEqual(await page.$$eval('.cl-sign-r p', ps => ps.filter(p => p.scrollWidth > p.clientWidth + 1).map(p => p.textContent)), [], 'ข้อความในกล่องไม่ถูกตัด');
+        for (let i = 0; i < 14; i++) await page.click('[data-cl=fsdown]');
+        await page.fill('[name=subject]', 'Request for approval');
+        await page.fill('[name=closing]', 'Kindly approve.');
+        assert.ok((await paper()).includes('Kindly approve.'), 'ประโยคที่พิมพ์เองไม่ถูกแทน');
+        await open();   // เปิดใหม่ต้องจำภาษาไว้
+        assert.equal(await page.getAttribute('.cl-switch', 'aria-checked'), 'true');
+        page.once('dialog', d => d.accept());
+        await page.click('[data-cl=clear]');
+        assert.equal(await page.getAttribute('.cl-switch', 'aria-checked'), 'true', 'ล้างฟอร์มไม่เปลี่ยนภาษา');
+        await page.click('.cl-switch');
+        const th = await paper();
+        assert.ok(th.includes('บันทึกข้อความ') && th.includes('ด้วยความเคารพ'));
+        assert.equal(await page.isDisabled('[name=era]'), false);
+        assert.equal(await page.inputValue('[name=era]'), 'be', 'กลับมาใช้ปีเดิมที่เลือกไว้');
+        assert.ok(await page.$eval('.cl-form', f => f.scrollWidth - f.clientWidth) <= 1, `ฟอร์มไม่ล้น ${size.width}`);
+        await page.click('.cl-switch');
+        if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${size.width}.png` });
+        await page.click('.cl-switch');
+        assert.deepEqual(problems.filter(p => p.startsWith('pageerror')), []);
+        await context.close();
+    }
+});

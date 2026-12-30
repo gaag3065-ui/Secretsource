@@ -3,7 +3,20 @@
 (() => {
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-    const fmtDate = (iso, era) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${Number(m[1]) + (era === 'ad' ? 0 : 543)}` : ''; };
+    const fmtDate = (iso, era, en) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${Number(m[3])} ${(en ? MONTHS_EN : MONTHS)[Number(m[2]) - 1]} ${Number(m[1]) + (en || era === 'ad' ? 0 : 543)}` : ''; };
+    // ข้อความตายตัวบนหน้ากระดาษ (ผู้ใช้พิมพ์แก้เองไม่ได้) แยกตามภาษา · ฉบับอังกฤษใช้ปี ค.ศ. เสมอ
+    const TEXT = {
+        th: { title: 'บันทึกข้อความ', dept: 'ส่วนงาน', date: 'วันที่', subject: 'เรื่อง', to: 'เรียน', missing: '[ยังไม่ระบุ]', regards: 'ด้วยความเคารพ', sign: 'ลงชื่อ', sigAlt: 'ลายเซ็น', proposer: 'ชื่อผู้เสนอเรื่อง', unit: 'ส่วนงาน',
+            box: 'สำหรับผู้บริหารพิจารณา', yes: 'อนุมัติ', no: 'ไม่อนุมัติ', position: 'ตำแหน่ง', signDots: 36, boxDots: 52 },
+        en: { title: 'MEMORANDUM', dept: 'Department:', date: 'Date:', subject: 'Subject:', to: 'To:', missing: '[Not specified]', regards: 'Respectfully yours,', sign: 'Signature', sigAlt: 'Signature', proposer: 'Name of Proposer', unit: 'Department',
+            box: 'For Executive Consideration', yes: 'Approved', no: 'Not Approved', position: 'Position:', signDots: 30, boxDots: 42 }
+    };
+    const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const isEn = v => v.lang === 'en';
+    // ค่าเริ่มต้นภาษาไทยที่ยังไม่ถูกแก้ → ใช้คำอังกฤษแทน · ข้อความที่พิมพ์เองคงตามที่พิมพ์
+    const EN_DEFAULTS = { 'แผนก GA': 'GA Department', 'ผู้บริหาร': 'Executive Management' };
+    const auto = (text, en) => (en && Object.hasOwn(EN_DEFAULTS, text) ? EN_DEFAULTS[text] : text);
+    const CLOSING_EN = 'Please be informed and kindly consider approving the above-mentioned action at your earliest convenience.';
     const today = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
     const DEFAULT_CLOSING = 'จึงเรียนมาเพื่อโปรดทราบและพิจารณาอนุมัติการดำเนินการดังกล่าวโดยเร็ว';
     // [ชื่อช่อง, ป้าย, ชนิด, ข้อความตัวอย่าง]
@@ -11,6 +24,7 @@
         ['dept', 'ส่วนงาน', 'text', 'เช่น แผนก GA'],
         ['date', 'วันที่', 'date', ''],
         ['era', 'ปีที่แสดง', 'era', ''],
+        ['lang', 'ภาษาของหนังสือ', 'lang', ''],
         ['subject', 'เรื่อง', 'text', 'เช่น ชี้แจงและขออนุมัติใช้เงินค่าเช่าเป็นการชั่วคราว'],
         ['to', 'เรียน', 'text', 'เช่น ผู้บริหาร'],
         ['intro', 'ย่อหน้าเกริ่นนำ', 'textarea', 'ข้อความเกริ่นนำ (กด Enter = ขึ้นบรรทัดใหม่ · เว้น 1 บรรทัด = ย่อหน้าใหม่)'],
@@ -31,9 +45,9 @@
 
     // ข้อมูล → บล็อกของบันทึกข้อความ (ใช้ทั้งตัวอย่าง พิมพ์ และคัดลอก)
     function build(v) {
-        const b = [];
-        b.push({ t: 'title', text: 'บันทึกข้อความ' });
-        b.push({ t: 'kv', rows: [['ส่วนงาน', val(v, 'dept')], ['วันที่', fmtDate(val(v, 'date'), v.era)], ['เรื่อง', val(v, 'subject')], ['เรียน', val(v, 'to')]] });
+        const b = [], en = isEn(v), t = TEXT[en ? 'en' : 'th'];
+        b.push({ t: 'title', text: t.title });
+        b.push({ t: 'kv', missing: t.missing, rows: [[t.dept, auto(val(v, 'dept'), en)], [t.date, fmtDate(val(v, 'date'), v.era, en)], [t.subject, val(v, 'subject')], [t.to, auto(val(v, 'to'), en)]] });
         for (const p of paras(v.intro)) b.push({ t: 'p', text: p });
         for (const s of v.sections || []) {   // แต่ละหัวข้อย่อย + รายการย่อยของหัวข้อนั้น (หัวข้อที่ว่างทั้งคู่จะข้าม)
             const title = String(s.title || '').trim(), items = lines(s.items);
@@ -41,27 +55,29 @@
             if (items.length) b.push({ t: 'steps', items });
         }
         for (const p of paras(v.body)) b.push({ t: 'p', text: p });
-        b.push({ t: 'p', text: val(v, 'closing') || DEFAULT_CLOSING });
-        b.push({ t: 'sign', name: val(v, 'name'), dept: val(v, 'ownerDept'), img: v.signature || '', reviewerName: val(v, 'reviewerName'), reviewerPosition: val(v, 'reviewerPosition') || 'ผู้บริหาร' });
+        const closing = val(v, 'closing') || DEFAULT_CLOSING, position = val(v, 'reviewerPosition') || 'ผู้บริหาร';
+        b.push({ t: 'p', text: en && closing === DEFAULT_CLOSING ? CLOSING_EN : closing });
+        b.push({ t: 'sign', L: t, name: val(v, 'name'), dept: auto(val(v, 'ownerDept'), en), img: v.signature || '', reviewerName: val(v, 'reviewerName'), reviewerPosition: en && position === 'ผู้บริหาร' ? 'Executive' : position });
         return b;
     }
-    const signHtml = x => `<div class="cl-signrow">
-        <div class="cl-sign-l"><p>ด้วยความเคารพ</p>
-            <div class="cl-sigbox">${x.img ? `<img src="${esc(x.img)}" alt="ลายเซ็น">` : ''}<p class="cl-sigline">ลงชื่อ${dots(36)}</p></div>
-            <p><b>(${esc(x.name) || '<span class="cl-ph">ชื่อผู้เสนอเรื่อง</span>'})</b></p><p>${esc(x.dept) || '<span class="cl-ph">ส่วนงาน</span>'}</p></div>
-        <div class="cl-sign-r"><p class="cl-boxh"><b>สำหรับผู้บริหารพิจารณา</b></p>
-            <p class="cl-ck"><span>☐ อนุมัติ</span><span>☐ ไม่อนุมัติ</span></p>
-            <p class="cl-bl">ลงชื่อ ${dots(52)}</p><p>(${x.reviewerName ? esc(x.reviewerName) : dots(52)})</p>
-            <p>ตำแหน่ง ${esc(x.reviewerPosition)}</p><p>วันที่ ${dots(12)} / ${dots(12)} / ${dots(12)}</p></div></div>`;
+    const signHtml = ({ L, ...x }) => `<div class="cl-signrow">
+        <div class="cl-sign-l"><p>${L.regards}</p>
+            <div class="cl-sigbox">${x.img ? `<img src="${esc(x.img)}" alt="${L.sigAlt}">` : ''}<p class="cl-sigline">${L.sign}${dots(L.signDots)}</p></div>
+            <p><b>(${esc(x.name) || `<span class="cl-ph">${L.proposer}</span>`})</b></p><p>${esc(x.dept) || `<span class="cl-ph">${L.unit}</span>`}</p></div>
+        <div class="cl-sign-r"><p class="cl-boxh"><b>${L.box}</b></p>
+            <p class="cl-ck"><span>☐ ${L.yes}</span><span>☐ ${L.no}</span></p>
+            <p class="cl-bl">${L.sign} ${dots(L.boxDots)}</p><p>(${x.reviewerName ? esc(x.reviewerName) : dots(52)})</p>
+            <p>${L.position} ${esc(x.reviewerPosition)}</p><p>${L.date} ${dots(12)} / ${dots(12)} / ${dots(12)}</p></div></div>`;
     const html = blocks => blocks.map(x => x.t === 'title' ? `<h1 class="cl-title">${esc(x.text)}</h1>`
-        : x.t === 'kv' ? `<div class="cl-kv">${x.rows.map(([k, t]) => `<p><b>${esc(k)}</b> ${esc(t) || '<span class="cl-ph">[ยังไม่ระบุ]</span>'}</p>`).join('')}</div>`
+        : x.t === 'kv' ? `<div class="cl-kv">${x.rows.map(([k, t]) => `<p><b>${esc(k)}</b> ${esc(t) || `<span class="cl-ph">${x.missing}</span>`}</p>`).join('')}</div>`
         : x.t === 'h' ? `<p class="cl-h"><b>${esc(x.text)}</b></p>`
         : x.t === 'steps' ? `<div class="cl-steps">${x.items.map(i => `<p>${esc(i)}</p>`).join('')}</div>`
         : x.t === 'sign' ? signHtml(x)
         : `<p class="cl-p">${esc(x.text)}</p>`).join('');
+    const plainSign = ({ L, ...x }) => `${L.regards}\n${L.sign}.................................\n(${x.name || ''})\n${x.dept || ''}\n\n${L.box}\n☐ ${L.yes}   ☐ ${L.no}\n${L.sign} ....................  (${x.reviewerName || '....................'})\n${L.position} ${x.reviewerPosition}\n${L.date} ....... / ....... / .......`;
     const plain = blocks => blocks.map(x => x.t === 'title' ? x.text : x.t === 'kv' ? x.rows.map(([k, t]) => `${k} ${t}`).join('\n')
         : x.t === 'h' ? x.text : x.t === 'steps' ? x.items.map(i => '    ' + i).join('\n')
-        : x.t === 'sign' ? `ด้วยความเคารพ\nลงชื่อ.................................\n(${x.name || ''})\n${x.dept || ''}\n\nสำหรับผู้บริหารพิจารณา\n☐ อนุมัติ   ☐ ไม่อนุมัติ\nลงชื่อ ....................  (${x.reviewerName || '....................'})\nตำแหน่ง ${x.reviewerPosition}\nวันที่ ....... / ....... / .......`
+        : x.t === 'sign' ? plainSign(x)
         : '    ' + x.text).join('\n\n');
 
     // CSS หน้ากระดาษ — ใช้ชุดเดียวกันทั้งตัวอย่างและหน้าพิมพ์ (ตัวอย่าง = ที่จะได้ใน PDF)
@@ -82,8 +98,8 @@
 .cl-paper .cl-sigline { margin: 0; white-space: nowrap; }
 .cl-paper .cl-sign-r { border: 1px solid #000; padding: 8pt 10pt; text-align: center; font-size: calc(var(--fs, 15pt) * 0.87); }
 .cl-paper .cl-sign-r p { margin: 0 0 4pt; white-space: nowrap; overflow: hidden; }
-.cl-paper .cl-boxh { margin-bottom: 6pt !important; }
-.cl-paper .cl-ck { display: flex; justify-content: center; gap: 28pt; margin-bottom: 10pt !important; }
+.cl-paper .cl-boxh { margin-bottom: 6pt !important; white-space: normal !important; }
+.cl-paper .cl-ck { display: flex; flex-wrap: wrap; justify-content: center; gap: 28pt; margin-bottom: 10pt !important; }
 .cl-paper .cl-ph { color: #98a2b3; }
 `;
     const CSS = `
@@ -99,6 +115,14 @@
 .cl-form label.is-wide { grid-column: 1 / -1; }
 .cl-form input, .cl-form textarea, .cl-form select { font: inherit; font-weight: 400; padding: 8px 10px; border: 1px solid #d0d5dd; border-radius: 8px; width: 100%; box-sizing: border-box; }
 .cl-form textarea { min-height: 76px; resize: vertical; }
+.cl-lang { display: grid; gap: 4px; align-content: start; font-size: 12.5px; font-weight: 600; color: #475467; }
+.cl-form .cl-thai { grid-column: 1 / -1; margin: 0; }
+.cl-switch { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 37px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; cursor: pointer; font: inherit; color: #98a2b3; white-space: nowrap; }
+.cl-switch i { display: flex; width: 40px; padding: 2px; border-radius: 99px; background: #d0d5dd; transition: background .15s; }
+.cl-switch i::before { content: ''; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.cl-switch[aria-checked=false] .cl-th, .cl-switch[aria-checked=true] .cl-en { color: #101828; font-weight: 700; }
+.cl-switch[aria-checked=true] i { background: #4f46e5; }
+.cl-switch[aria-checked=true] i::before { transform: translateX(22px); }
 .cl-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cl-actions button { border: 1px solid #d0d5dd; background: #fff; border-radius: 10px; padding: 8px 14px; cursor: pointer; font: inherit; }
 .cl-actions .is-primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
@@ -153,11 +177,19 @@
         dlg.querySelector('.cl-fsval').textContent = fsOf(state.v) + ' pt';
         paper.style.transform = `scale(${k})`;
         fitBox.style.height = Math.ceil(paper.offsetHeight * k) + 'px';
-        dlg.querySelector('.cl-warn').hidden = paper.offsetHeight <= (297 / 25.4 * 96) + 2;   // ยาวเกิน 1 หน้า A4
+        dlg.querySelector('.cl-long').hidden = paper.offsetHeight <= (297 / 25.4 * 96) + 2;   // ยาวเกิน 1 หน้า A4
     }
+    const syncLang = () => {
+        const en = isEn(state.v), era = dlg.querySelector('[name=era]');
+        dlg.querySelector('.cl-switch').setAttribute('aria-checked', String(en));
+        era.value = en ? 'ad' : (state.v.era || 'be');   // ไม่เขียนทับ state.v.era — สลับกลับไทยได้ค่าเดิม
+        era.disabled = en;
+    };
     const refresh = () => {
+        syncLang();
         dlg.querySelector('.cl-paper').innerHTML = html(build(state.v));
         try { localStorage.setItem(KEY, JSON.stringify(state.v)); } catch { /* เก็บร่างไม่ได้ (เช่น รูปใหญ่) ไม่เป็นไร */ }
+        dlg.querySelector('.cl-thai').hidden = !(isEn(state.v) && /[\u0E00-\u0E7F]/.test(dlg.querySelector('.cl-paper').textContent));
         fit();
     };
     const fill = () => { dlg.querySelectorAll('.cl-form [name]').forEach(el => { if (el.type !== 'file') el.value = state.v[el.name] || ''; }); renderSecs(); };
@@ -165,7 +197,7 @@
     function printable() {
         const w = window.open('', '_blank');
         if (!w) return alert('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — กรุณาอนุญาต pop-up แล้วลองใหม่');
-        w.document.write(`<!doctype html><meta charset="utf-8"><title>บันทึกข้อความ</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap"><style>@page{size:A4;margin:0}html,body{margin:0}${PAPER_CSS}.cl-paper{padding:15mm 18mm;min-height:0}</style><div class="cl-paper" style="--fs:${fsOf(state.v)}pt">${html(build(state.v))}</div>`);
+        w.document.write(`<!doctype html><meta charset="utf-8"><title>${TEXT[isEn(state.v) ? 'en' : 'th'].title}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap"><style>@page{size:A4;margin:0}html,body{margin:0}${PAPER_CSS}.cl-paper{padding:15mm 18mm;min-height:0}</style><div class="cl-paper" style="--fs:${fsOf(state.v)}pt">${html(build(state.v))}</div>`);
         w.document.close();
         w.focus();
         const go = () => w.print();
@@ -193,7 +225,7 @@
             document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap' }));
             dlg = document.createElement('dialog');
             dlg.className = 'cl-dialog';
-            const field = ([k, label, type, ph]) => type === 'sections' ? '<div class="cl-secs is-wide"></div>' : `<label class="${WIDE.has(k) ? 'is-wide' : ''}">${esc(label)}${
+            const field = ([k, label, type, ph]) => type === 'sections' ? '<div class="cl-secs is-wide"></div>' : type === 'lang' ? `<div class="cl-lang"><span>${esc(label)}</span><button type="button" class="cl-switch" role="switch" aria-checked="false" aria-label="ฉบับภาษาอังกฤษ" data-cl="lang"><span class="cl-th">ไทย</span><i aria-hidden="true"></i><span class="cl-en">English</span></button></div><p class="cl-warn cl-thai" role="status" hidden>⚠ ฉบับภาษาอังกฤษยังมีข้อความภาษาไทยที่พิมพ์ไว้ — ระบบไม่แปลให้ กรุณาพิมพ์ช่องนั้นเป็นภาษาอังกฤษ</p>` : `<label class="${WIDE.has(k) ? 'is-wide' : ''}">${esc(label)}${
                 type === 'textarea' ? `<textarea name="${k}" placeholder="${esc(ph)}"></textarea>`
                     : type === 'era' ? `<select name="${k}"><option value="be">พ.ศ.</option><option value="ad">ค.ศ.</option></select>`
                         : type === 'file' ? `<span class="cl-file"><input name="${k}" type="file" accept="image/*"><button type="button" data-cl="unsign">เอาลายเซ็นออก</button></span>`
@@ -203,7 +235,7 @@
                 <div class="cl-body"><form class="cl-form" autocomplete="off">${FIELDS.map(field).join('')}
                     <div class="cl-size"><span>ขนาดตัวอักษร</span><button type="button" data-cl="fsdown" title="ลดขนาด" aria-label="ลดขนาดตัวอักษร">−</button><output class="cl-fsval"></output><button type="button" data-cl="fsup" title="เพิ่มขนาด" aria-label="เพิ่มขนาดตัวอักษร">+</button><button type="button" data-cl="fsfit" title="ลดขนาดอัตโนมัติให้พอดี 1 หน้า">พอดี 1 หน้า</button></div>
                     <div class="cl-actions"><button type="button" class="is-primary" data-cl="print">🖨️ พิมพ์ / บันทึกเป็น PDF</button><button type="button" data-cl="copy">📋 คัดลอกข้อความ</button><button type="button" data-cl="clear">ล้างฟอร์ม</button><span class="cl-msg" role="status"></span></div></form>
-                    <div class="cl-stage"><div class="cl-fit"><div class="cl-paper"></div></div><p class="cl-warn" hidden>⚠ เนื้อหายาวเกิน 1 หน้า A4 — ลดข้อความให้พอดีหนึ่งหน้า</p></div></div></div>`;
+                    <div class="cl-stage"><div class="cl-fit"><div class="cl-paper"></div></div><p class="cl-warn cl-long" hidden>⚠ เนื้อหายาวเกิน 1 หน้า A4 — ลดข้อความให้พอดีหนึ่งหน้า</p></div></div></div>`;
             document.body.append(dlg);
             dlg.querySelector('.cl-form').addEventListener('input', e => {
                 const sec = e.target.dataset.sec && state.v.sections[Number(e.target.closest('.cl-sec')?.dataset.i)];
@@ -220,6 +252,7 @@
                 const act = e.target.closest('[data-cl]')?.dataset.cl;
                 const msg = dlg.querySelector('.cl-msg');
                 if (act === 'print') printable();
+                if (act === 'lang') { state.v.lang = isEn(state.v) ? 'th' : 'en'; refresh(); }
                 if (act === 'fsdown' || act === 'fsup') { state.v.fs = fsOf(state.v) + (act === 'fsup' ? FS.step : -FS.step); refresh(); }
                 if (act === 'fsfit') {   // ลดทีละขั้นจนพอดี 1 หน้า A4
                     const paper = dlg.querySelector('.cl-paper');
@@ -242,7 +275,7 @@
                 if (act === 'copy') {
                     try { await navigator.clipboard.writeText(plain(build(state.v))); msg.textContent = '✓ คัดลอกแล้ว'; } catch { msg.textContent = 'คัดลอกไม่ได้ — ใช้ปุ่มพิมพ์แทน'; }
                 }
-                if (act === 'clear' && confirm('ล้างข้อมูลที่กรอกทั้งหมด?')) { state.v = fresh(); fill(); refresh(); }
+                if (act === 'clear' && confirm('ล้างข้อมูลที่กรอกทั้งหมด?')) { state.v = { ...fresh(), lang: state.v.lang }; fill(); refresh(); }
             });
         }
         fill();
