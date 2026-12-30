@@ -111,6 +111,12 @@ const services = [
                 title: 'ตรวจรับห้องพัก',
                 icon: 'shield',
                 page: 'room-inspection.html?v=20261230-gacenter'
+            },
+            {
+                route: 'building-summary',
+                title: 'สรุปรายตึก',
+                icon: 'building',
+                page: 'building-summary.html?v=20261230-summary'
             }
         ]
     },
@@ -339,6 +345,11 @@ const elements = {
 
     function canAccessPage(page) {
         const basePage = getBasePage(page);
+
+        // หน้าสรุปรายตึกแยก: เฉพาะคนที่ได้สิทธิ์ดูอย่างนั้นอย่างเดียว (คนที่เห็นห้องพักทั้งหมดเปิดจากในหน้าห้องพักอยู่แล้ว)
+        if (basePage === 'building-summary.html') {
+            return !isAdminSession() && permissions.ViewBuildingSummary === true && permissions.ManageAccommodation !== true;
+        }
 
         if (isAdminSession()) {
             return true;

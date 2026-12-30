@@ -7,7 +7,7 @@
     const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const num = v => Number(v || 0).toLocaleString('th-TH', { maximumFractionDigits: 2 });
     const today = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
-    const state = { ro: null, rx: null, cancelled: null, errors: {}, canEdit: false, view: 'main', open: new Set(), loading: false, at: 0, msg: '', msgBad: false, busy: false, changes: 0 };
+    const state = { ro: null, rx: null, cancelled: null, errors: {}, canEdit: false, hrLink: false, view: 'main', open: new Set(), loading: false, at: 0, msg: '', msgBad: false, busy: false, changes: 0 };
 
     async function request(path, options = {}) {
         const response = await window.authFetch(API + path, { cache: 'no-store', ...options, headers: options.body ? { 'Content-Type': 'application/json' } : undefined });
@@ -25,7 +25,11 @@
         results.forEach((r, i) => {
             const k = keys[i];
             if (r.status === 'rejected') { state.errors[k] = r.reason.message; return; }
-            if (k === 'session') state.canEdit = !!(r.value.permissions?.EditAccommodation || r.value.user?.role === 'ADMIN');
+            if (k === 'session') {
+                const admin = r.value.user?.role === 'ADMIN';
+                state.canEdit = !!(r.value.permissions?.EditAccommodation || admin);
+                state.hrLink = !!(r.value.permissions?.ManageAccommodation || admin);   // สิทธิ์สรุปรายตึกอย่างเดียวไม่มีทางเข้าหน้า HR
+            }
             else if (k !== 'cancelled') state[k] = r.value;
             else if (changes === state.changes) state.cancelled = r.value.units || [];   // ยกเลิก/กู้คืนระหว่างโหลด = ผลโหลดเก่ากว่า ไม่เอามาทับ
         });
@@ -45,7 +49,7 @@
     const pendingPerson = e => person(e).replace('</li>', `<small>ลงไว้ว่า: ${esc([e.building, e.floor, e.room].filter(Boolean).join(' · '))}</small></li>`);
     const badge = u => u.status !== 'ทำสัญญาแล้ว' ? ['is-wait', u.status] : u.people.length ? ['is-ok', `มีผู้พัก ${u.people.length} คน`] : u.pending.length ? ['is-wait', 'รอตรวจ'] : ['is-vacant', 'ว่าง'];
     const peopleHtml = u => `${u.people.length ? `<ul class="bs-people">${u.people.map(person).join('')}</ul>` : u.pending.length ? '' : '<p class="bs-none">HR ยังไม่จัดพนักงานลง</p>'}
-        ${u.pending.length ? `<p class="bs-warn">อาจอยู่ห้องนี้ ${u.pending.length} คน — ยูนิตใน DataBase ไม่ตรงกับทะเบียน (แก้ได้ที่ <a href="hr-housing.html" target="_blank" rel="noopener">หน้า HR ที่พักพนักงาน</a>)</p><ul class="bs-people" data-pending>${u.pending.map(pendingPerson).join('')}</ul>` : ''}`;
+        ${u.pending.length ? `<p class="bs-warn">อาจอยู่ห้องนี้ ${u.pending.length} คน — ยูนิตใน DataBase ไม่ตรงกับทะเบียน${state.hrLink ? ' (แก้ได้ที่ <a href="hr-housing.html" target="_blank" rel="noopener">หน้า HR ที่พักพนักงาน</a>)' : ''}</p><ul class="bs-people" data-pending>${u.pending.map(pendingPerson).join('')}</ul>` : ''}`;
     const sumHtml = (bills, total, label) => Object.keys(bills).length && !state.errors.rx && state.rx ? `<div class="bs-sum"><span>${label}</span><b>${num(total)}</b></div>` : '';
     // ตึกที่มียูนิตเดียว: กล่องด้านบนบอกค่าเช่า/บิลครบแล้ว ในรายชื่อจึงเหลือแค่เลขห้องกับพนักงาน · หลายยูนิต: แยกยอดของแต่ละยูนิตให้ดู
     const unitHtml = (u, multi) => `<article class="bs-unit" data-unit="${esc(u.key)}">
