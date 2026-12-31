@@ -10,10 +10,13 @@
   const MIN_DAYS = 15;
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-  const monthDays = () => {
-    const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit' }).format(new Date()).split('-').map(Number);
-    return new Date(Date.UTC(y, m, 0)).getUTCDate();
-  };
+  // รอบที่รับรูปอยู่: เดือนเปลี่ยนตอน 08:00 น. วันที่ 1 เวลาศรีลังกา (ตรงกับหลังบ้าน fitness-period.js)
+  const periodNow = () => new Date(Date.now() + (5.5 - 8) * 3600 * 1000);
+  const monthDays = () => new Date(Date.UTC(periodNow().getUTCFullYear(), periodNow().getUTCMonth() + 1, 0)).getUTCDate();
+  // วันปิดรับของรอบนี้ แสดงให้พนักงานเห็นในหน้าหลัก
+  const deadlineText = () => new Date(Date.UTC(periodNow().getUTCFullYear(), periodNow().getUTCMonth() + 1, 1))
+    .toLocaleDateString('th-TH-u-ca-gregory', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
+  if (!$('dxDeadline')) $('menuCard')?.firstElementChild?.insertAdjacentHTML('afterend', `<p id="dxDeadline" style="margin:0 0 12px;padding:10px 14px;border:1px solid rgba(245,196,90,.6);border-radius:12px;background:rgba(245,196,90,.1);color:#ffe08a;font-weight:bold;overflow-wrap:anywhere">⏰ อัปโหลดรูปรอบนี้ได้ถึงวันที่ ${deadlineText()} เวลา 08:00 น. (เวลาศรีลังกา) หลังจากนั้นระบบปิดรับอัตโนมัติ</p>`);
   const toIso = text => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text || ''); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
 
   // ---------------------------------------------------------------- เอากิจกรรม 30 วัน / แถบปุ่มล่าง ออก
@@ -26,6 +29,7 @@
 
   // ---------------------------------------------------------------- สไตล์การ์ดรายครั้ง
   document.head.insertAdjacentHTML('beforeend', `<style>
+    body.fitness-locked #dxDeadline{display:none}
     .dx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px;margin-bottom:18px}
     .dx-card{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid rgba(72,186,255,.55);border-radius:13px;background:#09223b;min-width:0}
     .dx-card.done{border-color:var(--green);background:rgba(22,90,67,.45)}
