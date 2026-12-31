@@ -7,32 +7,44 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap">
-    <link rel="stylesheet" href="assets/css/purchase-request.css?v=20261111-1">
+    <link rel="stylesheet" href="assets/css/purchase-request.css?v=20261231-1">
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 </head>
-<body>
+<body data-view="edit">
     <header class="pr-bar">
         <div>
             <p class="pr-eyebrow">ASSET · PURCHASE REQUEST</p>
             <h1>สร้างเอกสารขออนุมัติสั่งซื้อ</h1>
         </div>
         <div class="pr-bar-actions">
-            <a class="pr-btn" href="assets.html">← กลับทะเบียนทรัพย์สิน</a>
-            <button type="button" class="pr-btn" id="prReset">เริ่มเอกสารใหม่</button>
-            <button type="button" class="pr-btn pr-primary" id="prPrint">🖨 พิมพ์ / บันทึกเป็น PDF</button>
+            <a class="pr-btn" href="assets.html">← กลับ<span class="pr-long">ทะเบียนทรัพย์สิน</span></a>
+            <button type="button" class="pr-btn" id="prReset">เริ่ม<span class="pr-long">เอกสาร</span>ใหม่</button>
+            <button type="button" class="pr-btn pr-primary" id="prPrint">🖨 พิมพ์<span class="pr-long"> / บันทึกเป็น</span> PDF</button>
         </div>
+        <nav class="pr-tabs" aria-label="สลับมุมมอง">
+            <button type="button" data-view="edit" aria-pressed="true">✏️ แก้ไขข้อมูล</button>
+            <button type="button" data-view="preview" aria-pressed="false">📄 ดูเอกสาร</button>
+        </nav>
     </header>
 
     <main class="pr-layout">
         <aside class="pr-editor" id="prEditor" aria-label="แก้ไขเนื้อหาเอกสาร"></aside>
         <section class="pr-stage" aria-label="ตัวอย่างเอกสาร">
-            <div class="pr-hint">ตัวอย่างเอกสาร A4 — แก้ไขทางซ้าย เนื้อหาเปลี่ยนทันที · กด "พิมพ์ / บันทึกเป็น PDF" แล้วเลือกปลายทาง "บันทึกเป็น PDF"</div>
-            <div class="pr-scale" id="prScale"><article class="paper" id="prPaper"></article></div>
+            <div class="pr-tools">
+                <p class="pr-hint">ตัวอย่างเอกสาร A4 · เนื้อหาเปลี่ยนทันที · บันทึกไฟล์: กด "พิมพ์" แล้วเลือกปลายทาง "บันทึกเป็น PDF"</p>
+                <span class="pr-pages" id="prPages" role="status"></span>
+                <div class="pr-zoom" role="group" aria-label="ขนาดตัวอย่าง">
+                    <button type="button" data-zoom="width" aria-pressed="true">เต็มความกว้าง</button>
+                    <button type="button" data-zoom="page" aria-pressed="false">ทั้งหน้า</button>
+                    <button type="button" data-zoom="actual" aria-pressed="false">100%</button>
+                </div>
+            </div>
+            <div class="pr-view" id="prView"><div class="pr-scale" id="prScale"><article class="paper" id="prPaper"></article></div></div>
         </section>
     </main>
     <div id="prToast" class="pr-toast" role="status"></div>
 
     <script src="assets/js/core/line-avatar.js?v=1"></script><script src="assets/js/core/api-url.js"></script><script src="assets/js/core/config.js"></script>
-    <script src="assets/js/pages/purchase-request.js?v=20261111-1"></script>
+    <script src="assets/js/pages/purchase-request.js?v=20261231-1"></script>
 </body>
 </html>

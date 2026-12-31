@@ -39,8 +39,25 @@
         approver: { role: 'ผู้อนุมัติ', name: '', sig: '' },
         footer: 'บันทึกขออนุมัติจัดซื้ออุปกรณ์ · Mireka Tower'
     });
-    let doc;
-    try { doc = { ...blank(), ...(JSON.parse(localStorage.getItem(KEY) || 'null') || {}) }; } catch { doc = blank(); }
+    // ร่างเก่า/เสียบางส่วนต้องไม่ทำให้หน้าว่าง: ใช้ค่าตั้งต้นแทนเฉพาะช่องที่ผิดชนิด
+    const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+    const merge = (base, saved) => {
+        if (Array.isArray(base)) {
+            if (!Array.isArray(saved)) return base;
+            const shape = base[0];
+            return isObj(shape) ? saved.filter(isObj).map(row => ({ ...Object.fromEntries(Object.keys(shape).map(k => [k, ''])), ...row })) : saved.filter(v => typeof v === 'string');
+        }
+        if (isObj(base)) return Object.fromEntries(Object.keys(base).map(k => [k, merge(base[k], isObj(saved) ? saved[k] : undefined)]));
+        return typeof saved === typeof base ? saved : base;
+    };
+    const load = () => {
+        try {
+            const doc = merge(blank(), JSON.parse(localStorage.getItem(KEY) || 'null'));
+            doc.s1.cards = blank().s1.cards.map((c, i) => doc.s1.cards[i] || c);
+            return doc;
+        } catch { return blank(); }
+    };
+    let doc = load();
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(doc)); } catch { toast('บันทึกร่างอัตโนมัติไม่ได้ (พื้นที่เบราว์เซอร์เต็ม) — ลองลดขนาดลายเซ็น'); } };
     let toastTimer;
     function toast(text) { const t = $('prToast'); t.textContent = text; t.classList.add('is-on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('is-on'), 3200); }
@@ -54,6 +71,7 @@
     function paperHtml() {
         let n = 0;
         const sec = (title, body) => `<h2><i>${++n}</i>${esc(title)}</h2>${body}`;
+        const rows2 = doc.s2.rows.filter(r => r.name || r.have);
         const rows3 = doc.s3.rows.filter(r => r.name || r.qty);
         const total = rows3.reduce((s, r) => s + (num(r.qty) || 0) * (num(r.price) || 0), 0);
         const hasPrice = rows3.some(r => num(r.price) > 0);
@@ -61,8 +79,8 @@
         const money = v => (num(v) > 0 ? fmt(num(v)) : '–');
         const body = [
             doc.s1.show ? sec(doc.s1.title, `<div class="cards">${doc.s1.cards.map((c, i) => `<div class="pcard ${i === 2 ? 'dark' : ''}"><small>${esc(c.label)}</small><strong>${esc(c.value)}</strong><span>${esc(c.unit)}</span></div>`).join('')}</div>`) : '',
-            doc.s2.show ? sec(doc.s2.title, `<table class="ptable"><thead><tr><th>อุปกรณ์</th><th>มีอยู่ปัจจุบัน</th><th>สถานะ</th></tr></thead><tbody>${doc.s2.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.have)}</td><td><span class="chip ${r.status}">${esc(STATUS[r.status] || '')}</span></td></tr>`).join('')}</tbody></table>`) : '',
-            sec(doc.s3.title, `<table class="ptable"><thead><tr><th>รายการ</th><th>จำนวนขอซื้อ</th><th>หน่วย</th>${hasPrice ? '<th>ราคา/หน่วย (บาท)</th><th>รวม (บาท)</th>' : ''}<th>หมายเหตุ</th></tr></thead><tbody>${rows3.map(r => `<tr><td>${esc(r.name)}</td><td class="num"><b>${esc(r.qty)}</b></td><td>${esc(r.unit)}</td>${hasPrice ? `<td class="num">${money(r.price)}</td><td class="num">${num(r.qty) > 0 && num(r.price) > 0 ? fmt(num(r.qty) * num(r.price)) : '–'}</td>` : ''}<td class="note">${r.tag ? `<span class="chip ${r.tag}">${esc(TAGS[r.tag])}</span>` : ''}${r.tag && r.note ? ' ' : ''}${esc(r.note)}</td></tr>`).join('')}</tbody>${hasPrice ? `<tfoot><tr><td colspan="4" style="text-align:right">รวมทั้งสิ้น</td><td class="num">${fmt(total)}</td><td></td></tr></tfoot>` : ''}</table>`),
+            doc.s2.show && rows2.length ? sec(doc.s2.title, `<table class="ptable"><thead><tr><th>อุปกรณ์</th><th>มีอยู่ปัจจุบัน</th><th>สถานะ</th></tr></thead><tbody>${rows2.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.have)}</td><td><span class="chip ${esc(r.status)}">${esc(STATUS[r.status] || '')}</span></td></tr>`).join('')}</tbody></table>`) : '',
+            sec(doc.s3.title, `<table class="ptable"><thead><tr><th>รายการ</th><th>จำนวนขอซื้อ</th><th>หน่วย</th>${hasPrice ? '<th>ราคา/หน่วย (บาท)</th><th>รวม (บาท)</th>' : ''}<th>หมายเหตุ</th></tr></thead><tbody>${rows3.length ? '' : `<tr><td colspan="${hasPrice ? 6 : 4}" class="note">ยังไม่มีรายการขอซื้อ</td></tr>`}${rows3.map(r => `<tr><td>${esc(r.name)}</td><td class="num"><b>${esc(r.qty)}</b></td><td>${esc(r.unit)}</td>${hasPrice ? `<td class="num">${money(r.price)}</td><td class="num">${num(r.qty) > 0 && num(r.price) > 0 ? fmt(num(r.qty) * num(r.price)) : '–'}</td>` : ''}<td class="note">${r.tag ? `<span class="chip ${esc(r.tag)}">${esc(TAGS[r.tag])}</span>` : ''}${r.tag && r.note ? ' ' : ''}${esc(r.note)}</td></tr>`).join('')}</tbody>${hasPrice ? `<tfoot><tr><td colspan="4" style="text-align:right">รวมทั้งสิ้น</td><td class="num">${fmt(total)}</td><td></td></tr></tfoot>` : ''}</table>`),
             doc.s4.show && doc.s4.items.some(Boolean) ? sec(doc.s4.title, `<ul class="reasons">${doc.s4.items.filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`) : ''
         ].join('');
         const p = doc.proposer, a = doc.approver;
@@ -76,15 +94,41 @@
             </div>
             <footer class="paper-foot"><span>${esc(doc.footer)}</span><span>จำนวนเสนอซื้อรวม ${fmt(pieces)} ชิ้น (${rows3.length} รายการ)</span></footer>`;
     }
+    const A4_W = 794, A4_H = 1123;
+    let zoom = 'width';
     function fit() {
-        const stage = document.querySelector('.pr-stage'), scale = $('prScale'), paper = $('prPaper');
-        if (!stage) return;
-        const k = Math.min(1, (stage.clientWidth || 794) / 794);
-        scale.style.transform = k < 1 ? `scale(${k})` : '';
-        scale.style.width = '794px';
+        const view = $('prView'), scale = $('prScale'), paper = $('prPaper');
+        // จอเตี้ย: ทั้งหน้าเลื่อนได้ กรอบตัวอย่างสูงตามเนื้อหา → ใช้ความสูงจอแทน
+        const w = view.clientWidth, h = matchMedia('(max-height: 500px)').matches ? innerHeight - 16 : view.clientHeight;
+        if (!w) return;   // มุมมองตัวอย่างถูกซ่อนอยู่ (จอแคบ) — คำนวณใหม่ตอนสลับมาดู
+        const byWidth = w / A4_W;
+        const k = zoom === 'actual' ? 1 : zoom === 'page' && h > 0 ? Math.min(byWidth, h / A4_H) : byWidth;
+        paper.style.transform = `scale(${k})`;
+        scale.style.width = Math.floor(A4_W * k) + 'px';
         scale.style.height = Math.ceil(paper.offsetHeight * k) + 'px';
     }
-    function renderPaper() { $('prPaper').innerHTML = paperHtml(); fit(); }
+    function renderPaper() {
+        $('prPaper').innerHTML = paperHtml();
+        // วัดความสูงจริง (ไม่รวม min-height) · ตอนพิมพ์ขอบกระดาษกินหน้าละประมาณ 93px เหลือเนื้อหาหน้าละ ~1030px
+        const paper = $('prPaper');
+        paper.style.minHeight = '0';
+        const pages = Math.ceil((paper.offsetHeight - 80) / 1030);
+        paper.style.minHeight = '';
+        $('prPages').textContent = pages > 1 ? `⚠ เอกสารยาวประมาณ ${pages} หน้า` : '';
+        fit();
+    }
+    function setView(view) {
+        document.body.dataset.view = view;
+        document.querySelectorAll('.pr-tabs [data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+        renderPaper();
+    }
+    document.querySelector('.pr-tabs').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); });
+    document.querySelector('.pr-zoom').addEventListener('click', e => {
+        const b = e.target.closest('[data-zoom]'); if (!b) return;
+        zoom = b.dataset.zoom;
+        document.querySelectorAll('.pr-zoom [data-zoom]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        fit(); $('prView').scrollTo(0, 0);
+    });
 
     // ---------------------------------------------------------------- ตัวแก้ไข
     const input = (path, label, value, opts = {}) => `<label class="${opts.cls || ''}">${esc(label)}${opts.area ? `<textarea data-k="${path}" ${opts.max ? `maxlength="${opts.max}"` : ''}>${esc(value)}</textarea>` : `<input data-k="${path}" type="${opts.type || 'text'}" value="${esc(value)}" ${opts.ph ? `placeholder="${esc(opts.ph)}"` : ''}>`}</label>`;
@@ -119,7 +163,15 @@
                 input('footer', 'ข้อความท้ายเอกสาร (ซ้าย)', d.footer))
         ].join('');
     }
-    function renderEditor() { $('prEditor').innerHTML = editorHtml(); }
+    // จำนวน/ราคาที่ไม่ใช่ตัวเลข (หรือติดลบ) จะไม่ถูกนับในยอดรวม → ไฮไลต์ช่องนั้นให้เห็น
+    const badNumber = v => String(v ?? '').trim() !== '' && !(num(v) >= 0);
+    function markInvalid() {
+        $('prEditor').querySelectorAll('[data-k$=".qty"], [data-k$=".price"]').forEach(el => {
+            el.setAttribute('aria-invalid', String(badNumber(el.value)));
+            el.title = badNumber(el.value) ? 'ไม่ใช่ตัวเลข — จะไม่ถูกนับในยอดรวม' : '';
+        });
+    }
+    function renderEditor() { const box = $('prEditor'), top = box.scrollTop; box.innerHTML = editorHtml(); box.scrollTop = top; markInvalid(); }
     const getPath = (path) => path.split('.').reduce((o, k) => o?.[k], doc);
     function setPath(path, value) {
         const keys = path.split('.'); const last = keys.pop();
@@ -129,17 +181,24 @@
     $('prEditor').addEventListener('input', event => {
         const el = event.target.closest('[data-k]'); if (!el) return;
         setPath(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value);
-        save(); renderPaper();
+        markInvalid(); save(); renderPaper();
     });
     $('prEditor').addEventListener('toggle', event => { const d = event.target.closest?.('[data-d]'); if (d) (d.open ? open.add(d.dataset.d) : open.delete(d.dataset.d)); }, true);
     const NEW_ROW = { 's2.rows': () => ({ name: '', have: '', status: 'buy' }), 's3.rows': () => ({ name: '', qty: '', unit: 'อัน', price: '', note: '', tag: '' }), 's4.items': () => '' };
     $('prEditor').addEventListener('click', event => {
         const b = event.target.closest('[data-act]'); if (!b) return;
-        if (b.dataset.act === 'add') { getPath(b.dataset.list).push(NEW_ROW[b.dataset.list]()); }
-        else if (b.dataset.act === 'del') { getPath(b.dataset.list).splice(Number(b.dataset.i), 1); }
+        let added = '';
+        if (b.dataset.act === 'add') { const list = getPath(b.dataset.list); list.push(NEW_ROW[b.dataset.list]()); added = `${b.dataset.list}.${list.length - 1}`; }
+        else if (b.dataset.act === 'del') {
+            const list = getPath(b.dataset.list), row = list[Number(b.dataset.i)];
+            const text = typeof row === 'string' ? row : [row.name, row.have, row.qty, row.price, row.note].filter(Boolean).join(' ');
+            if (text && !confirm(`ลบ "${text.slice(0, 60)}" ?`)) return;
+            list.splice(Number(b.dataset.i), 1);
+        }
         else if (b.dataset.act === 'clear-sig') { doc[b.dataset.who].sig = ''; }
         else return;
         save(); renderEditor(); renderPaper();
+        if (added) $('prEditor').querySelector(`[data-k="${added}"], [data-k="${added}.name"]`)?.focus();
     });
     // ลายเซ็น: ย่อรูปแล้วเก็บเป็น data URL
     $('prEditor').addEventListener('change', event => {
@@ -157,9 +216,20 @@
         img.src = url;
     });
 
-    $('prPrint').addEventListener('click', () => { document.title = `ขออนุมัติสั่งซื้อ ${doc.title2 || ''} ${thaiDate(doc.date)}`.trim(); window.print(); });
+    // ชื่อไฟล์ PDF มาจาก title ของหน้า — ตั้งตอนพิมพ์ (รวมถึงกด Ctrl+P) แล้วคืนค่าเดิม
+    const pageTitle = document.title;
+    window.addEventListener('beforeprint', () => { document.title = `ขออนุมัติสั่งซื้อ ${doc.title2 || ''} ${thaiDate(doc.date)}`.trim(); });
+    window.addEventListener('afterprint', () => { document.title = pageTitle; fit(); });
+    $('prPrint').addEventListener('click', () => {
+        const rows = doc.s3.rows.filter(r => r.name || r.qty);
+        const warn = !rows.length ? 'ยังไม่มีรายการขอซื้อ' : rows.some(r => !r.name || !(num(r.qty) > 0) || badNumber(r.price)) ? 'บางรายการยังไม่มีชื่อ หรือจำนวน/ราคาไม่ถูกต้อง' : '';
+        if (warn && !confirm(`${warn}\nต้องการพิมพ์ต่อหรือไม่?`)) return;
+        window.print();
+    });
     $('prReset').addEventListener('click', () => { if (!confirm('เริ่มเอกสารใหม่? เนื้อหาที่แก้ไว้จะถูกแทนที่ด้วยตัวอย่างตั้งต้น')) return; doc = blank(); save(); renderEditor(); renderPaper(); });
-    window.addEventListener('resize', fit);
+    new ResizeObserver(() => requestAnimationFrame(fit)).observe($('prView'));
+    // เปิดไว้หลายแท็บ: รับร่างล่าสุดจากอีกแท็บ ไม่ให้เขียนทับกันด้วยข้อมูลเก่า
+    window.addEventListener('storage', e => { if (e.key !== KEY) return; doc = load(); renderEditor(); renderPaper(); });
     renderEditor(); renderPaper();
-    document.fonts?.ready?.then(fit);
+    document.fonts?.ready?.then(renderPaper);
 })();
