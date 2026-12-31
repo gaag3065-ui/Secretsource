@@ -89,11 +89,11 @@
             && (!query || [f.fullname, f.employee_id, f.company, f.insurance_code].some(v => String(v || '').toLowerCase().includes(query))));
     }
     // ฟิตเนสรายเดือนที่ผ่าน → ฟอร์มออกกำลังกายทั่วไป 15 ครั้งที่ระบบสร้างให้ (ใช้รูปเดียวกัน)
-    function companionChip(f) {
+    function companionChip(f, withReason = true) {
         if (state.source === 'legacy') return '';
         if (f.form_type === 'ค่าฟิตเนสรายเดือน') {
             if (f.companion_id) return '<span class="fa-companion is-ok" title="ระบบสร้างแบบฟอร์มออกกำลังกายทั่วไป 15 ครั้งจากรูปชุดเดียวกันแล้ว">✓ สร้างฟอร์ม 15 ครั้งแล้ว</span>';
-            if (f.review_status === 'approved' && f.companion_reason) return `<span class="fa-companion is-wait" title="${esc(f.companion_reason)}">ยังไม่สร้างฟอร์ม 15 ครั้ง</span>`;
+            if (f.review_status === 'approved' && f.companion_reason) return `<span class="fa-companion is-wait" title="${esc(f.companion_reason)}">ยังไม่สร้างฟอร์ม 15 ครั้ง</span>${withReason ? `<small class="fa-companion-why">${esc(f.companion_reason)}</small>` : ''}`;
             return '';
         }
         if (f.source_form_id) return `<span class="fa-companion ${f.source_ok ? 'is-ok' : 'is-wait'}" title="สร้างอัตโนมัติจากฟิตเนสรายเดือน แบบฟอร์มเลขที่ ${esc(f.source_form_id)}">สร้างจากฟิตเนสรายเดือน</span>`;
@@ -103,6 +103,11 @@
         if (!result) return;
         if (result.created) toast('สร้างฟอร์มออกกำลังกายทั่วไป 15 ครั้งแล้ว (ใช้รูปชุดเดียวกัน)');
         else if (result.reason && document.querySelector('input[name="faReview"]:checked')?.value === 'approved') toast(`ยังไม่สร้างฟอร์ม 15 ครั้ง: ${result.reason}`, true);
+    }
+
+    // ผลจากหลังบ้านหลังติ๊กรูป → ป้าย "สร้าง/ยังไม่สร้างฟอร์ม 15 ครั้ง" และสาเหตุตรงกับข้อมูลล่าสุด
+    function applyCompanion(form, result) {
+        if (result) Object.assign(form, { companion_id: result.created ? result.id : null, companion_reason: result.created ? '' : result.reason });
     }
 
     function render() {
@@ -168,6 +173,7 @@
         </div>`;
     }
     async function openDetail(id) {
+        if (deletingPhoto) return toast('กำลังทำรายการอยู่ กรุณารอสักครู่', true); // เบราว์เซอร์บังคับปิดหน้าต่างได้เมื่อกด Escape ซ้ำ
         try {
             const data = await request(state.source === 'legacy' ? '/legacy/form?key=' + encodeURIComponent(id) : '/forms/' + id);
             state.detail = data;
@@ -211,10 +217,12 @@
             <div class="fa-detail-body">
                 <section class="fa-review"><h3>ผลการตรวจ</h3>
                     <div class="fa-review-row">
-                        ${Object.entries(REVIEW).map(([key, [text]]) => `<label><input type="radio" name="faReview" value="${key}" ${form.review_status === key ? 'checked' : ''}> ${text}${key === 'approved' ? companionChip(form) : ''}</label>`).join('')}
+                        ${Object.entries(REVIEW).map(([key, [text]]) => `<label><input type="radio" name="faReview" value="${key}" ${form.review_status === key ? 'checked' : ''}> ${text}${key === 'approved' ? companionChip(form, false) : ''}</label>`).join('')}
                         <span style="flex:1"></span>
                         <button type="button" class="fa-btn fa-btn-primary" data-action="save-review">บันทึกผลตรวจ</button>
                     </div>
+                    ${state.source !== 'legacy' && form.form_type === 'ค่าฟิตเนสรายเดือน' && form.review_status === 'approved' && !form.companion_id && form.companion_reason ? `<p class="fa-companion-why">ยังไม่สร้างฟอร์ม 15 ครั้ง: ${esc(form.companion_reason)}</p>` : ''}
+                    ${window.FitnessBulk.bar({ slots: slotList, legacy: state.source === 'legacy', canReview: state.canReview })}
                     <textarea id="faReviewNote" placeholder="หมายเหตุ เช่น รูปวันที่ 3 ไม่ตรงวันที่">${esc(form.review_note)}</textarea>
                     ${form.reviewed_by ? `<small>ตรวจล่าสุดโดย ${esc(form.reviewed_by)} · ${esc(when(form.reviewed_at))}</small>` : ''}
                 </section>
@@ -239,6 +247,18 @@
         });
     }
     let deletingPhoto = false;
+    // ปุ่มทำทีละหลายรูป (fitness-bulk.js) ใช้ธงเดียวกับการลบรูปเดี่ยว จึงไม่ทำซ้อนกันและปิดหน้าต่างกลางคันไม่ได้
+    const bulkContext = {
+        request, toast, load, applyCompanion, detail: () => state.detail, replace: fresh => { state.detail = fresh; }, redraw: () => renderDetail(),
+        forget(ids) {
+            for (const [key, value] of state.images) if (ids.some(n => key.startsWith(n + '/'))) { value.then(url => { if (url) URL.revokeObjectURL(url); }); state.images.delete(key); }
+        }
+    };
+    async function runBulk(action, button) {
+        if (deletingPhoto || state.source === 'legacy' || !state.canReview) return;
+        deletingPhoto = true;
+        try { await window.FitnessBulk[action](button, bulkContext); } finally { deletingPhoto = false; }
+    }
     $('faDialog').addEventListener('cancel', e => { if (deletingPhoto) e.preventDefault(); });
     $('faDetail').addEventListener('keydown', e => {
         const control = e.target.closest('img[data-zoom], label.fa-replace');
@@ -289,6 +309,10 @@
         const remove = t.closest('[data-delete-photo]');
         if (remove) return deletePhoto(remove);
         if (deletingPhoto) return;
+        const passAll = t.closest('[data-pass-all]');
+        if (passAll) return runBulk('passAll', passAll);
+        const deleteAll = t.closest('[data-delete-all]');
+        if (deleteAll) return runBulk('deleteAll', deleteAll);
         if (t.closest('[data-close]')) return $('faDialog').close();
         if (t.closest('[data-edit-signature]')) return editSignature();
         const zoom = t.closest('img[data-zoom]');
@@ -304,9 +328,14 @@
                     ? request('/legacy/flag', { method: 'PUT', body: JSON.stringify({ key: form.key, slot, flag: next }) })
                     : request(`/forms/${form.id}/slots/${slot}`, { method: 'PUT', body: JSON.stringify({ flag: next }) }));
                 item.review_flag = next;
-                if (result.companion?.created && !form.companion_id) { form.companion_id = result.companion.id; companionToast(result.companion); load(); }
-                if (result.companion && !result.companion.created && form.companion_id) { form.companion_id = null; form.companion_reason = result.companion.reason; load(); }
+                if (result.companion?.created && !form.companion_id) companionToast(result.companion);
+                applyCompanion(form, result.companion);
+                const note = $('faReviewNote')?.value, picked = document.querySelector('input[name="faReview"]:checked')?.value;
                 renderDetail();
+                if (note !== undefined) $('faReviewNote').value = note;
+                const radio = picked && document.querySelector(`input[name="faReview"][value="${picked}"]`);
+                if (radio) radio.checked = true;
+                if (state.source !== 'legacy') load();
             } catch (error) { toast(error.message, true); }
             return;
         }
@@ -385,7 +414,7 @@
             } catch (error) { toast(error.message, true); }
         }
     });
-    $('faDialog').addEventListener('click', event => { if (event.target === $('faDialog')) $('faDialog').close(); });
+    $('faDialog').addEventListener('click', event => { if (event.target === $('faDialog') && !deletingPhoto) $('faDialog').close(); });
     $('faLightbox').addEventListener('click', event => { if (event.target === $('faLightbox') || event.target.closest('[data-close-lightbox]')) $('faLightbox').close(); });
 
     // ---------------------------------------------------------------- แถบเครื่องมือ

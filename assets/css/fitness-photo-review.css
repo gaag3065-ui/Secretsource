@@ -22,3 +22,10 @@
     #faDialog .fa-shots { grid-template-columns: minmax(0, 1fr); }
     #faDialog .fa-shot img { aspect-ratio: 4 / 3; }
 }
+/* ผ่านทุกรูป / ลบรูปทั้งหมด และสาเหตุที่ยังไม่สร้างฟอร์ม 15 ครั้ง */
+#faDialog .fa-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+#faDialog .fa-bulk .fa-pass-all { background: #1f8a4c; border-color: #1f8a4c; color: #fff; white-space: nowrap; }
+#faDialog .fa-bulk small { overflow-wrap: anywhere; }
+#faDialog .fa-bulk :disabled { cursor: not-allowed; }
+.fa-companion-why { display: block; max-width: 260px; margin: 4px 0 0; color: #93580a; font-size: 12px; overflow-wrap: anywhere; }
+#faDialog p.fa-companion-why { max-width: none; }
