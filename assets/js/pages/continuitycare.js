@@ -820,7 +820,9 @@ function appendContinuityHistoryCells(row, item) {
 // ซ่อน/แสดงคอลัมน์ประกันกลุ่ม SLK เฉพาะแถวที่เพิ่งสร้าง (ไม่ใช้ window.setSlkColumnsVisibility
 // เพราะฟังก์ชันนั้นกวาดทั้งหน้าเว็บ อาจไปกระทบคอลัมน์ของหน้าประวัติการรักษาที่เปิดอยู่ด้วย)
 function continuityApplySlkVisibility(row, item) {
-    const show = window.isSlkWorkLocation?.(getDisplayWorkLocation(item)) === true;
+    const currency = localCurrencyOf(getDisplayWorkLocation(item));
+    const show = Boolean(currency);
+    row.querySelectorAll('td.slk-column[data-label]').forEach((el) => { el.dataset.label = localCurrencyLabel(el.dataset.label, currency); });
     row.querySelectorAll('.slk-column').forEach((el) => {
         el.style.display = show ? '' : 'none';
     });

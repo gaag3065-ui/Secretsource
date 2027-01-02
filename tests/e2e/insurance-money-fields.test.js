@@ -94,7 +94,7 @@ test('หน้าดูรายละเอียด: ป้ายชื่อ
     await page.locator('#hcBody tr.hc-row').first().click();
     await page.waitForSelector('#hcModal .hc-money');
     const money = await page.evaluate(() => [...document.querySelectorAll('#hcModal .hc-money tr')].map(tr => `${tr.querySelector('th').textContent}=${tr.querySelector('td').textContent.trim()}`));
-    assert.deepEqual(money, ['ทำฟัน / หักวงเงิน OPD (THB)=100.00 ฿', 'OPD (THB)=2,013.00 ฿', 'OPD (LKR)=20,000.00 LKR', 'ยอดเดิม OPD (ยังไม่ระบุสกุล)=1,200.00', 'รวม (บาท)=2,113.00 ฿', 'เรทค่าเงินที่ประกันคิดให้=9.9354']);
+    assert.deepEqual(money, ['ทำฟัน / หักวงเงิน OPD (THB)=100.00 ฿', 'OPD (THB)=2,013.00 ฿', 'OPD (LKR)=20,000.00 LKR', 'ยอดเดิม OPD (ยังไม่ระบุสกุล)=1,200.00', 'รวม (บาท)=2,113.00 ฿', 'เรทค่าเงินที่ประกันคิดให้=9.9354 LKR ต่อ 1 บาท']);
     const table = await page.evaluate(() => {
         const row = document.querySelector('#tableBodyResult tr.parent-row');
         const head = document.querySelector('#tableBodyResult').closest('table').querySelectorAll('thead tr');

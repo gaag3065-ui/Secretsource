@@ -250,3 +250,34 @@ test('ค้นหาเคส / กรองประวัติ / สร้�
         assert.deepEqual(s.problems, []);
     } finally { await s?.context.close(); s?.server.close(); await browser.close(); }
 });
+
+for (const [area, currency] of [['GE', 'GEL'], ['SL', 'LKR']]) {
+    for (const [label, size] of [['คอม', { width: 1440, height: 900 }], ['มือถือ', { width: 390, height: 844 }]]) {
+        test(`พนักงาน ${area} [${label}]: ช่องเงิน ${currency} ในฟอร์มอัปเดต/แก้ไข และเรทต่อ 1 บาท`, { skip }, async () => {
+            const browser = await chromium.launch({ executablePath: EDGE, headless: true });
+            let s;
+            try {
+                s = await open(browser, size);
+                const { page } = s;
+                const h = sampleHistory().map(e => ({ ...e, workLocation: area, area, ...(e.CaseIdNew === '6050' ? { PPUsageOPD: '2512', SLKUsageOpdLkr: '188' } : {}) }));
+                await render(page, 'individual', h);
+                await page.waitForSelector('#hcBody tr.hc-row[data-case="6050"]');
+                assert.match(await page.locator('#hcBody tr.hc-row[data-case="6050"] .hc-col-amt').innerText(), new RegExp(`OPD \\(${currency}\\)`));
+                await page.locator('#hcBody tr.hc-row[data-case="6050"] [data-hc-update]').click();
+                await page.waitForSelector('#ocInpSlkOpdLkr', { state: 'visible' });
+                assert.match(await page.locator('#ocSlkFieldsWrapper').innerText(), new RegExp(`OPD \\(${currency}\\)[\\s\\S]*${currency} ต่อ 1 บาท`));
+                await page.fill('#ocInpPPUsageOPD', '2512');
+                await page.fill('#ocInpSlkOpdLkr', '188');
+                assert.equal(await page.inputValue('#ocInpRateIns'), '0.0748');
+                await page.evaluate(() => window.closeOutcomeUpdateModal());
+                await page.locator('#hcBody tr.hc-row[data-case="6050"] [data-hc-edit]').click();
+                await page.waitForSelector('#mdInpSLKUsageOpdLkr', { state: 'visible' });
+                assert.equal(await page.inputValue('#mdInpSLKUsageOpdLkr'), '188');
+                const text = await page.locator('#editCaseModal').innerText();
+                assert.match(text, new RegExp(`OPD \\(${currency}\\)`));
+                assert.ok(!text.includes(currency === 'GEL' ? '(LKR)' : '(GEL)'), 'ต้องไม่มีป้ายสกุลอื่นค้าง');
+                assert.deepEqual(s.problems, []);
+            } finally { await s?.context.close(); s?.server.close(); await browser.close(); }
+        });
+    }
+}

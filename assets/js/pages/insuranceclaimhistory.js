@@ -161,7 +161,7 @@ function buildTreatmentAmountsBlock(heading, values, fields) {
     for (const [key, label] of fields) {
         const item = document.createElement('div');
         const caption = document.createElement('span');
-        caption.textContent = label;
+        caption.textContent = localCurrencyLabel(label, localCurrencyOf(values.workLocation) || localCurrencyOf(values.area));
         const value = document.createElement('strong');
         const rate = key.startsWith('Exchange');
         const raw = String((rate ? insuranceRate(values) : values[key]) ?? '').trim();   // เรทคิดจากยอดเสมอ (แถวเก่าค้างค่า 1)
@@ -200,6 +200,8 @@ function renderCaseTreatmentAmounts(events, options = {}) {
     const fields = treatmentAmountFields.filter(([key]) => !key.startsWith('Exchange'));
     if (rounds.length > 1) {
         const totals = Object.fromEntries(fields.map(([key]) => [key, rounds.reduce((sum, round) => sum + (Number(String(round.expense[key] ?? '').replace(/,/g, '')) || 0), 0)]));
+        totals.workLocation = rounds[0].expense.workLocation;
+        totals.area = rounds[0].expense.area;
         box.append(...buildTreatmentAmountsBlock(`ยอดรวม ${rounds.length} รอบรักษา`, totals, fields));
         if (options.splitRounds) return box;
     }
@@ -448,7 +450,7 @@ function renderHistoryTable(historyData) {
                     document.getElementById('hiddenWorkLocation')?.value || '';
 
                 window.setSlkColumnsVisibility(
-                    window.isSlkWorkLocation(workLocation)
+                    Boolean(localCurrencyOf(workLocation))
                 );
 
 }
@@ -926,7 +928,7 @@ window.injectNewRowToTableRealtime = function (payloadData) {
                     ).toUpperCase();
 
                     element.style.display =
-                        location.includes('SL') ? '' : 'none';
+                        localCurrencyOf(location) ? '' : 'none';
                 });
 
                 if (existingSpacer) {
@@ -1008,11 +1010,11 @@ window.injectNewRowToTableRealtime = function (payloadData) {
     // 🔐 ระบบควบคุมการสแกนซ่อน-แสดงคอลัมน์ประกันกลุ่ม SLK อัตโนมัติตามสถานที่ทำงานของแถวเปิดสดใบใหม่
     const workLocation = document.getElementById('hiddenWorkLocation')?.value || '';
     const slkElements = parentTr.querySelectorAll('.slk-column');
-    slkElements.forEach(el => el.style.display = workLocation.toUpperCase().includes('SL') ? '' : 'none');
+    slkElements.forEach(el => el.style.display = localCurrencyOf(workLocation) ? '' : 'none');
     
     // ทำซ้ำสำหรับช่อง slk-column ภายในแถวย่อยเพื่อควบคุมสิทธิ์หน้าจอให้เท่าเทียมกัน
     const subSlkElements = childTr.querySelectorAll('.slk-column');
-    subSlkElements.forEach(el => el.style.display = workLocation.toUpperCase().includes('SL') ? '' : 'none');
+    subSlkElements.forEach(el => el.style.display = localCurrencyOf(workLocation) ? '' : 'none');
 
     console.log(`🎉 [Live Scientific Injection Success] แก้ไขตำแหน่งไหลลงด้านล่างสุดเรียบร้อยแล้ว!`);
 };
@@ -1132,7 +1134,8 @@ window.injectNewRowToTableRealtime = function (payloadData) {
         const slkWrapper = document.getElementById('ocSlkFieldsWrapper');
 
         if (slkWrapper) {
-            if (workLocation.toUpperCase().includes('SL')) {
+            applyCurrencyLabels(slkWrapper, localCurrencyOf(workLocation));
+            if (localCurrencyOf(workLocation)) {
                 slkWrapper.style.display = 'block';
             } else {
                 slkWrapper.style.display = 'none';
@@ -1426,6 +1429,11 @@ const INLINE_EDIT_FIELD_CONFIG = {
     'ผลการรักษา': { key: 'ClinicianReportedOutcomes', type: 'text' },
     'หมายเหตุ': { key: 'notes', type: 'text' }
 };
+
+// แถวของพนักงาน GE ใช้ป้าย (GEL) — ให้แก้ในแถวได้เหมือนช่อง (LKR)
+for (const [label, config] of Object.entries(INLINE_EDIT_FIELD_CONFIG)) {
+    if (label.includes('(LKR)')) INLINE_EDIT_FIELD_CONFIG[label.replace('(LKR)', '(GEL)')] = config;
+}
 
 function parseInlineNumberValue(value) {
     const cleaned = String(value ?? '').replace(/,/g, '').trim();
@@ -1806,7 +1814,9 @@ window.openEditModal = function (eventItem, domIndex) {
     setVal('mdInpSLKUsageOpdLkr', eventItem.SLKUsageOpdLkr || '0');
     setVal('mdInpSLKUsageIpdLkr', eventItem.SLKUsageIpdLkr || '0');
     // ช่อง LKR ยึดตามเคสที่กำลังแก้ (ไม่ใช่พนักงานที่ค้นหาค้างไว้): พนักงาน SL หรือมียอด LKR อยู่แล้วต้องแก้ได้
-    const showLkr = window.isSlkWorkLocation?.(eventItem.workLocation) ||
+    const currency = localCurrencyOf(eventItem.workLocation) || localCurrencyOf(eventItem.area);
+    modal?.querySelectorAll('.slk-column').forEach(el => applyCurrencyLabels(el, currency));
+    const showLkr = Boolean(currency) ||
         ['DentalUsageLkr', 'SLKUsageOpdLkr', 'SLKUsageIpdLkr'].some(key => Number(String(eventItem[key] ?? '').replace(/,/g, '')) > 0);
     modal?.querySelectorAll('.slk-column').forEach(el => { el.style.display = showLkr ? '' : 'none'; });
     refreshInsuranceRates();

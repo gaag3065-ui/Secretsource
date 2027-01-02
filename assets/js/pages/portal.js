@@ -78,7 +78,7 @@ const services = [
                 title: 'งานประกันทั้งหมด',
                 icon: 'shield',
                 page:
-                    'search.html?v=20261229-continue' +
+                    'search.html?v=20270102-gel' +
                     '#all'
             }
         ]

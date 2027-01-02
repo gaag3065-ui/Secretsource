@@ -186,7 +186,7 @@ test('เคสต่อเนื่อง: ยอดเบิกของเค
             await page.locator('#hcBody tr.hc-row').first().click();
             await page.waitForSelector('#hcModal .hc-money');
             assert.deepEqual(await page.locator('#hcModal .hc-money td').allInnerTexts().then(v => v.slice(0, 2)), ['2,118.00 ฿', '21,130.10 LKR'], label);
-            assert.equal(await page.locator('#hcModal .hc-money tr.is-rate td').innerText(), '10.2544', label);   // 5537.40 ÷ 540 (ครั้งล่าสุด)
+            assert.equal(await page.locator('#hcModal .hc-money tr.is-rate td').innerText(), '10.2544 LKR ต่อ 1 บาท', label);   // 5537.40 ÷ 540 (ครั้งล่าสุด)
             assert.match(await page.locator('#hcModal .hc-money').locator('xpath=ancestor::section').locator('h4').innerText(), /รวม 2 ยอด/, label);
             await page.keyboard.press('Escape');
         };

@@ -11,6 +11,22 @@ function insuranceRate(values) {
     return '';
 }
 
+// สกุลเงินท้องถิ่นตามพื้นที่ของเคส: SL = LKR · GE = GEL (ใช้ช่อง ...Lkr ชุดเดียวกันในชีต) · พื้นที่อื่น = ''
+function localCurrencyOf(area) {
+    const text = String(area ?? '').trim().toUpperCase();
+    if (/SL|SRI LANKA|ศรีลังกา/.test(text)) return 'LKR';
+    return /(^|[^A-Z])GE([^A-Z]|$)|GEORGIA|จอร์เจีย|จอเจีย/.test(text) ? 'GEL' : '';
+}
+const localCurrencyLabel = (text, currency) => String(text).replace(/\((?:LKR|GEL)\)/g, `(${currency || 'LKR'})`);
+// เปลี่ยนป้ายช่องกรอกในฟอร์มให้ตรงสกุลของเคส และบอกว่าเรทคือสกุลใดต่อ 1 บาท
+function applyCurrencyLabels(root, currency) {
+    root?.querySelectorAll('label').forEach(label => {
+        if (!label.dataset.baseText) label.dataset.baseText = label.textContent;
+        const base = label.dataset.baseText;
+        label.textContent = base.includes('เรทค่าเงิน') ? `${base} · ${currency || 'LKR'} ต่อ 1 บาท` : localCurrencyLabel(base, currency);
+    });
+}
+
 // ช่องยอดเงินในตารางประวัติ: THB 3 → LKR 3 → เรท (ป้าย = ชื่อคอลัมน์เดียวกับฟอร์ม)
 const insuranceMoneyColumns = [
     ['DentalOPD', 'ทำฟัน / หักวงเงิน OPD (THB)', ''], ['PPUsageOPD', 'OPD (THB)', ''], ['PPUsageIPD', 'IPD (THB)', ''],

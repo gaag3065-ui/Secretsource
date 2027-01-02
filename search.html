@@ -462,10 +462,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         // 4. โหลด Script ฝั่งซ้าย
         // =====================================================
             if (canSearch || canViewHistory) await loadScript('assets/js/core/treatment-rounds.js?v=20261203-lkr');
-            await loadScript('assets/js/core/insurance-rate.js?v=20261203-lkr');
+            await loadScript('assets/js/core/insurance-rate.js?v=20270102-gel');
             if (canSearch || canViewHistory) await loadScript('assets/js/pages/ipd-share-choice.js?v=20261224-opd2');
             if (canSearch) {
-                await loadScript('assets/js/pages/searchinformation.js');
+                await loadScript('assets/js/pages/searchinformation.js?v=20270102-gel');
 
                 if (typeof initSearchBoxEvents === 'function') {
                     initSearchBoxEvents();
@@ -504,13 +504,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         // 6. โหลด Script ฝั่งล่าง
         // =====================================================
             if (canViewHistory) {
-                await loadScript('assets/js/pages/insuranceclaimhistory.js?v=20270102-edit');
+                await loadScript('assets/js/pages/insuranceclaimhistory.js?v=20270102-gel');
                 await loadScript('assets/js/pages/history-claim-preview.js?v=20261124-1');
                 await loadScript('assets/js/pages/history-claim-jobs.js?v=20261203-2');
                 await loadScript('assets/js/pages/history-claim-report.js?v=20261203-lkr');
                 await loadScript('assets/js/pages/history-claim-reports.js?v=20261124-1');
                 await loadScript('assets/js/pages/history-date-text.js?v=20261124-1');
-                await loadScript('assets/js/pages/history-compact.js?v=20270102-edit');
+                await loadScript('assets/js/pages/history-compact.js?v=20270102-gel');
 
                 if (typeof initHistoryModalEvents === 'function') {
                     initHistoryModalEvents();
@@ -553,7 +553,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             if (canUpdateTreatment && canViewHistory) {
-                await loadScript('assets/js/pages/continuitycare.js?v=20270102-edit');
+                await loadScript('assets/js/pages/continuitycare.js?v=20270102-gel');
 
                 if (typeof refreshContinuitySummary === 'function') {
                     await refreshContinuitySummary();

@@ -238,10 +238,10 @@ function applySelectedEmployee(employee, selectedItem, options = {}) {
 
     if (
         typeof window.setSlkColumnsVisibility === 'function' &&
-        typeof window.isSlkWorkLocation === 'function'
+        typeof localCurrencyOf === 'function'
     ) {
         window.setSlkColumnsVisibility(
-            window.isSlkWorkLocation(employee.colK)
+            Boolean(localCurrencyOf(employee.colK))
         );
     }
 
@@ -372,7 +372,7 @@ function buildLimitSummary(employee) {
             return fx && fy ? x.date.time - y.date.time : fx ? -1 : fy ? 1 : 0;
         }).map(v => {
             const parts = treatmentAmountFields.filter(([field]) => !field.startsWith('Exchange') && limitNumber(v.item[field]))
-                .map(([field, label]) => `${label} ${limitMoney(v.item[field])}`);
+                .map(([field, label]) => `${typeof localCurrencyLabel === 'function' ? localCurrencyLabel(label, localCurrencyOf(v.item.workLocation)) : label} ${limitMoney(v.item[field])}`);
             return `${v.date.text || 'ไม่ระบุวันที่'} — ${parts.join(' · ')}${v === a.sharedCase ? ' — ใช้วงเงิน IPD ร่วม' : ''}`;
         })
     ];

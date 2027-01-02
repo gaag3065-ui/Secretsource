@@ -21,6 +21,7 @@ async function open(t, width, allowed = true) {
                 : { success: true, caseId: '1455', deletedRows: 4, deletedRowNumbers: [3, 5, 6, 8], trashedFiles: 3, sharedFiles: 1 }));
         };
     }, { fixture, allowed });
+    await s.page.addScriptTag({ path: path.resolve(__dirname, '../../assets/js/core/insurance-rate.js') });   // หน้าเว็บจริงโหลดก่อนเสมอ
     await s.page.addScriptTag({ path: path.resolve(__dirname, '../../assets/js/pages/history-case-delete.js') });
     await s.page.addScriptTag({ path: path.resolve(__dirname, '../../assets/js/pages/history-compact.js') });
     await s.page.waitForSelector('#hcBody [data-case="1455"]');
