@@ -1372,7 +1372,7 @@ function renderEditEvidenceEditor(eventItem, editorEl) {
         removeInput.type = 'checkbox';
         removeInput.className = 'edit-evidence-remove-input';
         removeInput.disabled = !documentItem.url;
-        removeLabel.append(removeInput, 'นำออกจากแถวนี้');
+        removeLabel.append(removeInput, 'นำรูปออกจากเคสนี้ (ทุกขั้นตอน)');
         removeLabel.hidden = !documentItem.url;
 
         card.append(
@@ -1384,6 +1384,22 @@ function renderEditEvidenceEditor(eventItem, editorEl) {
         editor.appendChild(card);
     }
 }
+
+// รูปที่นำออกถูกเอาออกจากขั้นตอนอื่นของเคสด้วย → อัปเดตข้อมูลที่จำไว้ในหน้า และแจ้งถ้าทำไม่สำเร็จ
+window.applyUnlinkedEvidence = function (caseId, result) {
+    if (result.unlinkWarning) alert(result.unlinkWarning);
+    const lists = [window.currentIndividualHistory, window.currentFilteredHistory,
+        window.currentCaseTreatmentEvents?.[caseId], window.currentCaseDocuments?.[caseId]];
+    for (const { rowNumber, value } of result.unlinkedRows || []) {
+        for (const list of lists) {
+            const item = list?.find(entry => Number(entry.targetRowNumber) === rowNumber);
+            if (!item) continue;
+            item.DocumentsAttached = value;
+            if ('documentsAttached' in item) item.documentsAttached = value;   // หน้าต่างแก้อ่านคีย์นี้ก่อน
+        }
+    }
+    window.patchContinuityEvidence?.(caseId, result.unlinkedRows || []);
+};
 
 async function collectEditedEvidenceDocuments(editorEl, originalRaw = '') {
     const editor = editorEl || document.getElementById('mdEvidenceEditor');
@@ -1623,6 +1639,7 @@ async function saveInlineRowEdit(row, eventItem) {
         if (result.driveCleanupWarning) {
             alert(`บันทึกสำเร็จ แต่มีคำเตือนเรื่องรูปบน Drive: ${result.driveCleanupWarning}`);
         }
+        window.applyUnlinkedEvidence?.(payload.CaseIdNew, result);
 
         const applyUpdate = (list) => {
             const index = (list || []).findIndex(
@@ -1910,6 +1927,9 @@ function initHistoryModalEvents() {
                 const caseDocuments = window.currentCaseDocuments?.[payload.CaseIdNew];
                 const evidenceRow = caseDocuments?.find(row => Number(row.targetRowNumber) === Number(payload.sheetRowIndex));
                 if (evidenceRow) Object.assign(evidenceRow, { DocumentsAttached: payload.DocumentsAttached, statusText: payload.statusText });
+                // ต้องอัปเดตก่อนวาดตารางใหม่ ปุ่มแก้ไขจะได้ถือเอกสารแนบชุดล่าสุด
+                window.patchContinuityEvidence?.(payload.CaseIdNew, [{ rowNumber: Number(payload.sheetRowIndex), value: payload.DocumentsAttached }]);
+                window.applyUnlinkedEvidence(payload.CaseIdNew, result);
                 document.getElementById('editCaseModal')?.style.setProperty('display', 'none', 'important');
                 cancelInlineRowEdit();
                 void window.refreshSelectedTreatmentLimits?.(payload.insuranceId);

@@ -281,3 +281,25 @@ for (const [area, currency] of [['GE', 'GEL'], ['SL', 'LKR']]) {
         });
     }
 }
+
+test('นำรูปออกจากเคส: ข้อมูลที่จำไว้ของขั้นตอนอื่นอัปเดตตาม และแจ้งเมื่อทำไม่ครบ', { skip, timeout: 120000 }, async () => {
+    const browser = await chromium.launch({ executablePath: EDGE, headless: true });
+    let s;
+    try {
+        s = await open(browser);
+        const messages = [];
+        s.page.on('dialog', dialog => { messages.push(dialog.message()); dialog.accept(); });
+        const out = await s.page.evaluate(() => {
+            const rows = () => [{ targetRowNumber: 3, DocumentsAttached: 'เดิม' }, { targetRowNumber: 4, DocumentsAttached: 'เดิม' }];
+            window.currentIndividualHistory = rows();
+            window.currentCaseDocuments = { 7: rows() };
+            window.currentFilteredHistory = [{ targetRowNumber: 4, DocumentsAttached: 'เดิม', documentsAttached: 'เดิม' }];
+            continuityAllCases = [{ caseId: '7', timeline: rows() }];
+            window.applyUnlinkedEvidence('7', { unlinkedRows: [{ rowNumber: 4, value: '-' }], unlinkWarning: 'เอาลิงก์ออกไม่ครบ' });
+            return [window.currentIndividualHistory, window.currentCaseDocuments[7], continuityAllCases[0].timeline]
+                .map(list => list.map(item => item.DocumentsAttached)).concat([[window.currentFilteredHistory[0].documentsAttached]]);
+        });
+        assert.deepEqual(out, [['เดิม', '-'], ['เดิม', '-'], ['เดิม', '-'], ['-']]);
+        assert.deepEqual(messages, ['เอาลิงก์ออกไม่ครบ']);
+    } finally { await s?.server.close(); await browser.close(); }
+});

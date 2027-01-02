@@ -737,6 +737,27 @@ function refreshContinuitySearchInPlace() {
 
 // แก้ไขข้อมูลเหตุการณ์หนึ่งรายการใน continuityAllCases ทันทีในเครื่อง (ไม่ยิง fetch ซ้ำ)
 // เพื่อให้ประวัติที่เพิ่งบันทึกขึ้นแสดงผลได้ทันทีหลัง saveContinuitySearchRowEdit สำเร็จ
+// เอกสารแนบของบางแถวเปลี่ยน → อัปเดตทั้งข้อมูลเคสและแถวในผลค้นหาที่เปิดอยู่ (แถวที่กำลังแก้ไม่วาดทับ)
+window.patchContinuityEvidence = function (caseId, changes) {
+    const id = String(caseId || '').trim();
+    const group = continuitySearchGroups.get(id);
+    for (const { rowNumber, value } of changes) {
+        continuityPatchEventLocally({ CaseIdNew: id, sheetRowIndex: rowNumber, DocumentsAttached: value });
+        if (!group) continue;
+        const update = (eventItem) => ({ ...eventItem, DocumentsAttached: value, documentsAttached: value });
+        const redraw = (row, eventItem) => { if (!row.classList.contains('is-editing-inline')) restoreContinuitySearchRowView(row, eventItem); };
+        if (Number(group.parentEventItem?.targetRowNumber) === rowNumber) {
+            group.parentEventItem = update(group.parentEventItem);
+            redraw(group.parentRow, group.parentEventItem);
+        }
+        for (const entry of group.childRows || []) {
+            if (Number(entry.eventItem?.targetRowNumber) !== rowNumber) continue;
+            entry.eventItem = update(entry.eventItem);
+            redraw(entry.row, entry.eventItem);
+        }
+    }
+};
+
 function continuityPatchEventLocally(payload) {
     const caseId = String(payload.CaseIdNew || '').trim();
     const caseItem = continuityAllCases.find((item) => item.caseId === caseId);
@@ -953,7 +974,7 @@ async function saveContinuitySearchRowEdit(row, eventItem) {
         let editedDocuments = eventItem.DocumentsAttached || '-';
         const evidenceEditor = row.querySelector('.inline-evidence-editor');
         if (evidenceEditor) {
-            editedDocuments = await collectEditedEvidenceDocuments(evidenceEditor);
+            editedDocuments = await collectEditedEvidenceDocuments(evidenceEditor, eventItem.DocumentsAttached);
         }
 
         let loggedInAdminName = '';
@@ -1007,6 +1028,7 @@ async function saveContinuitySearchRowEdit(row, eventItem) {
         if (result.driveCleanupWarning) {
             alert(`บันทึกสำเร็จ แต่มีคำเตือนเรื่องรูปบน Drive: ${result.driveCleanupWarning}`);
         }
+        window.applyUnlinkedEvidence?.(payload.CaseIdNew, result);
 
         // แก้ไขข้อมูลในแคชท้องถิ่นทันที แล้วแสดงผลค่าที่เพิ่งแก้ในแถวนี้แถวเดียวทันที ไม่ต้องรอ
         // ยิง fetch ซ้ำ ไม่แตะแถวอื่นเลยแม้แต่แถวเดียว จึงไม่มีการพับ-กางใหม่ให้เห็น
