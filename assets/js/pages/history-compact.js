@@ -129,7 +129,8 @@
         const row = event.target.closest('tr.hc-row');
         if (!row || event.target.closest('a')) return;
         if (event.target.closest('[data-hc-update]')) return runUpdate(row.dataset.case);
-        openDetail(row.dataset.case, { focus: event.target.closest('[data-hc-edit]') ? 'timeline' : '' });
+        if (event.target.closest('[data-hc-edit]')) return runEdit(row.dataset.case);
+        openDetail(row.dataset.case);
     }
 
     // ---------------------------------------------------------------- ปุ่มของตารางเดิม (ใช้ "กดแทน" เพื่อคงระบบแก้ไข/ลบ/อัปเดตผลเดิมไว้ทั้งหมด)
@@ -169,7 +170,7 @@
     function closeDetail() { document.getElementById('hcModal')?.remove(); document.removeEventListener('keydown', onKey); }
     const onKey = event => { if (event.key === 'Escape') closeDetail(); };
     function kv(label, value, wide) { const text = blank(value); return `<div class="hc-kv${wide ? ' is-wide' : ''}"><dt>${esc(label)}</dt><dd>${text ? esc(text) : '<span class="hc-none">—</span>'}</dd></div>`; }
-    function openDetail(caseId, { focus = '' } = {}) {
+    function openDetail(caseId) {
         const c = state.cases.find(x => x.id === String(caseId));
         if (!c) return;
         closeDetail();
@@ -211,7 +212,6 @@
         fillEvidence(modal.querySelector('[data-hc-evidence]'), c);
         fillTimeline(modal.querySelector('[data-hc-timeline]'), c);
         modal.querySelector('.hc-x').focus();
-        if (focus === 'timeline') modal.querySelector('#hcTimeline')?.scrollIntoView({ block: 'start' });
     }
     function fillEvidence(host, c) {
         if (typeof createEvidenceDocumentsCell !== 'function') { host.innerHTML = '<td class="hc-none">ดูเอกสารไม่ได้ในหน้านี้</td>'; return; }
@@ -247,17 +247,18 @@
             return `<li data-i="${i}"><div class="hc-tl-top"><time>${esc(dateOf(ev.autoDateTime) || dateOf(ev.treatmentDateTime) || '-')}</time>${pill(ev.statusText)}<span class="hc-tl-by">${esc(blank(ev.adminName))}</span>${used ? `<span class="hc-tl-dur" title="ระยะเวลาจากขั้นก่อนหน้า">⏱ ใช้เวลา ${esc(used)}</span>` : ''}</div>
                 <div class="hc-tl-body">${blank(ev.hospital) ? `<span>${esc(ev.hospital)}</span>` : ''}${blank(ev.symptoms) ? `<span>${esc(ev.symptoms)}</span>` : ''}${blank(ev.notes) ? `<em>${esc(ev.notes)}</em>` : ''}</div>
                 ${amounts.length ? `<div class="hc-tl-amt">${amounts.map(a => `<span class="hc-chip ${a.cls}">${esc(a.label)}: <b>${money(a.value)}</b> ${esc(a.unit)}</span>`).join('')}</div>` : ''}
-                ${(item.edit || item.full || item.del) ? `<div class="hc-tl-act">${item.edit ? '<button type="button" class="hc-btn is-edit" data-act="edit">✏️ แก้ไข</button>' : ''}${item.full ? '<button type="button" class="hc-btn" data-act="full">📝 แก้ไขทุกรายละเอียด</button>' : ''}${item.del ? '<button type="button" class="hc-btn is-del" data-act="del">🗑️ ลบ</button>' : ''}</div>` : ''}</li>`;
+                ${(item.full || item.del) ? `<div class="hc-tl-act">${item.full ? '<button type="button" class="hc-btn is-edit" data-act="edit">✏️ แก้ไข</button>' : ''}${item.del ? '<button type="button" class="hc-btn is-del" data-act="del">🗑️ ลบ</button>' : ''}</div>` : ''}</li>`;
         }).join('') || '<li class="hc-none">ยังไม่มีรายการ</li>'}</ol>`;
         host.addEventListener('click', event => {
             const button = event.target.closest('[data-act]');
             if (!button) return;
             const li = button.closest('li');
-            const target = items[Number(li?.dataset.i)]?.[{ edit: 'edit', full: 'full', del: 'del' }[button.dataset.act]];
+            const item = items[Number(li?.dataset.i)];
+            const target = item?.[button.dataset.act === 'edit' ? 'full' : 'del'];
             if (!target || !target.isConnected) return alert('ปุ่มนี้ใช้ไม่ได้ในขณะนี้ กรุณาโหลดประวัติใหม่');
-            if (button.dataset.act === 'edit') return startInlineEdit(target);   // ตารางเดิมซ่อนอยู่ → ย้ายแถวจริงมาแก้ในหน้าต่างที่มองเห็น
             closeDetail();
-            target.click();   // แก้ไขทุกรายละเอียด/ลบ: ใช้ปุ่มจริงของตารางเดิม (เปิดป๊อปอัปเดิม/ยืนยันลบเดิม)
+            if (button.dataset.act === 'edit') return openEditor(items.filter(x => x.full), item);
+            target.click();   // ลบ: ใช้ปุ่มจริงของตารางเดิม (ยืนยันลบเดิม)
         });
     }
 
@@ -274,49 +275,41 @@
         window.populateOutcomeToModal({ ...latest, ...(newest || {}), ...(state.mode === 'filtered' && c.status ? { statusText: c.status } : {}) });
     }
 
-    // ---------------------------------------------------------------- แก้ไขแบบ inline ในหน้าต่างที่มองเห็น
-    // ระบบเดิมแปลงช่องของ "แถวในตาราง" ให้เป็นช่องกรอกในที่เดิม (populateDataToForm) แต่ตารางเดิมซ่อนอยู่ จึงย้ายแถวจริงมาไว้ในหน้าต่างชั่วคราว
-    // บันทึก/ยกเลิกเรียก cancelInlineRowEdit() เดิม (ตารางเดิมวาดใหม่ทั้งชุด) → ปิดหน้าต่างนี้พร้อมกัน
-    let inline = null;
-    function closeInline(restore) {
-        const current = inline;
-        if (!current) return;
-        inline = null;
-        current.overlay.remove();
-        document.removeEventListener('keydown', onInlineKey);
-        if (restore && typeof originalCancel === 'function') originalCancel();   // ปิดเอง: ให้ตารางเดิมกลับสภาพ (ไม่ค้างโหมดแก้ไข)
+    // ---------------------------------------------------------------- แก้ไข (แก้ทับรายการเดิม ไม่สร้างขั้นตอนใหม่)
+    // ใช้ฟอร์มแก้ไขครบทุกช่องตัวเดิม (ปุ่มจริงของตารางที่ซ่อน) · เคสที่มีหลายขั้นตอนเลือกขั้นที่จะแก้ได้จากหัวฟอร์ม
+    function openEditor(items, item) {
+        if (!item?.full?.isConnected) return alert('เปิดรายการนี้เพื่อแก้ไขไม่ได้ กรุณาโหลดประวัติใหม่');
+        item.full.click();
+        const form = document.getElementById('modalEditForm');
+        if (!form) return;
+        form.querySelector('.hc-step-pick')?.remove();
+        delete form.dataset.hcDirty;
+        if (!form.dataset.hcWatch) {
+            form.dataset.hcWatch = '1';
+            const mark = event => { if (!event.target.closest('.hc-step-pick')) form.dataset.hcDirty = '1'; };
+            form.addEventListener('input', mark);
+            form.addEventListener('change', mark);
+        }
+        if (items.length < 2) return;
+        const label = document.createElement('label');
+        label.className = 'hc-step-pick';
+        const current = items.indexOf(item);
+        label.innerHTML = `<span>ขั้นตอนที่กำลังแก้ (เคสนี้มี ${items.length} รายการ)</span><select>${items.map((x, i) =>
+            `<option value="${i}"${i === current ? ' selected' : ''}>${esc(`${i + 1}. ${blank(x.event.statusText) || 'รอดำเนินการ'} · ${dateOf(x.event.autoDateTime) || dateOf(x.event.treatmentDateTime) || '-'}`)}</option>`).reverse().join('')}</select><small>ยอดรวมของเคสยึดรายการล่าสุดของแต่ละรอบ — แก้ยอดเงินให้แก้ที่ขั้นล่าสุด</small>`;
+        label.querySelector('select').addEventListener('change', event => {
+            const next = items[Number(event.target.value)];
+            if (form.dataset.saving === 'true') { event.target.value = String(current); return alert('กำลังบันทึกอยู่ กรุณารอให้เสร็จก่อน'); }
+            if (form.dataset.hcDirty && !confirm('ยังไม่ได้บันทึกสิ่งที่แก้ในขั้นตอนนี้ ต้องการเปลี่ยนไปขั้นตอนอื่นหรือไม่?')) { event.target.value = String(current); return; }
+            openEditor(items, next);
+        });
+        form.prepend(label);
     }
-    const onInlineKey = event => { if (event.key === 'Escape') closeInline(true); };
-    let originalCancel = null;
-    function hookCancel() {
-        if (typeof window.cancelInlineRowEdit !== 'function' || window.cancelInlineRowEdit.__hc) return;
-        originalCancel = window.cancelInlineRowEdit;
-        const patched = function (...args) { closeInline(false); return originalCancel.apply(this, args); };
-        patched.__hc = true;
-        window.cancelInlineRowEdit = patched;
-    }
-    function startInlineEdit(editButton) {
-        const row = editButton.closest('tr');
-        if (!row) return alert('เปิดแถวนี้เพื่อแก้ไขไม่ได้ กรุณาโหลดประวัติใหม่');
-        hookCancel();
-        closeDetail();
-        closeInline(true);
-        const host = document.getElementById('table-box-placeholder') || document.body;   // อยู่ใน placeholder เพื่อใช้สไตล์ช่องกรอกเดิม
-        const overlay = document.createElement('div');
-        overlay.id = 'hcInline';
-        overlay.className = 'hc-modal hc-inline-modal';
-        overlay.innerHTML = `<div class="hc-panel hc-inline-panel" role="dialog" aria-modal="true" aria-label="แก้ไขรายการ">
-            <header class="hc-head"><div><h3>✏️ แก้ไขรายการ <small>แก้ไขแล้วกด "💾 บันทึก" หรือ "ยกเลิก"</small></h3></div><button type="button" class="hc-x" data-hc-inline-close aria-label="ปิด">×</button></header>
-            <div class="hc-body"><table class="hc-inline-table"><tbody></tbody></table></div></div>`;
-        host.append(overlay);
-        row.hidden = false;
-        row.style.display = '';
-        overlay.querySelector('tbody').append(row);   // ย้ายแถวจริง (ปุ่ม/ข้อมูลเดิมครบ) มาไว้ในหน้าต่าง
-        overlay.addEventListener('click', event => { if (event.target === overlay || event.target.closest('[data-hc-inline-close]')) closeInline(true); });
-        document.addEventListener('keydown', onInlineKey);
-        inline = { overlay, row };
-        editButton.click();   // สลับช่องของแถวเป็นช่องกรอก (populateDataToForm เดิม)
-        overlay.querySelector('.inline-edit-field')?.focus();
+    function runEdit(caseId) {
+        const c = state.cases.find(x => x.id === String(caseId));
+        if (!c) return;
+        const items = legacyActions(c).events.filter(x => x.full);
+        const latest = typeof latestCaseEvent === 'function' ? latestCaseEvent(c.events) : null;
+        openEditor(items, items.find(x => x.event === latest) || items[items.length - 1]);
     }
 
     // ---------------------------------------------------------------- เริ่มทำงาน + ติดตามการวาดตารางเดิมใหม่

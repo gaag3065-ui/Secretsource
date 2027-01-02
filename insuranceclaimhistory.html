@@ -1478,6 +1478,7 @@
 
         <form id="modalOutcomeForm">
             <!-- โซนช่องหลัก: ล็อกให้เป็น Readonly ทึบทั้งหมดตามเงื่อนไข -->
+            <p id="ocCarryNote" class="oc-carry-note"></p>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px;">
                 <div>
                     <label for="ocCaseId" style="font-size: 13px; font-weight: bold; display: block; margin-bottom: 4px;">เคส ID :</label>
@@ -1485,13 +1486,13 @@
                 </div>
                 <div>
                     <label for="ocHospital" style="font-size: 13px; font-weight: bold; display: block; margin-bottom: 4px;">สถานพยาบาล :</label>
-                    <input type="text" id="ocHospital" readonly style="background-color: #e9ecef !important; color: #495057; cursor: not-allowed;">
+                    <input type="text" id="ocHospital" placeholder="เว้นว่าง = สถานพยาบาลเดิมของเคส" autocomplete="off">
                 </div>
             </div>
 
             <div style="margin-bottom: 15px;">
                 <label for="ocSymptoms" style="font-size: 13px; font-weight: bold; display: block; margin-bottom: 4px;">อาการป่วย :</label>
-                <textarea id="ocSymptoms" readonly style="background-color: #e9ecef !important; color: #495057; cursor: not-allowed; min-height: 60px;"></textarea>
+                <textarea id="ocSymptoms" placeholder="เว้นว่าง = อาการเดิมของเคส" style="min-height: 60px;"></textarea>
             </div>
 
             <div style="margin-bottom: 15px;">

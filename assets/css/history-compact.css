@@ -111,8 +111,6 @@
 }
 
 /* แก้ไขแบบ inline ในหน้าต่าง (ย้ายแถวจริงของตารางเดิมมาไว้ในหน้าต่าง — ช่องกรอกใช้สไตล์เดิมของ #table-box-placeholder) */
-.hc-inline-panel { width: min(960px, 100%); }
-.hc-inline-table { width: 100%; border-collapse: collapse; }
-.hc-inline-table tbody, .hc-inline-table tr { display: block; }
-.hc-inline-table td:not([data-label]):not(:last-child) { display: none; }
-.hc-inline-table td:last-child { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 0 0; }
+.hc-step-pick { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; font-weight: 700; }
+.hc-step-pick select { width: 100%; max-width: 100%; }
+.oc-carry-note { margin: 0 0 12px; padding: 8px 10px; border: 1px dashed #198754; border-radius: 8px; font-size: 12px; overflow-wrap: anywhere; }

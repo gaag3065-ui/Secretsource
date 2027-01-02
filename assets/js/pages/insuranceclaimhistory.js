@@ -1184,36 +1184,14 @@ window.injectNewRowToTableRealtime = function (payloadData) {
                 }
             }
 
-            // ดีดค่าล็อก Readonly สีเทาขึ้นโมดอลป๊อปอัปสีเขียว
+            // ขั้นตอนใหม่เปิดมาว่างทุกช่อง (ไม่แสดงข้อมูลขั้นก่อนหน้า) · ช่องที่เว้นว่างใช้ค่าเดิมของเคสตอนบันทึก (ดู carryStepValues)
             setOcInput('ocCaseId', eventItem.CaseIdNew);
-            setOcInput('ocHospital', eventItem.hospital);
-            setOcInput('ocSymptoms', eventItem.symptoms);
-
-            // ดีดค่าเงินเดิมขึ้นสแตนด์บายรอตรวจเช็คในฟอร์ม
-            setOcInput('ocInpDentalOPD', eventItem.DentalOPD);
-            setOcInput('ocInpPPUsageOPD', eventItem.PPUsageOPD);
-            setOcInput('ocInpPPUsageIPD', eventItem.PPUsageIPD);
-            setOcInput('ocInpOtherUsage', eventItem.OtherUsage);
-
-      
-            setOcInput('ocInpDentalLkr', eventItem.DentalUsageLkr);
-            setOcInput('ocInpSlkOpdLkr', eventItem.SLKUsageOpdLkr);
-            setOcInput('ocInpSlkIpdLkr', eventItem.SLKUsageIpdLkr);
+            ['ocHospital', 'ocSymptoms', 'ocInpDentalOPD', 'ocInpPPUsageOPD', 'ocInpPPUsageIPD', 'ocInpOtherUsage',
+                'ocInpDentalLkr', 'ocInpSlkOpdLkr', 'ocInpSlkIpdLkr', 'ocManualDate', 'ocManualTime'].forEach(id => setOcInput(id, ''));
+            const carryNote = document.getElementById('ocCarryNote');
+            if (carryNote) carryNote.textContent = `ขั้นตอนใหม่ของ ${eventItem.employeeName || '-'} — กรอกเฉพาะข้อมูลใหม่ของขั้นนี้ ช่องที่เว้นว่างใช้ข้อมูลเดิมของเคส (ไม่นับยอดซ้ำ) ถ้าเป็นบิลใบใหม่ ให้ใส่วันหรือเวลาใหม่ แล้วกรอกเฉพาะยอดของบิลนั้น`;
             refreshInsuranceRates();
-                    
 
-            // แยกแกะส่วนวันที่และเวลาเพื่อจัดเตรียมเข้าช่อง Flatpickr ใต้กล่องอาการป่วย
-            const rawDateTime = String(eventItem.treatmentDateTime || '').trim();
-            const dateTimeParts = rawDateTime.split(' ');
-            
-            let cleanDate = dateTimeParts[0] || '';
-            let cleanTime = dateTimeParts[1] || '';
-            
-            cleanDate = cleanDate.replace(/,/g, '').trim();
-            cleanTime = cleanTime.replace(/,/g, '').trim();
-
-            setOcInput('ocManualDate', cleanDate);
-            setOcInput('ocManualTime', cleanTime);
             void window.IpdShareChoice?.open(eventItem);
 
             // ปลุกสั่งปฏิทินและนาฬิกาของหน้าป๊อปอัปให้พร้อมเปิดสิทธิ์ผูกมัดรับค่า
@@ -1225,6 +1203,28 @@ window.injectNewRowToTableRealtime = function (payloadData) {
             }
         };
 //#endregion
+
+// ขั้นตอนใหม่: ช่องที่ไม่ได้กรอกใช้ค่าเดิมของเคส · ถ้าวันหรือเวลาต่างจากเดิม (= รอบ/บิลใหม่) ยอดที่เว้นว่างเป็น 0 (ไม่คัดลอกยอดเก่าไปนับซ้ำ)
+function carryStepValues(previous, typed) {
+    const old = previous || {};
+    const clean = value => String(value ?? '').trim();
+    const [oldDate = '', oldTime = ''] = clean(old.treatmentDateTime).replace(/,/g, '').split(/\s+/);
+    // ใช้กุญแจเดียวกับการแยกรอบการรักษา (วัน + เวลา) — ถ้าเทียบแค่วัน ยอดที่คัดลอกจะถูกนับเป็นอีกรอบ
+    const slotKey = value => (typeof treatmentRoundDate === 'function' && treatmentRoundDate(value).key) || value;
+    const sameDay = !clean(typed.date) || slotKey(clean(typed.date)) === slotKey(oldDate);
+    const dateTime = `${clean(typed.date) || oldDate} ${clean(typed.time) || (sameDay ? oldTime : '')}`.trim();
+    const sameSlot = slotKey(dateTime) === slotKey(`${oldDate} ${oldTime}`.trim());
+    const out = {
+        hospital: clean(typed.hospital) || clean(old.hospital) || '-',
+        symptoms: clean(typed.symptoms) || clean(old.symptoms) || '-',
+        treatmentDateTime: sameSlot ? `${oldDate} ${oldTime}`.trim() : dateTime
+    };
+    for (const key of ['DentalOPD', 'PPUsageOPD', 'PPUsageIPD', 'OtherUsage', 'DentalUsageLkr', 'SLKUsageOpdLkr', 'SLKUsageIpdLkr']) {
+        const kept = sameSlot ? clean(old[key]).replace(/,/g, '') : '';
+        out[key] = clean(typed[key]) || (kept && kept !== '-' ? kept : '0');
+    }
+    return out;
+}
 
 const EDIT_EVIDENCE_TYPES = {
     'รูปหลักฐานการเปิดเคส': {
@@ -1759,7 +1759,19 @@ window.openFullEditItem = function (item, rowIndex) {
     const current = String(item.statusText || '').trim();
     if (current && !options.includes(current)) options.unshift(current);
     status.innerHTML = options.map(v => `<option value="${v.replace(/"/g, '&quot;')}">${v.replace(/</g, '&lt;')}</option>`).join('');
+    const custom = document.createElement('option');
+    custom.value = 'อื่นๆ';
+    custom.textContent = 'อื่นๆ (พิมพ์เอง)…';
+    status.append(custom);
     status.value = current || options[0] || '';
+    let chosen = status.value;
+    status.onchange = () => {
+        if (status.value !== 'อื่นๆ') { chosen = status.value; return; }
+        const text = String(window.prompt('พิมพ์รายละเอียดสถานะ', '') || '').trim().slice(0, 100);
+        if (!text) { status.value = chosen; return; }
+        custom.before(new Option(`อื่นๆ - ${text}`, `อื่นๆ - ${text}`));
+        status.value = chosen = `อื่นๆ - ${text}`;
+    };
 };
 
 // 🎯 จัดการโหมดแก้ไขป๊อปอัป Modal (กล่องเหลืองทอง)
@@ -1793,6 +1805,10 @@ window.openEditModal = function (eventItem, domIndex) {
     setVal('mdInpDentalLkr', eventItem.DentalUsageLkr || '0');
     setVal('mdInpSLKUsageOpdLkr', eventItem.SLKUsageOpdLkr || '0');
     setVal('mdInpSLKUsageIpdLkr', eventItem.SLKUsageIpdLkr || '0');
+    // ช่อง LKR ยึดตามเคสที่กำลังแก้ (ไม่ใช่พนักงานที่ค้นหาค้างไว้): พนักงาน SL หรือมียอด LKR อยู่แล้วต้องแก้ได้
+    const showLkr = window.isSlkWorkLocation?.(eventItem.workLocation) ||
+        ['DentalUsageLkr', 'SLKUsageOpdLkr', 'SLKUsageIpdLkr'].some(key => Number(String(eventItem[key] ?? '').replace(/,/g, '')) > 0);
+    modal?.querySelectorAll('.slk-column').forEach(el => { el.style.display = showLkr ? '' : 'none'; });
     refreshInsuranceRates();
     setVal('mdInpClinician', eventItem.ClinicianReportedOutcomes || '-');
     setVal('mdInpDocs', eventItem.documentsAttached || eventItem.DocumentsAttached || '-');
@@ -1837,8 +1853,8 @@ function initHistoryModalEvents() {
                 const payload = {
                     sheetRowIndex: currentEditingRowIndex, 
                     CaseIdNew: document.getElementById('mdCaseId').value || '-',
-                    autoDateTime: document.getElementById('headerDateTimeValue')?.innerText || new Date().toLocaleString('th-TH'),
-                    adminName: sessionStorage.getItem('loggedInAdminName') || 'System Admin', 
+                    autoDateTime: window.__fullEditItem?.autoDateTime || document.getElementById('headerDateTimeValue')?.innerText || new Date().toLocaleString('th-TH'),
+                    adminName: window.__fullEditItem?.adminName || sessionStorage.getItem('loggedInAdminName') || 'System Admin', 
                     treatmentDateTime: `${document.getElementById('mdManualDate').value} ${document.getElementById('mdManualTime').value}`.trim() || '-',
                     company: window.__fullEditItem?.company || document.getElementById('hiddenCompany').value || 'CALL 365',
                     workLocation: window.__fullEditItem?.workLocation || document.getElementById('hiddenWorkLocation').value || '-',
@@ -1879,6 +1895,8 @@ function initHistoryModalEvents() {
                     const item = list?.find(row => Number(row.targetRowNumber) === Number(payload.sheetRowIndex));
                     if (item) Object.assign(item, payload, { documentsAttached: payload.DocumentsAttached });
                 }
+                const caseLatest = window.currentCaseLatest?.[payload.CaseIdNew];
+                if (caseLatest && Number(caseLatest.targetRowNumber) === Number(payload.sheetRowIndex)) Object.assign(caseLatest, { statusText: payload.statusText, treatmentDateTime: payload.treatmentDateTime });
                 const caseDocuments = window.currentCaseDocuments?.[payload.CaseIdNew];
                 const evidenceRow = caseDocuments?.find(row => Number(row.targetRowNumber) === Number(payload.sheetRowIndex));
                 if (evidenceRow) Object.assign(evidenceRow, { DocumentsAttached: payload.DocumentsAttached, statusText: payload.statusText });
@@ -2013,7 +2031,6 @@ function initHistoryModalEvents() {
             CaseIdNew: document.getElementById('ocCaseId').value, // ดึงเลขเคส เช่น 812
             autoDateTime: document.getElementById('headerDateTimeValue').innerText,
             adminName: sessionStorage.getItem('loggedInAdminName') || 'System Admin',
-            treatmentDateTime: `${document.getElementById('ocManualDate').value} ${document.getElementById('ocManualTime').value}`.trim(),
             company:
                 eventItem?.company ||
                 document.getElementById('hiddenCompany').value ||
@@ -2022,8 +2039,6 @@ function initHistoryModalEvents() {
                 eventItem?.workLocation ||
                 document.getElementById('hiddenWorkLocation').value ||
                 '-',
-            hospital: document.getElementById('ocHospital').value,
-            symptoms: document.getElementById('ocSymptoms').value,
             insuranceId:
                 eventItem?.insuranceId ||
                 document.getElementById('hiddenInsuranceId').value ||
@@ -2049,15 +2064,20 @@ function initHistoryModalEvents() {
                 return selectedStatus;
             })(),
             
-            DentalOPD: document.getElementById('ocInpDentalOPD').value || '0',
-            PPUsageOPD: document.getElementById('ocInpPPUsageOPD').value || '0',
-            PPUsageIPD: document.getElementById('ocInpPPUsageIPD').value || '0',
-            OtherUsage: document.getElementById('ocInpOtherUsage')?.value || '0',
-            
-            // ยอด LKR ไว้เปรียบเทียบคิดเรท (หลังบ้านคำนวณเรทซ้ำเสมอ)
-            DentalUsageLkr: document.getElementById('ocInpDentalLkr')?.value || '0',
-            SLKUsageOpdLkr: document.getElementById('ocInpSlkOpdLkr')?.value || '0',
-            SLKUsageIpdLkr: document.getElementById('ocInpSlkIpdLkr')?.value || '0',
+            // ช่องที่เว้นว่าง = ค่าเดิมของเคส (LKR ไว้เปรียบเทียบคิดเรท หลังบ้านคำนวณเรทซ้ำเสมอ)
+            ...carryStepValues(eventItem, {
+                hospital: document.getElementById('ocHospital').value,
+                symptoms: document.getElementById('ocSymptoms').value,
+                date: document.getElementById('ocManualDate').value,
+                time: document.getElementById('ocManualTime').value,
+                DentalOPD: document.getElementById('ocInpDentalOPD').value,
+                PPUsageOPD: document.getElementById('ocInpPPUsageOPD').value,
+                PPUsageIPD: document.getElementById('ocInpPPUsageIPD').value,
+                OtherUsage: document.getElementById('ocInpOtherUsage')?.value,
+                DentalUsageLkr: document.getElementById('ocInpDentalLkr')?.value,
+                SLKUsageOpdLkr: document.getElementById('ocInpSlkOpdLkr')?.value,
+                SLKUsageIpdLkr: document.getElementById('ocInpSlkIpdLkr')?.value
+            }),
             ExchangeRatesIns: document.getElementById('ocInpRateIns')?.value || '',
             ClinicianReportedOutcomes: document.getElementById('ocInpClinician').value || '-',
             openCaseImageUrl: evidenceUrls.openCaseUrl || '',
@@ -2971,7 +2991,7 @@ function createHistoryActionCell(item) {
 
         const fullButton = document.createElement('button');
         fullButton.type = 'button';
-        fullButton.textContent = '📝 แก้ไขทุกรายละเอียด';
+        fullButton.textContent = '✏️ แก้ไข';
         fullButton.className = 'btn-edit-full';
         fullButton.addEventListener('click', (event) => { event.stopPropagation(); window.openFullEditItem(item, event.currentTarget.closest('tr')?.rowIndex ?? -1); });
         actionCell.appendChild(fullButton);

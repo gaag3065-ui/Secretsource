@@ -964,8 +964,8 @@ async function saveContinuitySearchRowEdit(row, eventItem) {
         const payload = {
             sheetRowIndex: eventItem.targetRowNumber,
             CaseIdNew: eventItem.CaseIdNew || eventItem.caseId || '-',
-            autoDateTime: new Date().toLocaleString('th-TH'),
-            adminName: loggedInAdminName || 'System Admin',
+            autoDateTime: eventItem.autoDateTime || new Date().toLocaleString('th-TH'),
+            adminName: eventItem.adminName || loggedInAdminName || 'System Admin',
             treatmentDateTime: (getField('treatmentDateTime')?.value || eventItem.treatmentDateTime || '-').trim(),
             company: eventItem.company || 'CALL 365',
             workLocation: eventItem.workLocation || getDisplayWorkLocation(eventItem),
@@ -1124,6 +1124,8 @@ function openContinuitySearchNewEventForm(group) {
         // ที่ใช้กรอกวันที่เข้ารักษาทั่วทั้งระบบ — คนละฟิลด์กับ autoDateTime ที่ใช้ปี พ.ศ.
         treatmentDateTime: `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
         statusText: '',
+        // ขั้นใหม่ไม่แสดงข้อมูลขั้นก่อนหน้า — เว้นว่างตอนบันทึกจึงใช้ค่าเดิมของเคส
+        hospital: '', symptoms: '', previousStep: { hospital: latestEvent.hospital, symptoms: latestEvent.symptoms },
         ClinicianReportedOutcomes: '',
         notes: '-',
         DocumentsAttached: '-',
@@ -1214,7 +1216,7 @@ async function saveContinuityNewEvent(group, row, draftEvent) {
     }
 
     const symptomsField = getField('symptoms');
-    const symptoms = (symptomsField ? symptomsField.value : draftEvent.symptoms || '').trim();
+    const symptoms = (symptomsField?.value || draftEvent.previousStep?.symptoms || '').trim();
     if (!symptoms) {
         alert('⚠️ กรุณากรอกรายละเอียดอาการป่วยด้วยครับ');
         symptomsField?.focus();
@@ -1259,7 +1261,7 @@ async function saveContinuityNewEvent(group, row, draftEvent) {
             treatmentDateTime: (getField('treatmentDateTime')?.value || draftEvent.treatmentDateTime || '-').trim(),
             company: draftEvent.company || 'CALL 365',
             workLocation: draftEvent.workLocation || getDisplayWorkLocation(draftEvent),
-            hospital: getField('hospital')?.value || draftEvent.hospital || '-',
+            hospital: getField('hospital')?.value.replace(/^-$/, '') || draftEvent.previousStep?.hospital || '-',
             symptoms,
             insuranceId: draftEvent.insuranceId || '-',
             size: draftEvent.size || 'M',

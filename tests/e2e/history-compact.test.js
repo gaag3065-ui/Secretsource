@@ -89,7 +89,7 @@ test('ปุ่มแก้ไขในหน้าต่างสรุปเ�
     try {
         s = await open(browser, { width: 1440, height: 900 });
         const { page } = s;
-        await page.evaluate(() => { window.__edits = []; const original = window.populateDataToForm; window.populateDataToForm = function (item, ...rest) { window.__edits.push(Number(item.targetRowNumber)); return original?.call(this, item, ...rest); }; });
+        await page.evaluate(() => { window.__edits = []; const original = window.openFullEditItem; window.openFullEditItem = function (item, ...rest) { window.__edits.push(Number(item.targetRowNumber)); return original.call(this, item, ...rest); }; });
         const editEach = async (caseId) => {
             const got = [];
             const count = await page.evaluate(id => { window.HistoryCompact.open(id); return document.querySelectorAll('#hcModal [data-act="edit"]').length; }, caseId);
@@ -98,7 +98,7 @@ test('ปุ่มแก้ไขในหน้าต่างสรุปเ�
                 const status = (await page.locator('#hcModal .hc-tl li').nth(i).locator('.hc-pill').innerText()).trim();
                 await page.locator('#hcModal .hc-tl li').nth(i).locator('[data-act="edit"]').click();
                 const clicked = await page.evaluate(() => window.__edits.pop());
-                await page.evaluate(() => document.querySelector('#hcInline .inline-edit-cancel')?.click());   // แก้ไขเปิดฟอร์มในหน้าต่างแล้ว → ยกเลิกก่อนทดสอบรายการถัดไป
+                await page.evaluate(() => window.closeEditModal());   // ปิดฟอร์มแก้ไขก่อนทดสอบรายการถัดไป
                 got.push({ status, clicked });
             }
             return got;

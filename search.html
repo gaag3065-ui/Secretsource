@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="assets/css/style.css?v=20260831-insurance-25">
   <link rel="stylesheet" href="assets/css/responsive.css?v=20261224-money">
   <link rel="stylesheet" href="assets/css/insurance-combined.css?v=20261224-ipad">
-  <link rel="stylesheet" href="assets/css/history-compact.css?v=20261224-opd">
+  <link rel="stylesheet" href="assets/css/history-compact.css?v=20270102-edit">
   <link rel="stylesheet" href="assets/css/history-claim-reports.css?v=20261124-1">
   <link rel="stylesheet" href="assets/css/case-choice.css?v=20261229-continue">
       <link rel="manifest" href="manifest.webmanifest">
@@ -260,7 +260,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         // =====================================================
         await loadScript('assets/js/core/api-url.js');
         await loadScript('assets/js/core/config.js');
-        await loadScript('assets/js/pages/insurance-budget-guard.js?v=20261224-dup');
+        await loadScript('assets/js/pages/insurance-budget-guard.js?v=20270102-edit');
 
         if (!window.APP_CONFIG) {
             throw new Error('ไม่พบ APP_CONFIG หลังโหลด config.js');
@@ -504,13 +504,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         // 6. โหลด Script ฝั่งล่าง
         // =====================================================
             if (canViewHistory) {
-                await loadScript('assets/js/pages/insuranceclaimhistory.js?v=20261224-guard2');
+                await loadScript('assets/js/pages/insuranceclaimhistory.js?v=20270102-edit');
                 await loadScript('assets/js/pages/history-claim-preview.js?v=20261124-1');
                 await loadScript('assets/js/pages/history-claim-jobs.js?v=20261203-2');
                 await loadScript('assets/js/pages/history-claim-report.js?v=20261203-lkr');
                 await loadScript('assets/js/pages/history-claim-reports.js?v=20261124-1');
                 await loadScript('assets/js/pages/history-date-text.js?v=20261124-1');
-                await loadScript('assets/js/pages/history-compact.js?v=20261224-guard');
+                await loadScript('assets/js/pages/history-compact.js?v=20270102-edit');
 
                 if (typeof initHistoryModalEvents === 'function') {
                     initHistoryModalEvents();
@@ -553,7 +553,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             if (canUpdateTreatment && canViewHistory) {
-                await loadScript('assets/js/pages/continuitycare.js?v=20261224-opd3');
+                await loadScript('assets/js/pages/continuitycare.js?v=20270102-edit');
 
                 if (typeof refreshContinuitySummary === 'function') {
                     await refreshContinuitySummary();

@@ -1,4 +1,4 @@
-// ประวัติการรักษา (มุมมองกระชับ): ปุ่มทุกตัวต้องทำงานจริงเหมือนระบบเดิม — แก้ไข(inline) · แก้ไขทุกรายละเอียด · ลบ · อัปเดตเคส · รูปเอกสาร · ไม่ดึงรูปของตารางที่ซ่อน
+// ประวัติการรักษา (มุมมองกระชับ): ปุ่มทุกตัวต้องทำงานจริงเหมือนระบบเดิม — แก้ไข (ฟอร์มเดียว) · ลบ · อัปเดตเคส · รูปเอกสาร · ไม่ดึงรูปของตารางที่ซ่อน
 //   ใช้เบราว์เซอร์จริง (Edge) + ข้อมูลจำลอง: ตรวจว่าฟอร์ม/หน้าต่างปรากฏให้เห็นจริงและส่งคำขอถูกรายการ (ไม่ใช่แค่ว่าเรียกฟังก์ชัน)
 const test = require('node:test'), assert = require('node:assert/strict');
 const { chromium, startStaticServer, newSession, edgePath } = require('./helpers');
@@ -54,47 +54,89 @@ const render = (page, mode, h) => page.evaluate(({ mode, h }) => {
 }, { mode, h });
 
 for (const mode of ['individual', 'filtered']) {
-    test(`แก้ไข (inline) จากหน้าต่างสรุป [${mode}]: ฟอร์มแก้ไขต้องปรากฏให้เห็น · บันทึกส่งรายการถูกแถว · หน้าต่างปิดและตารางอัปเดต`, { skip }, async () => {
+    test(`แก้ไข [${mode}]: ปุ่มเดียว · เปิดฟอร์มครบทุกช่องทันที · เลือกขั้นตอนได้ · เปลี่ยนสถานะ = แก้ทับรายการเดิม`, { skip }, async () => {
         const browser = await chromium.launch({ executablePath: EDGE, headless: true });
         let s;
         try {
             s = await open(browser);
-            const { page } = s; dialogs(page);
+            const { page } = s;
+            let answer = true; const asked = [];
+            page.on('dialog', d => { asked.push(d.message()); return answer === 'custom' ? d.accept('รอเอกสารเพิ่ม') : answer ? d.accept() : d.dismiss(); });
             const h = sampleHistory();
             await render(page, mode, h);
+            if (mode === 'filtered') await page.evaluate(() => { window.currentCaseLatest = { 6050: { statusText: 'ปิดเคส เอกสารและบัญชีครบถ้วน', targetRowNumber: 5 } }; window.HistoryCompact.refresh(); });
             await page.waitForSelector('#hcBody tr.hc-row[data-case="6050"]');
-            await page.locator('#hcBody tr.hc-row[data-case="6050"]').click();
-            await page.waitForSelector('#hcModal .hc-tl li');
-            // รายการเก่าสุดอยู่ล่างสุดของไทม์ไลน์ (เปิดเคส) — ทดสอบทั้งรายการเก่าและใหม่
-            for (const [index, statusStart] of [[2, 'เปิดเคส'], [0, 'ปิดเคส']]) {
-                if (!(await page.$('#hcModal'))) await page.evaluate(() => window.HistoryCompact.open('6050'));
-                const li = page.locator('#hcModal .hc-tl li').nth(index);
-                assert.ok((await li.locator('.hc-pill').innerText()).startsWith(statusStart));
-                await li.locator('[data-act="edit"]').click();
-                await page.waitForSelector('#hcInline .inline-edit-field');
-                const box = await page.evaluate(() => { const o = document.querySelector('#hcInline .hc-panel').getBoundingClientRect(); const f = document.querySelector('#hcInline textarea.inline-edit-field'); const r = f.getBoundingClientRect(); return { inView: o.left >= 0 && o.right <= innerWidth && o.top >= 0 && o.bottom <= innerHeight + 1, fieldVisible: r.width > 40 && r.height > 10 && !!f.offsetParent, value: f.value, buttons: [...document.querySelectorAll('#hcInline button')].map(b => b.textContent.trim()) }; });
-                assert.ok(box.inView && box.fieldVisible, `ฟอร์มแก้ไขต้องมองเห็นในจอ: ${JSON.stringify(box)}`);
-                assert.ok(box.buttons.some(t => /บันทึก/.test(t)) && box.buttons.some(t => /ยกเลิก/.test(t)), `ต้องมีปุ่มบันทึก/ยกเลิก: ${box.buttons}`);
-                if (index === 2) {   // ยกเลิก: หน้าต่างปิด + ตารางเดิมกลับสภาพ (ไม่ค้างโหมดแก้ไข)
-                    await page.locator('#hcInline .inline-edit-cancel').click();
-                    await page.waitForFunction(() => !document.getElementById('hcInline'));
-                    assert.equal(await page.evaluate(() => document.querySelectorAll('#tableBodyResult .is-editing-inline').length), 0, 'ตารางเดิมต้องไม่ค้างโหมดแก้ไข');
-                    continue;
-                }
-                s.requests.length = 0;
-                await page.locator('#hcInline textarea.inline-edit-field').fill('แก้แล้ว-ปวดหลังมาก');
-                await page.locator('#hcInline .inline-edit-save').click();
-                await page.waitForFunction(() => !document.getElementById('hcInline'), null, { timeout: 8000 });
-                const posted = s.requests.find(r => r.path === '/api/update-treatment');
-                assert.ok(posted, 'ต้องส่งคำขอบันทึก');
-                const payload = JSON.parse(posted.body);
-                const expected = h.filter(e => e.CaseIdNew === '6050').find(e => e.statusText === CLOSE);
-                assert.equal(payload.symptoms, 'แก้แล้ว-ปวดหลังมาก');
-                assert.equal(Number(payload.sheetRowIndex), expected.targetRowNumber, 'ต้องแก้ถูกแถว');
-                await page.waitForTimeout(500);
-                const shown = await page.evaluate(() => document.querySelector('#hcBody tr.hc-row[data-case="6050"] .hc-sym').textContent.trim());
-                assert.equal(shown, 'แก้แล้ว-ปวดหลังมาก', 'ตารางกระชับต้องแสดงค่าใหม่หลังบันทึก');
-            }
+            await page.locator('#hcBody tr.hc-row[data-case="6050"] [data-hc-edit]').click();
+            await page.waitForSelector('#editCaseModal .hc-step-pick select');
+            assert.equal(await page.$('#hcModal'), null, 'ปุ่มแก้ไขต้องเปิดฟอร์มเลย ไม่ใช่แค่เลื่อนหน้าต่างสรุป');
+            assert.equal(await page.inputValue('#mdSymptomsInput'), 'ปิดเคส-ปวดหลัง', 'เริ่มที่ขั้นล่าสุด');
+            assert.equal(await page.locator('.hc-step-pick option').count(), 3);
+            assert.ok(await page.isVisible('#mdInpSLKUsageOpdLkr'), 'เคสพนักงาน SL ต้องแก้ช่อง LKR ได้');
+            // เปลี่ยนขั้นตอนตอนยังไม่แก้อะไร → ไม่ถาม
+            await page.selectOption('.hc-step-pick select', '1');
+            assert.equal(await page.inputValue('#mdSymptomsInput'), 'รอเอกสาร-ปวดหลัง');
+            assert.equal(asked.length, 0);
+            // แก้ค้างไว้แล้วเปลี่ยนขั้น แล้วตอบยกเลิก → อยู่ขั้นเดิม ข้อความไม่หาย
+            await page.fill('#mdSymptomsInput', 'พิมพ์ค้าง');
+            answer = false;
+            await page.selectOption('.hc-step-pick select', '0');
+            assert.equal(await page.inputValue('#mdSymptomsInput'), 'พิมพ์ค้าง');
+            assert.equal(await page.inputValue('.hc-step-pick select'), '1');
+            answer = true;
+            await page.selectOption('.hc-step-pick select', '2');
+            assert.equal(await page.inputValue('#mdSymptomsInput'), 'ปิดเคส-ปวดหลัง');
+            answer = 'custom';
+            await page.selectOption('#mdStatusSelect', 'อื่นๆ');
+            assert.equal(await page.inputValue('#mdStatusSelect'), 'อื่นๆ - รอเอกสารเพิ่ม');
+            answer = true;
+            await page.selectOption('#mdStatusSelect', { index: 0 });
+            const chosen = await page.inputValue('#mdStatusSelect');
+            await page.fill('#mdSymptomsInput', 'แก้แล้ว-ปวดหลังมาก');
+            s.requests.length = 0;
+            await page.click('#modalEditForm [type="submit"]');
+            await page.waitForFunction(() => getComputedStyle(document.getElementById('editCaseModal')).display === 'none', null, { timeout: 8000 });
+            const posts = s.requests.filter(r => /\/api\/(update|save)-treatment/.test(r.path));
+            assert.deepEqual(posts.map(r => r.path), ['/api/update-treatment'], 'ต้องแก้รายการเดิม ไม่เพิ่มขั้นตอน');
+            const payload = JSON.parse(posts[0].body), last = h.filter(e => e.CaseIdNew === '6050')[2];
+            assert.equal(Number(payload.sheetRowIndex), last.targetRowNumber);
+            assert.equal(payload.allowAppend, undefined);
+            assert.equal(payload.statusText, chosen);
+            assert.equal(payload.autoDateTime, '22 พ.ย. 2569', 'เวลาทำรายการของขั้นเดิมต้องไม่เปลี่ยน');
+            await page.waitForFunction(text => document.querySelector('#hcBody tr.hc-row[data-case="6050"] .hc-pill')?.textContent.trim() === text, chosen);
+            assert.deepEqual(s.problems, []);
+        } finally { await s?.context.close(); s?.server.close(); await browser.close(); }
+    });
+}
+
+for (const [label, size] of [['คอม', { width: 1440, height: 900 }], ['มือถือ', { width: 390, height: 844 }]]) {
+    test(`อัปเดตเคส [${label}]: ฟอร์มเปิดมาว่าง · เว้นว่างใช้ค่าเดิม · วันใหม่ไม่คัดลอกยอดเก่า`, { skip }, async () => {
+        const browser = await chromium.launch({ executablePath: EDGE, headless: true });
+        let s;
+        try {
+            s = await open(browser, size);
+            const { page } = s;
+            await render(page, 'individual', sampleHistory());
+            await page.waitForSelector('#hcBody tr.hc-row[data-case="6050"]');
+            await page.locator('#hcBody tr.hc-row[data-case="6050"] [data-hc-update]').click();
+            await page.waitForSelector('#outcomeUpdateModal', { state: 'visible' });
+            const values = await page.evaluate(() => ['ocHospital', 'ocSymptoms', 'ocInpPPUsageOPD', 'ocInpDentalOPD', 'ocInpOtherUsage', 'ocManualDate', 'ocManualTime', 'ocInpClinician', 'ocNotesInput', 'ocStatusSelect'].map(id => document.getElementById(id).value));
+            assert.deepEqual(values, Array(10).fill(''), 'ต้องไม่แสดงข้อมูลขั้นก่อนหน้า');
+            assert.match(await page.locator('#ocCarryNote').innerText(), /สุดา/);
+            const carried = await page.evaluate(() => {
+                const old = { hospital: 'King Hospital', symptoms: 'ปวดหลัง', treatmentDateTime: '20/10/2026 09:30', PPUsageOPD: '2,300.00', DentalOPD: '-', SLKUsageOpdLkr: '900' };
+                return [carryStepValues(old, {}), carryStepValues(old, { date: '20/10/2026', PPUsageOPD: '0' }), carryStepValues(old, { date: '25/10/2026', PPUsageIPD: '50' })];
+            });
+            assert.deepEqual([carried[0].hospital, carried[0].symptoms, carried[0].treatmentDateTime, carried[0].PPUsageOPD, carried[0].DentalOPD, carried[0].SLKUsageOpdLkr], ['King Hospital', 'ปวดหลัง', '20/10/2026 09:30', '2300.00', '0', '900']);
+            assert.deepEqual([carried[1].PPUsageOPD, carried[1].treatmentDateTime], ['0', '20/10/2026 09:30'], 'พิมพ์ 0 = ล้างยอดได้');
+            assert.deepEqual([carried[2].PPUsageOPD, carried[2].PPUsageIPD, carried[2].SLKUsageOpdLkr, carried[2].treatmentDateTime], ['0', '50', '0', '25/10/2026']);
+            const totals = await page.evaluate(() => {
+                const old = { CaseIdNew: '1', statusText: 'ก', treatmentDateTime: '05/01/2026 10:00', PPUsageOPD: '500', targetRowNumber: 3 };
+                return [{}, { time: '14:00' }, { date: '05/01/2026', time: '14:00' }, { date: '05/01/2026' }, { time: '10:00' }].map(typed =>
+                    caseAmountTotals([old, { ...old, ...carryStepValues(old, typed), statusText: 'ข', targetRowNumber: 4 }]).PPUsageOPD);
+            });
+            assert.deepEqual(totals, [500, 500, 500, 500, 500], 'กรอกเฉพาะวัน/เวลา ยอดต้องไม่ถูกนับซ้ำ');
+            const overflow = await page.evaluate(() => { const n = document.getElementById('ocCarryNote').getBoundingClientRect(); return n.right > innerWidth + 1 || n.left < -1; });
+            assert.equal(overflow, false);
             assert.deepEqual(s.problems, []);
         } finally { await s?.context.close(); s?.server.close(); await browser.close(); }
     });
@@ -113,7 +155,7 @@ test('แก้ไขทุกรายละเอียด / ลบ / อั�
         // แก้ไขทุกรายละเอียด
         await page.locator('#hcBody tr.hc-row[data-case="6050"]').click();
         await page.waitForSelector('#hcModal .hc-tl li');
-        await page.locator('#hcModal .hc-tl li').nth(0).locator('[data-act="full"]').click();
+        await page.locator('#hcModal .hc-tl li').nth(0).locator('[data-act="edit"]').click();
         await page.waitForFunction(() => !document.getElementById('hcModal'));
         await page.waitForTimeout(300);
         assert.ok(await visible('#editCaseModal'), 'ป๊อปอัปแก้ไขทุกรายละเอียดต้องปรากฏ');
